@@ -115,13 +115,14 @@ class PooledInteractionModel:
         self.design_cols_ = valid_cols
 
         if self.regularizer == "ridge":
-            reg = RidgeCV(alphas=np.logspace(-2, 4, 37))
+            reg = RidgeCV(alphas=np.logspace(0.0, 4.0, 33))
         elif self.regularizer == "elasticnet":
             reg = ElasticNetCV(
-                l1_ratio=[0.1, 0.3, 0.5, 0.7, 0.9],
-                alphas=np.logspace(-3, 2, 25),
+                l1_ratio=[0.15, 0.35, 0.55, 0.75, 0.95],
+                alphas=np.logspace(-1.5, 2.0, 25),
                 cv=3,
-                max_iter=5000,
+                max_iter=20000,
+                tol=1e-3,
                 random_state=self.random_state,
             )
         else:

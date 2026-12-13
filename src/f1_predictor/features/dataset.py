@@ -300,7 +300,22 @@ def build_multi_weekend_dataset(
 
     if not frames:
         return pd.DataFrame()
-    combined = pd.concat(frames, ignore_index=True)
+    combined = pd.concat(frames, ignore_index=True).drop_duplicates(
+        subset=["year", "circuit_key", "Driver"], keep="last"
+    )
+    # Backfill static circuit layout fingerprints from telemetry-enriched years of the same circuit
+    for col in (
+        "pct_slow_corners",
+        "pct_medium_corners",
+        "pct_fast_corners",
+        "straight_fraction",
+        "corners_per_km",
+        "n_corners",
+    ):
+        if col in combined.columns and "circuit_key" in combined.columns:
+            combined[col] = combined[col].fillna(
+                combined.groupby("circuit_key")[col].transform("median")
+            )
     out_file.parent.mkdir(parents=True, exist_ok=True)
     combined.to_parquet(out_file, index=False)
     return combined

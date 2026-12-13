@@ -125,6 +125,9 @@ BASE_RACE_FEATURES = [
     "long_run_consistency_delta",
 ]
 
+# Post-Qualifying Sunday Race features (available ~24h before Race once Q completes)
+POST_QUALI_RACE_FEATURES = ["quali_time_delta", "quali_position"] + BASE_RACE_FEATURES
+
 TRACK_LAYOUT_FEATURES = [
     "pct_slow_corners",
     "pct_medium_corners",
