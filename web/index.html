@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Within-Track F1 Predictor — Qualifying & Race Telemetry Workbench</title>
+    <meta
+      name="description"
+      content="Predict Formula 1 Qualifying and Grand Prix Race outcomes from Free Practice corner speeds, top-speed deltas, and long-run stint telemetry."
+    />
+    <script>
+      (function () {
+        try {
+          var choice = localStorage.getItem('f1-predictor:theme');
+          if (choice === 'light' || choice === 'dark') {
+            document.documentElement.setAttribute('data-theme', choice);
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

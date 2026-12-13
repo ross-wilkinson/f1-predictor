@@ -1,0 +1,261 @@
+export type ModelKey =
+  | 'within_track_elasticnet'
+  | 'within_track_ridge'
+  | 'pooled_interaction_elasticnet'
+  | 'pooled_interaction_ridge'
+  | 'fp_pace_baseline';
+
+export type CornerRegime = 'slow' | 'medium' | 'fast';
+export type TargetMode = 'quali' | 'race';
+
+export interface TrackOutlinePoint {
+  x: number;
+  y: number;
+  d: number;
+  speed: number;
+  throttle: number;
+  brake: number;
+}
+
+export interface SpeedTracePoint {
+  distance: number;
+  speed: number;
+  throttle: number;
+  brake: number;
+}
+
+export interface CornerMarker {
+  id: string;
+  number: number;
+  distance: number;
+  medianApexSpeed: number;
+  regime: CornerRegime;
+  x: number;
+  y: number;
+}
+
+export interface TrackFingerprint {
+  pct_slow_corners: number | null;
+  pct_medium_corners: number | null;
+  pct_fast_corners: number | null;
+  straight_fraction: number | null;
+  corners_per_km: number | null;
+  n_corners: number | null;
+  mean_apex_speed_kmh: number | null;
+}
+
+export interface CircuitData {
+  circuitKey: string;
+  name: string;
+  shortName: string;
+  location: string;
+  trackLengthM: number;
+  fastestLapDriver: string;
+  fingerprint: TrackFingerprint;
+  outline: TrackOutlinePoint[];
+  speedTrace: SpeedTracePoint[];
+  corners: CornerMarker[];
+}
+
+export interface DriverWeekendRow {
+  driver: string;
+  team: string;
+  qualiPaceDelta: number | null;
+  bestLapDelta: number | null;
+  theoreticalBestDelta: number | null;
+  s1Delta: number | null;
+  s2Delta: number | null;
+  s3Delta: number | null;
+  slowCornerDelta: number | null;
+  mediumCornerDelta: number | null;
+  fastCornerDelta: number | null;
+  speedTrapDelta: number | null;
+  topSpeedDelta: number | null;
+  fullThrottleDelta: number | null;
+  longRunPaceDelta: number | null;
+  tireDegSlopeDelta: number | null;
+  longRunConsistencyDelta: number | null;
+  totalFpLaps: number | null;
+  totalLongRunLaps: number | null;
+  actualQualiTimeDelta: number | null;
+  actualQualiPos: number | null;
+  actualRacePos: number | null;
+  raceStatus: string | null;
+  qualiPreds: Record<ModelKey, number | null>;
+  racePreds: Record<ModelKey, number | null>;
+}
+
+export interface WeekendData {
+  id: string;
+  year: number;
+  circuitKey: string;
+  eventName: string;
+  weekendFormat: 'standard' | 'sprint';
+  sessionsUsed: string[];
+  drivers: DriverWeekendRow[];
+}
+
+export interface ModelMetricRow {
+  model: ModelKey;
+  mae: number | null;
+  spearman_rho: number | null;
+  kendall_tau: number | null;
+  mean_pos_error: number | null;
+  top3_hits: number | null;
+  top10_hits: number | null;
+  p1_hit: number | null;
+}
+
+export interface PerWeekendMetricRow extends ModelMetricRow {
+  year: number;
+  circuit_key: string;
+  n_drivers: number;
+}
+
+export interface WeightMatrixRow {
+  feature: string;
+  [circuit: string]: string | number | null;
+}
+
+export interface PooledCoefRow {
+  feature: string;
+  coef: number | null;
+}
+
+export interface F1DatasetPayload {
+  meta: {
+    totalRows: number;
+    totalWeekends: number;
+    years: number[];
+    circuits: string[];
+  };
+  circuits: Record<string, CircuitData>;
+  weekends: WeekendData[];
+  backtest: {
+    qualiSummary: ModelMetricRow[];
+    raceSummary: ModelMetricRow[];
+    qualiPerWeekend: PerWeekendMetricRow[];
+    racePerWeekend: PerWeekendMetricRow[];
+  };
+  weights: {
+    withinTrackQualiRidge: WeightMatrixRow[];
+    withinTrackQualiElasticNet: WeightMatrixRow[];
+    withinTrackRaceRidge: WeightMatrixRow[];
+    pooledQualiRidge: PooledCoefRow[];
+    pooledQualiElasticNet: PooledCoefRow[];
+    pooledRaceRidge: PooledCoefRow[];
+    pooledEffectiveByCircuit: Record<string, Record<string, number | null>>;
+  };
+}
+
+export const MODEL_LABELS: Record<ModelKey, string> = {
+  within_track_elasticnet: 'Within-Track ElasticNet',
+  within_track_ridge: 'Within-Track Ridge',
+  pooled_interaction_elasticnet: 'Pooled Interaction ElasticNet',
+  pooled_interaction_ridge: 'Pooled Interaction Ridge',
+  fp_pace_baseline: 'FP Pace Baseline',
+};
+
+export const MODEL_SHORT_LABELS: Record<ModelKey, string> = {
+  within_track_elasticnet: 'WT ElasticNet',
+  within_track_ridge: 'WT Ridge',
+  pooled_interaction_elasticnet: 'Pooled ElasticNet',
+  pooled_interaction_ridge: 'Pooled Ridge',
+  fp_pace_baseline: 'FP Baseline',
+};
+
+export const FEATURE_LABELS: Record<string, string> = {
+  quali_pace_delta: 'FP Quali Pace Δ (s)',
+  best_lap_delta: 'Best Lap Δ (s)',
+  theoretical_best_delta: 'Theoretical Best Δ (s)',
+  s1_delta: 'Sector 1 Δ (s)',
+  s2_delta: 'Sector 2 Δ (s)',
+  s3_delta: 'Sector 3 Δ (s)',
+  slow_corner_delta: 'Slow Corner Δ (km/h)',
+  medium_corner_delta: 'Medium Corner Δ (km/h)',
+  fast_corner_delta: 'Fast Corner Δ (km/h)',
+  speed_trap_delta: 'Speed Trap Δ (km/h)',
+  top_speed_delta: 'Top Speed Δ (km/h)',
+  full_throttle_pct_delta: 'Full Throttle Δ (%)',
+  long_run_pace_delta: 'Long-Run Pace Δ (s)',
+  tire_deg_slope_delta: 'Tire Deg Slope Δ (s/lap)',
+  long_run_consistency_delta: 'Long-Run Consistency Δ',
+};
+
+export function getTeamColor(team: string): string {
+  const t = (team || '').toLowerCase();
+  if (t.includes('red bull')) return '#3671C6';
+  if (t.includes('ferrari')) return '#E8002D';
+  if (t.includes('mercedes')) return '#27F4D2';
+  if (t.includes('mclaren')) return '#FF8000';
+  if (t.includes('aston')) return '#229971';
+  if (t.includes('alpine')) return '#0093CC';
+  if (t.includes('williams')) return '#64C4FF';
+  if (t.includes('haas')) return '#B6BABD';
+  if (t.includes('alfa') || t.includes('sauber') || t.includes('kick')) return '#52E252';
+  if (t.includes('alphatauri') || t.includes('rb')) return '#6692FF';
+  return '#86868B';
+}
+
+export function fmtDeltaSeconds(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+  return `${v >= 0 ? '+' : ''}${v.toFixed(3)}s`;
+}
+
+export function fmtDeltaSpeed(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+  return `${v >= 0 ? '+' : ''}${v.toFixed(1)} km/h`;
+}
+
+export function computeSpearmanRankMetrics(
+  pairs: Array<{ predScore: number; actualPos: number }>
+): {
+  spearmanRho: number | null;
+  meanPosError: number | null;
+  top3HitRate: number | null;
+  p1Hit: boolean | null;
+} {
+  if (pairs.length < 3) {
+    return { spearmanRho: null, meanPosError: null, top3HitRate: null, p1Hit: null };
+  }
+  const n = pairs.length;
+  const byPred = [...pairs]
+    .map((p, idx) => ({ ...p, idx }))
+    .sort((a, b) => a.predScore - b.predScore);
+  const byActual = [...pairs]
+    .map((p, idx) => ({ ...p, idx }))
+    .sort((a, b) => a.actualPos - b.actualPos);
+
+  const predRank = new Array<number>(n);
+  const trueRank = new Array<number>(n);
+  byPred.forEach((item, r) => {
+    predRank[item.idx] = r + 1;
+  });
+  byActual.forEach((item, r) => {
+    trueRank[item.idx] = r + 1;
+  });
+
+  let sumSq = 0;
+  let sumAbs = 0;
+  for (let i = 0; i < n; i++) {
+    const d = predRank[i] - trueRank[i];
+    sumSq += d * d;
+    sumAbs += Math.abs(d);
+  }
+  const rho = 1 - (6 * sumSq) / (n * (n * n - 1));
+  const mpe = sumAbs / n;
+
+  const predTop3 = new Set(byPred.slice(0, 3).map((x) => x.idx));
+  const trueTop3 = new Set(byActual.slice(0, 3).map((x) => x.idx));
+  let hits = 0;
+  predTop3.forEach((id) => {
+    if (trueTop3.has(id)) hits++;
+  });
+
+  return {
+    spearmanRho: rho,
+    meanPosError: mpe,
+    top3HitRate: hits / 3,
+    p1Hit: byPred[0].idx === byActual[0].idx,
+  };
+}

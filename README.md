@@ -52,8 +52,26 @@ python -m f1_predictor predict --year 2024 --event Austria --stage gp       # Po
 | **Standard** (`FP1, FP2, FP3`) | `FP1 + FP2 + FP3` (weighted `0.15 / 0.30 / 0.55`) | Polls starting 35 min post-FP3; falls back to `FP1 + FP2` (or OpenF1 REST) if FP3 is delayed before Q1 |
 | **Sprint** (`FP1, SQ, Sprint, Q, R`) | Stage `sprint`: `FP1`; Stage `gp`: `FP1 + SQ + S` (`0.20 / 0.35 / 0.45`) | Auto-detects stage from UTC schedule; falls back to `FP1 + SQ` if Sprint telemetry lags |
 
+## Interactive Web Workbench (`web/`)
+
+A static React 19 + TypeScript + Vite + Tailwind CSS v4 + Recharts browser application styled to match the `exphys_portfolio` / `cycling-sim` design system (Light / Dark / System theme, tabular numerals, real FastF1 SVG track maps, synchronized `±50m` apex speed traces, live What-If track-demand sandbox, head-to-head driver telemetry duels, and Leave-One-Year-Out backtest explorer):
+
+```powershell
+# Re-export latest real telemetry, track outlines, weights & LOYO predictions to web/src/data/f1Data.json
+.\.venv\Scripts\python.exe scripts\export_web_data.py
+
+# Launch locally in the browser
+cd web
+npm install
+npm run dev
+```
+
 ## Running Tests
 
 ```powershell
+# Python pipeline & model tests
 pytest -v
+
+# React web app typecheck & Vitest suite
+cd web; npm run typecheck; npm test
 ```

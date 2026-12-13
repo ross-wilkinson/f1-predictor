@@ -1,0 +1,693 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  Award,
+  CheckCircle2,
+  Gauge,
+  RotateCcw,
+  Sliders,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { CircuitFingerprintBar } from '../components/circuit/CircuitFingerprintBar';
+import { TrackMapSvg } from '../components/circuit/TrackMapSvg';
+import { f1Data } from '../data/loadData';
+import {
+  MODEL_LABELS,
+  computeSpearmanRankMetrics,
+  fmtDeltaSeconds,
+  fmtDeltaSpeed,
+  getTeamColor,
+  type DriverWeekendRow,
+  type ModelKey,
+  type TargetMode,
+} from '../types/f1';
+
+interface SandboxWeights {
+  pace: number;
+  slow: number;
+  medium: number;
+  fast: number;
+  straight: number;
+  longRun: number;
+}
+
+const PRESET_PROFILES: Record<string, { label: string; desc: string; weights: SandboxWeights }> = {
+  monaco: {
+    label: 'Monaco (Slow Apex)',
+    desc: 'High downforce; slow corners dominate',
+    weights: { pace: 0.7, slow: 1.5, medium: 0.5, fast: 0.1, straight: 0.05, longRun: 0.4 },
+  },
+  monza: {
+    label: 'Monza (Low Drag)',
+    desc: 'Long straights & top speed dominate',
+    weights: { pace: 0.7, slow: 0.15, medium: 0.4, fast: 0.75, straight: 1.5, longRun: 0.6 },
+  },
+  silverstone: {
+    label: 'Silverstone (High-Speed)',
+    desc: 'High-speed aero corners dominate',
+    weights: { pace: 0.7, slow: 0.2, medium: 0.6, fast: 1.5, straight: 0.45, longRun: 0.7 },
+  },
+  balanced: {
+    label: 'Balanced (Bahrain)',
+    desc: 'Even mix of braking, corners & straights',
+    weights: { pace: 1.0, slow: 0.7, medium: 0.7, fast: 0.7, straight: 0.7, longRun: 0.8 },
+  },
+};
+
+function computeCustomScore(
+  d: DriverWeekendRow,
+  target: TargetMode,
+  w: SandboxWeights
+): number {
+  const paceBase =
+    target === 'quali'
+      ? (d.qualiPaceDelta ?? d.bestLapDelta ?? 0)
+      : (d.longRunPaceDelta ?? d.qualiPaceDelta ?? 0);
+  const longRun = d.longRunPaceDelta ?? d.qualiPaceDelta ?? 0;
+  // Speed deltas are +km/h = faster, so subtract them to make lower score = faster/better rank
+  const slow = (d.slowCornerDelta ?? 0) * 0.035;
+  const med = (d.mediumCornerDelta ?? 0) * 0.035;
+  const fast = (d.fastCornerDelta ?? 0) * 0.035;
+  const straight = ((d.topSpeedDelta ?? d.speedTrapDelta ?? 0) / 1.5) * 0.035;
+
+  const baseTerm = w.pace * paceBase + (target === 'race' ? w.longRun * longRun : 0);
+  return baseTerm - w.slow * slow - w.medium * med - w.fast * fast - w.straight * straight;
+}
+
+export function RacePredictorPage() {
+  // Default to newest weekend with full corner telemetry (2023 Monaco or 2022 Monza)
+  const sortedWeekends = useMemo(
+    () => [...f1Data.weekends].sort((a, b) => b.year - a.year || a.circuitKey.localeCompare(b.circuitKey)),
+    []
+  );
+
+  const [selectedWeekendId, setSelectedWeekendId] = useState<string>(() => {
+    const monaco23 = sortedWeekends.find((w) => w.id === '2023-monaco');
+    return monaco23 ? monaco23.id : sortedWeekends[0].id;
+  });
+  const [targetMode, setTargetMode] = useState<TargetMode>('quali');
+  const [modelKey, setModelKey] = useState<ModelKey>('within_track_elasticnet');
+  const [sandboxEnabled, setSandboxEnabled] = useState<boolean>(false);
+  const [weights, setWeights] = useState<SandboxWeights>(PRESET_PROFILES.monaco.weights);
+  const [compareDrivers, setCompareDrivers] = useState<[string, string]>(['', '']);
+
+  const weekend = useMemo(
+    () => sortedWeekends.find((w) => w.id === selectedWeekendId) ?? sortedWeekends[0],
+    [selectedWeekendId, sortedWeekends]
+  );
+
+  const circuit = f1Data.circuits[weekend.circuitKey];
+
+  // Rank drivers according to either the trained out-of-sample model OR the live what-if sandbox
+  const rankedRows = useMemo(() => {
+    const scored = weekend.drivers
+      .map((d) => {
+        const modelScore =
+          targetMode === 'quali' ? d.qualiPreds[modelKey] : d.racePreds[modelKey];
+        const score = sandboxEnabled
+          ? computeCustomScore(d, targetMode, weights)
+          : (modelScore ?? d.qualiPaceDelta ?? 99);
+        const actualPos = targetMode === 'quali' ? d.actualQualiPos : d.actualRacePos;
+        return { ...d, score, actualPos };
+      })
+      .sort((a, b) => a.score - b.score);
+
+    return scored.map((row, idx) => ({
+      ...row,
+      predPos: idx + 1,
+      posDiff: row.actualPos !== null ? idx + 1 - row.actualPos : null,
+    }));
+  }, [weekend, targetMode, modelKey, sandboxEnabled, weights]);
+
+  // Ensure compareDrivers default to P1 & P2 of the active weekend
+  const [drvA, drvB] = useMemo(() => {
+    const codes = new Set(rankedRows.map((r) => r.driver));
+    const a = codes.has(compareDrivers[0]) ? compareDrivers[0] : (rankedRows[0]?.driver ?? '');
+    const b =
+      codes.has(compareDrivers[1]) && compareDrivers[1] !== a
+        ? compareDrivers[1]
+        : (rankedRows[1]?.driver ?? rankedRows[0]?.driver ?? '');
+    return [a, b];
+  }, [compareDrivers, rankedRows]);
+
+  const rowA = rankedRows.find((r) => r.driver === drvA);
+  const rowB = rankedRows.find((r) => r.driver === drvB);
+
+  const metrics = useMemo(() => {
+    const valid = rankedRows
+      .filter((r) => r.actualPos !== null && Number.isFinite(r.score))
+      .map((r) => ({ predScore: r.score, actualPos: r.actualPos as number }));
+    return computeSpearmanRankMetrics(valid);
+  }, [rankedRows]);
+
+  const actualWinner = useMemo(() => {
+    const valid = rankedRows.filter((r) => r.actualPos !== null);
+    if (valid.length === 0) return null;
+    return [...valid].sort((a, b) => (a.actualPos as number) - (b.actualPos as number))[0];
+  }, [rankedRows]);
+
+  const h2hChartData = useMemo(() => {
+    if (!rowA || !rowB) return [];
+    return [
+      {
+        metric: 'Slow Corners',
+        unit: 'km/h',
+        [rowA.driver]: rowA.slowCornerDelta ?? 0,
+        [rowB.driver]: rowB.slowCornerDelta ?? 0,
+      },
+      {
+        metric: 'Med Corners',
+        unit: 'km/h',
+        [rowA.driver]: rowA.mediumCornerDelta ?? 0,
+        [rowB.driver]: rowB.mediumCornerDelta ?? 0,
+      },
+      {
+        metric: 'Fast Corners',
+        unit: 'km/h',
+        [rowA.driver]: rowA.fastCornerDelta ?? 0,
+        [rowB.driver]: rowB.fastCornerDelta ?? 0,
+      },
+      {
+        metric: 'Top Speed',
+        unit: 'km/h',
+        [rowA.driver]: rowA.topSpeedDelta ?? rowA.speedTrapDelta ?? 0,
+        [rowB.driver]: rowB.topSpeedDelta ?? rowB.speedTrapDelta ?? 0,
+      },
+    ];
+  }, [rowA, rowB]);
+
+  const handleRowClick = (driverCode: string) => {
+    if (driverCode === drvA) return;
+    setCompareDrivers([drvA, driverCode]);
+  };
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
+      {/* Editorial Hero Header */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-bold tracking-[0.14em] text-accent uppercase">
+              Within-Track Telemetry Engine · {f1Data.meta.totalWeekends} Real GPs (2022–2024)
+            </p>
+            <h1 className="text-[28px] leading-[1.12] font-bold tracking-[-0.025em] text-ink-primary sm:text-[36px]">
+              Qualifying &amp; Race Outcome Predictor
+            </h1>
+            <p className="editorial-measure text-[15px] leading-relaxed text-ink-secondary">
+              Predict Saturday grid order and Sunday finish from Free Practice slow, medium, and
+              fast corner apex speeds, straight-line speed traps, and high-fuel long-run stints.
+            </p>
+          </div>
+
+          {/* Target Toggle (Qualifying vs Race) */}
+          <div
+            role="radiogroup"
+            aria-label="Prediction target"
+            className="inline-flex rounded-full border border-hairline bg-surface-subtle p-1"
+          >
+            {(
+              [
+                ['quali', 'Qualifying Grid'],
+                ['race', 'Grand Prix Race'],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                role="radio"
+                aria-checked={targetMode === mode}
+                onClick={() => setTargetMode(mode)}
+                className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors ${
+                  targetMode === mode
+                    ? 'bg-accent-fill text-white shadow-xs'
+                    : 'text-ink-secondary hover:text-ink-primary'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Control Strip: Weekend selector + Model selector */}
+        <div className="flex flex-col gap-3 rounded-2xl border border-hairline bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
+                Grand Prix Weekend
+              </span>
+              <select
+                aria-label="Grand Prix Weekend"
+                value={weekend.id}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedWeekendId(nextId);
+                  const nextW = sortedWeekends.find((w) => w.id === nextId);
+                  if (nextW && PRESET_PROFILES[nextW.circuitKey]) {
+                    setWeights(PRESET_PROFILES[nextW.circuitKey].weights);
+                  }
+                }}
+                className="rounded-xl border border-hairline bg-surface-subtle px-3 py-2 text-[14px] font-semibold text-ink-primary"
+              >
+                {sortedWeekends.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.year} {w.eventName} {w.weekendFormat === 'sprint' ? '(Sprint)' : ''}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex flex-col gap-1">
+              <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
+                Prediction Model (Out-of-Sample LOYO)
+              </span>
+              <select
+                aria-label="Prediction Model"
+                value={modelKey}
+                disabled={sandboxEnabled}
+                onChange={(e) => setModelKey(e.target.value as ModelKey)}
+                className="rounded-xl border border-hairline bg-surface-subtle px-3 py-2 text-[14px] font-semibold text-ink-primary disabled:opacity-50"
+              >
+                {(Object.keys(MODEL_LABELS) as ModelKey[]).map((mk) => (
+                  <option key={mk} value={mk}>
+                    {MODEL_LABELS[mk]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${
+                weekend.weekendFormat === 'sprint'
+                  ? 'bg-regime-medium-bg text-regime-medium'
+                  : 'bg-surface-subtle text-ink-secondary'
+              }`}
+            >
+              {weekend.weekendFormat === 'sprint' ? 'Sprint Format' : 'Standard Format'} ·{' '}
+              {weekend.sessionsUsed.join(' + ')}
+            </span>
+
+            <button
+              type="button"
+              onClick={() => setSandboxEnabled((v) => !v)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
+                sandboxEnabled
+                  ? 'border-accent bg-accent-fill text-white'
+                  : 'border-hairline bg-surface-subtle text-ink-primary hover:border-accent'
+              }`}
+            >
+              <Sliders size={14} aria-hidden="true" />
+              {sandboxEnabled ? 'What-If Sandbox Active' : 'Open What-If Sandbox'}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* KPI Summary Strip */}
+      <section aria-label="Weekend prediction metrics" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className="rounded-2xl border border-hairline bg-surface p-4">
+          <div className="flex items-center justify-between text-[12px] font-medium text-ink-secondary">
+            <span>Projected {targetMode === 'quali' ? 'Pole' : 'Winner'}</span>
+            <Award size={15} className="text-accent" aria-hidden="true" />
+          </div>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-[24px] font-bold tracking-tight text-ink-primary">
+              {rankedRows[0]?.driver ?? '—'}
+            </span>
+            {metrics.p1Hit && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-regime-fast-bg px-2 py-0.5 text-[11px] font-semibold text-regime-fast">
+                <CheckCircle2 size={11} /> Exact Hit
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-[12px] text-ink-tertiary">
+            Actual P1: <strong className="text-ink-secondary">{actualWinner?.driver ?? '—'}</strong> (
+            {actualWinner?.team ?? ''})
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-hairline bg-surface p-4">
+          <div className="flex items-center justify-between text-[12px] font-medium text-ink-secondary">
+            <span>Spearman Rank (ρ)</span>
+            <TrendingUp size={15} className="text-regime-fast" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-[24px] font-bold tracking-tight tabular-nums text-ink-primary">
+            {metrics.spearmanRho !== null ? metrics.spearmanRho.toFixed(3) : '—'}
+          </p>
+          <p className="mt-1 text-[12px] text-ink-tertiary">
+            Full-grid rank order correlation
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-hairline bg-surface p-4">
+          <div className="flex items-center justify-between text-[12px] font-medium text-ink-secondary">
+            <span>Mean Position Error</span>
+            <Gauge size={15} className="text-regime-medium" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-[24px] font-bold tracking-tight tabular-nums text-ink-primary">
+            {metrics.meanPosError !== null ? `${metrics.meanPosError.toFixed(2)} pos` : '—'}
+          </p>
+          <p className="mt-1 text-[12px] text-ink-tertiary">
+            Avg |predicted − actual rank|
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-hairline bg-surface p-4">
+          <div className="flex items-center justify-between text-[12px] font-medium text-ink-secondary">
+            <span>Top-3 Hit Rate</span>
+            <Sparkles size={15} className="text-accent" aria-hidden="true" />
+          </div>
+          <p className="mt-2 text-[24px] font-bold tracking-tight tabular-nums text-ink-primary">
+            {metrics.top3HitRate !== null ? `${Math.round(metrics.top3HitRate * 100)}%` : '—'}
+          </p>
+          <p className="mt-1 text-[12px] text-ink-tertiary">
+            {metrics.top3HitRate !== null ? `${Math.round(metrics.top3HitRate * 3)}/3` : '—'} of
+            projected podium in top 3
+          </p>
+        </div>
+      </section>
+
+      {/* Main 2-Column Workbench */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left 8 Cols: Projected Grid Table + Head-to-Head Duel */}
+        <div className="space-y-6 lg:col-span-8">
+          <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
+              <div>
+                <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+                  Projected vs. Actual {targetMode === 'quali' ? 'Qualifying Grid' : 'Race Finish'}
+                </h2>
+                <p className="text-[12px] text-ink-secondary">
+                  Click any driver row to compare head-to-head against{' '}
+                  <strong className="text-ink-primary">{drvA}</strong> below.
+                </p>
+              </div>
+              <span className="rounded-full bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-ink-secondary">
+                {sandboxEnabled ? 'Live What-If Weights' : MODEL_LABELS[modelKey]}
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-[13px]">
+                <thead>
+                  <tr className="border-b border-hairline bg-surface-subtle/60 text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
+                    <th className="px-4 py-2.5">Pred</th>
+                    <th className="px-3 py-2.5">Driver</th>
+                    <th className="px-3 py-2.5 text-right">Actual</th>
+                    <th className="px-3 py-2.5 text-right">
+                      {targetMode === 'quali' ? 'FP Q Δ' : 'Long-Run Δ'}
+                    </th>
+                    <th className="px-3 py-2.5 text-right text-regime-slow">Slow Δ</th>
+                    <th className="px-3 py-2.5 text-right text-regime-medium">Med Δ</th>
+                    <th className="px-3 py-2.5 text-right text-regime-fast">Fast Δ</th>
+                    <th className="px-4 py-2.5 text-right">Top Spd Δ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline/60 tabular-nums">
+                  {rankedRows.map((row) => {
+                    const isPinned = row.driver === drvA || row.driver === drvB;
+                    const diffAbs = row.posDiff !== null ? Math.abs(row.posDiff) : null;
+                    return (
+                      <tr
+                        key={row.driver}
+                        onClick={() => handleRowClick(row.driver)}
+                        className={`cursor-pointer transition-colors hover:bg-surface-subtle/80 ${
+                          isPinned ? 'bg-accent/6' : ''
+                        }`}
+                      >
+                        <td className="px-4 py-2.5 font-bold text-ink-primary">P{row.predPos}</td>
+                        <td className="px-3 py-2.5">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-3.5 w-1 rounded-full"
+                              style={{ backgroundColor: getTeamColor(row.team) }}
+                              aria-hidden="true"
+                            />
+                            <span className="font-bold text-ink-primary">{row.driver}</span>
+                            <span className="hidden text-[12px] text-ink-tertiary sm:inline">
+                              {row.team}
+                            </span>
+                            {row.driver === drvA && (
+                              <span className="rounded bg-accent-fill px-1.5 py-0.2 text-[10px] font-bold text-white">
+                                A
+                              </span>
+                            )}
+                            {row.driver === drvB && (
+                              <span className="rounded bg-ink-secondary px-1.5 py-0.2 text-[10px] font-bold text-white">
+                                B
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-right">
+                          {row.actualPos !== null ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <span className="font-semibold text-ink-primary">
+                                P{row.actualPos}
+                              </span>
+                              <span
+                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                                  diffAbs === 0
+                                    ? 'bg-regime-fast-bg text-regime-fast'
+                                    : diffAbs !== null && diffAbs <= 2
+                                      ? 'bg-surface-subtle text-ink-secondary'
+                                      : 'bg-regime-slow-bg text-regime-slow'
+                                }`}
+                              >
+                                {row.posDiff === 0
+                                  ? '✓'
+                                  : row.posDiff! > 0
+                                    ? `+${row.posDiff}`
+                                    : row.posDiff}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="text-ink-tertiary">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-right font-medium text-ink-primary">
+                          {fmtDeltaSeconds(
+                            targetMode === 'quali'
+                              ? row.qualiPaceDelta
+                              : (row.longRunPaceDelta ?? row.qualiPaceDelta)
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-ink-secondary">
+                          {fmtDeltaSpeed(row.slowCornerDelta)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-ink-secondary">
+                          {fmtDeltaSpeed(row.mediumCornerDelta)}
+                        </td>
+                        <td className="px-3 py-2.5 text-right text-ink-secondary">
+                          {fmtDeltaSpeed(row.fastCornerDelta)}
+                        </td>
+                        <td className="px-4 py-2.5 text-right text-ink-secondary">
+                          {fmtDeltaSpeed(row.topSpeedDelta ?? row.speedTrapDelta)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Head-to-Head Telemetry Duel */}
+          {rowA && rowB && (
+            <section className="rounded-2xl border border-hairline bg-surface p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+                    Head-to-Head Corner &amp; Straight-Line Profile
+                  </h2>
+                  <p className="text-[12px] text-ink-secondary">
+                    Speed deltas relative to session median (+km/h = faster through apex or trap).
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 text-[13px]">
+                  <select
+                    aria-label="Driver A"
+                    value={drvA}
+                    onChange={(e) => setCompareDrivers([e.target.value, drvB])}
+                    className="rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 font-semibold text-ink-primary"
+                  >
+                    {rankedRows.map((r) => (
+                      <option key={r.driver} value={r.driver}>
+                        A: {r.driver} (P{r.predPos})
+                      </option>
+                    ))}
+                  </select>
+                  <span className="text-ink-tertiary">vs</span>
+                  <select
+                    aria-label="Driver B"
+                    value={drvB}
+                    onChange={(e) => setCompareDrivers([drvA, e.target.value])}
+                    className="rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 font-semibold text-ink-primary"
+                  >
+                    {rankedRows.map((r) => (
+                      <option key={r.driver} value={r.driver}>
+                        B: {r.driver} (P{r.predPos})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="h-56 w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={h2hChartData} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-hairline)" opacity={0.5} />
+                    <XAxis
+                      dataKey="metric"
+                      tick={{ fontSize: 12, fill: 'var(--color-ink-secondary)' }}
+                    />
+                    <YAxis
+                      unit=" km/h"
+                      tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                    />
+                    <ReferenceLine y={0} stroke="var(--color-ink-tertiary)" />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--color-surface)',
+                        borderColor: 'var(--color-hairline)',
+                        borderRadius: '12px',
+                        fontSize: '12px',
+                      }}
+                    />
+                    <Bar dataKey={rowA.driver} fill="#0071E3" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey={rowB.driver} fill="#D97706" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Right 4 Cols: Circuit Card + Live What-If Sandbox */}
+        <aside className="space-y-6 lg:col-span-4">
+          {circuit && (
+            <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-bold tracking-wider text-ink-tertiary uppercase">
+                    Active Circuit Context
+                  </p>
+                  <h2 className="text-[16px] font-bold text-ink-primary">{circuit.name}</h2>
+                  <p className="text-[12px] text-ink-secondary">{circuit.location}</p>
+                </div>
+                <Link
+                  to="/circuits"
+                  className="inline-flex items-center gap-1 rounded-full bg-surface-subtle px-2.5 py-1 text-[12px] font-semibold text-accent hover:underline"
+                >
+                  Inspect <ArrowRight size={12} />
+                </Link>
+              </div>
+
+              <TrackMapSvg circuit={circuit} compact />
+              <CircuitFingerprintBar fingerprint={circuit.fingerprint} />
+            </section>
+          )}
+
+          {/* Live What-If Track Sensitivity Sandbox */}
+          <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-bold tracking-wider text-accent uppercase">
+                  Interactive Sensitivity Sandbox
+                </p>
+                <h2 className="text-[16px] font-bold text-ink-primary">
+                  Test Within-Track Hypotheses
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const p = PRESET_PROFILES[weekend.circuitKey] ?? PRESET_PROFILES.balanced;
+                  setWeights(p.weights);
+                }}
+                title="Reset sliders to circuit profile"
+                className="inline-flex items-center gap-1 rounded-lg border border-hairline px-2 py-1 text-[11px] font-semibold text-ink-secondary hover:text-ink-primary"
+              >
+                <RotateCcw size={12} /> Reset
+              </button>
+            </div>
+
+            <p className="text-[12px] leading-relaxed text-ink-secondary">
+              Apply another circuit&apos;s aerodynamic demands (e.g., Monaco slow corners vs. Monza
+              top speed) to this weekend&apos;s FP telemetry and watch projected grid order and
+              Spearman ρ update live.
+            </p>
+
+            {/* Quick circuit profile presets */}
+            <div className="grid grid-cols-2 gap-1.5">
+              {Object.entries(PRESET_PROFILES).map(([key, preset]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setSandboxEnabled(true);
+                    setWeights(preset.weights);
+                  }}
+                  className="rounded-xl border border-hairline bg-surface-subtle px-2.5 py-1.5 text-left text-[11px] font-semibold text-ink-primary transition-colors hover:border-accent"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Live Sliders */}
+            <div className="space-y-3 pt-1">
+              {(
+                [
+                  ['pace', 'FP Pace Base Weight', 'text-ink-primary'],
+                  ['slow', 'Slow Corners (<130 km/h)', 'text-regime-slow'],
+                  ['medium', 'Medium Corners (130–210)', 'text-regime-medium'],
+                  ['fast', 'Fast Corners (>210 km/h)', 'text-regime-fast'],
+                  ['straight', 'Straight-Line Top Speed', 'text-accent'],
+                ] as const
+              ).map(([field, label, tone]) => (
+                <label key={field} className="block space-y-1">
+                  <div className="flex items-center justify-between text-[12px]">
+                    <span className={`font-semibold ${tone}`}>{label}</span>
+                    <span className="font-mono text-[12px] font-semibold tabular-nums text-ink-primary">
+                      {weights[field].toFixed(2)}×
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={2}
+                    step={0.05}
+                    value={weights[field]}
+                    onChange={(e) => {
+                      setSandboxEnabled(true);
+                      setWeights((prev) => ({
+                        ...prev,
+                        [field]: parseFloat(e.target.value),
+                      }));
+                    }}
+                    className="h-1.5 w-full cursor-pointer"
+                  />
+                </label>
+              ))}
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}

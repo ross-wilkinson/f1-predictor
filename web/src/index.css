@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+/* Match exphys_portfolio / openwearablevalidation.org 3-state light/dark/system behavior */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]), :root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+}
+
+@theme {
+  /* Surfaces */
+  --color-canvas: light-dark(#FFFFFF, #000000);
+  --color-surface: light-dark(#FFFFFF, #1C1C1E);
+  --color-surface-subtle: light-dark(#F5F5F7, #141416);
+  --color-hairline: light-dark(#D2D2D7, #38383A);
+
+  /* Ink */
+  --color-ink-primary: light-dark(#1D1D1F, #F5F5F7);
+  --color-ink-secondary: light-dark(#6E6E73, #A1A1A6);
+  --color-ink-tertiary: light-dark(#86868B, #8E8E93);
+
+  /* Interactive accent (Apple blue, AA on both light & dark) */
+  --color-accent: light-dark(#0066CC, #2997FF);
+  --color-accent-hover: light-dark(#0071E3, #47A7FF);
+  --color-accent-fill: #0071E3;
+  --color-accent-fill-hover: #0077ED;
+
+  /* Corner Regime Semantic Palette (colorblind-checked & high contrast) */
+  --color-regime-slow: light-dark(#C42B1C, #FF6961);
+  --color-regime-slow-bg: light-dark(#FDECEB, #3A1412);
+  --color-regime-medium: light-dark(#9A5B00, #FFB340);
+  --color-regime-medium-bg: light-dark(#FFF6E5, #33240A);
+  --color-regime-fast: light-dark(#1D7A3F, #30D158);
+  --color-regime-fast-bg: light-dark(#EAF7EE, #0F2A17);
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, monospace;
+
+  /* Motion */
+  --ease-apple: cubic-bezier(0.25, 0.1, 0.25, 1);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible,
+  summary:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.editorial-measure {
+  max-width: 68ch;
+}
+
+/* Custom sleek range slider */
+input[type="range"] {
+  accent-color: var(--color-accent-fill);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+  }
+}

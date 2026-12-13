@@ -1,0 +1,42 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { App } from './App';
+
+describe('Within-Track F1 Predictor Web App', () => {
+  it('renders Race Predictor cockpit with real GP weekends and interactive What-If sandbox', () => {
+    render(<App />);
+    expect(screen.getByText(/Qualifying & Race Outcome Predictor/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Grand Prix Weekend/i)).toBeInTheDocument();
+
+    // Activate What-If Sandbox preset
+    const monzaPreset = screen.getByRole('button', { name: /Monza \(Low Drag\)/i });
+    fireEvent.click(monzaPreset);
+    expect(screen.getByRole('button', { name: /What-If Sandbox Active/i })).toBeInTheDocument();
+  });
+
+  it('navigates across Circuit Lab, Backtest, and Under the Hood pages cleanly', () => {
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('link', { name: /Circuit Lab/i }));
+    expect(screen.getByText(/Circuit Lab & Corner Regime Explorer/i)).toBeInTheDocument();
+    expect(screen.getByText(/Learned Within-Track Feature Weights Across Circuits/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('link', { name: /Backtest/i }));
+    expect(screen.getByText(/Model Backtest & Calibration Explorer/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('link', { name: /Under the Hood/i }));
+    expect(screen.getByText(/Hybrid Data Acquisition/i)).toBeInTheDocument();
+  });
+
+  it('persists Light / Dark / System theme choices on documentElement', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('radio', { name: /Dark theme/i }));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+
+    fireEvent.click(screen.getByRole('radio', { name: /Light theme/i }));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light');
+
+    fireEvent.click(screen.getByRole('radio', { name: /System theme/i }));
+    expect(document.documentElement.getAttribute('data-theme')).toBeNull();
+  });
+});
