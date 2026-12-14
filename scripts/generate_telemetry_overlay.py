@@ -831,6 +831,17 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       font-weight: 600;
       color: var(--muted);
     }}
+    .lap-clock-sep {{
+      width: 1px;
+      height: 14px;
+      background: var(--hairline);
+      margin: 0 3px;
+    }}
+    .lap-dist-now {{
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }}
 
     .sector-row {{
       display: flex;
@@ -1039,7 +1050,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       .timing-cluster {{ top: 10px; right: 12px; gap: 4px; }}
       .lap-clock-box {{ padding: 3px 8px; }}
       .lap-clock-now {{ font-size: 13.5px; }}
-      .lap-clock-ref {{ display: none; }}
+      .lap-clock-ref, .lap-clock-sep, .lap-dist-wrap {{ display: none; }}
       .sector-row {{ display: none; }}
       .stage-legend {{ font-size: 9.5px; left: 12px; right: 12px; bottom: 8px; }}
       .stage-legend > span:last-child {{ display: none; }}
@@ -1197,14 +1208,15 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           <div class="stage-overlay-tl">
             <span class="stage-eyebrow">Bahrain International Circuit · 5.412 km · 15 Turns</span>
             <span class="stage-heading">Charles Leclerc — 2022 Pole Lap</span>
-            <span class="stage-sub" id="stage-corner-detail">Press Play (or Spacebar) to launch replay</span>
           </div>
 
-          <!-- ONE Unified Lap Clock + Sector Pebbles + Matching Delta Pebbles -->
-          <div class="timing-cluster tabular" aria-label="Lap and FIA sector timing">
+          <!-- ONE Unified Lap Clock + Distance + Sector Pebbles + Matching Delta Pebbles -->
+          <div class="timing-cluster tabular" aria-label="Lap, distance, and FIA sector timing">
             <div class="lap-clock-box">
               <span class="lap-clock-now" id="lap-clock-now">0:00.00</span>
               <span class="lap-clock-ref">/ {meta['lapTime']}</span>
+              <span class="lap-clock-sep"></span>
+              <span class="lap-dist-wrap"><span class="lap-dist-now" id="lap-dist-now">0</span> <span class="lap-clock-ref">/ {meta['trackLengthM']:,.0f} m</span></span>
             </div>
             <div class="sector-row" id="sector-row"></div>
           </div>
@@ -2071,6 +2083,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
     // DOM refs
     const lapClockNow = document.getElementById("lap-clock-now");
+    const lapDistNow = document.getElementById("lap-dist-now");
     const hudSpeed = document.getElementById("hud-speed");
     const hudRpmTxt = document.getElementById("hud-rpm-txt");
     const hudThrLbl = document.getElementById("hud-thr-lbl");
@@ -2087,7 +2100,6 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     const gVecLine = document.getElementById("g-vec-line");
     const gVecGlow = document.getElementById("g-vec-glow");
     const gVecDot = document.getElementById("g-vec-dot");
-    const stageDetail = document.getElementById("stage-corner-detail");
     const scrubber = document.getElementById("scrubber");
     const playBtn = document.getElementById("play-btn");
     const audioBtn = document.getElementById("audio-toggle");
@@ -2194,8 +2206,9 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         gHorizPos.setAttribute("width", "0");
       }}
 
-      // Unified Lap Clock + Sector Pebbles + Matching OB & PB Delta Pebbles Underneath
+      // Unified Lap Clock + Distance + Sector Pebbles + Matching OB & PB Delta Pebbles Underneath
       lapClockNow.textContent = fmtClock(s.t);
+      lapDistNow.textContent = `${{Math.round(s.d).toLocaleString()}}`;
       const nowPerf = performance.now();
       sectors.forEach((sec) => {{
         const elSet = secEls[sec.num];
@@ -2236,20 +2249,13 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       tPts.push(`${{s.x.toFixed(1)}},${{s.y.toFixed(1)}}`);
       trailPath.setAttribute("points", tPts.join(" "));
 
-      // Active corner ring highlight + single-line subtitle under circuit heading
+      // Active corner ring highlight on circuit map
       const activeC = corners.find((c) => s.t >= c.tStart && s.t <= c.tEnd);
       Object.entries(cornerNodes).forEach(([cid, nodes]) => {{
         const on = activeC && activeC.id === cid;
         nodes.ring.setAttribute("opacity", on ? "0.35" : "0");
         nodes.dot.setAttribute("r", on ? "12" : "10");
       }});
-      if (activeC) {{
-        const latVal = activeC.peakLatG !== null ? ` · ${{Math.abs(activeC.peakLatG).toFixed(2)}}g ${{activeC.peakLatG >= 0 ? 'R' : 'L'}}` : "";
-        const bStr = activeC.brakeDecelG !== null ? ` · ${{activeC.brakeDecelG.toFixed(2)}}g brk` : "";
-        stageDetail.textContent = `Turn ${{activeC.id}} (${{activeC.entryTrigger}}) · Min ${{activeC.minSpeedKmh}} km/h${{latVal}}${{bStr}}`;
-      }} else {{
-        stageDetail.textContent = `${{Math.round(s.spd)}} km/h · ${{s.brk ? 'Braking' : Math.round(s.thr) + '% Throttle'}} · ${{Math.round(s.d).toLocaleString()}} m / {meta['trackLengthM']:.0f} m`;
-      }}
 
       // Playhead + Live Dots on Traces
       const px = tx(s.t);
