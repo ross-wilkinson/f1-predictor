@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import math
+import struct
+import zlib
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 from scipy.interpolate import CubicSpline
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter, gaussian_filter1d
 
 from f1_predictor.config import PATHS
 from f1_predictor.data import FastF1Loader
@@ -25,6 +28,65 @@ def _safe_float(v: Any, digits: int = 2) -> float | None:
         return None
     f = float(v)
     return None if not math.isfinite(f) else round(f, digits)
+
+
+def _encode_rgba_png_data_uri(rgba: np.ndarray) -> str:
+    """Encode an HxWx4 uint8 RGBA numpy array into a compact inline PNG data URI (stdlib only)."""
+    h, w, _ = rgba.shape
+    raw_rows = b"".join(b"\x00" + rgba[row].tobytes() for row in range(h))
+
+    def _chunk(tag: bytes, payload: bytes) -> bytes:
+        crc = zlib.crc32(tag + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)
+    png_bytes = (
+        b"\x89PNG\r\n\x1a\n"
+        + _chunk(b"IHDR", ihdr)
+        + _chunk(b"IDAT", zlib.compress(raw_rows, level=9))
+        + _chunk(b"IEND", b"")
+    )
+    return "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
+
+
+def _build_g_heatmap_data_uri(
+    ax_g: np.ndarray,
+    ay_g: np.ndarray,
+    g_limit: float = 5.5,
+    size: int = 160,
+) -> str:
+    """Generate a smooth 2-D KDE residence-time 'track heat signature' in driver reaction-force space."""
+    # Reaction force frame: x = latFelt (-ay, L=-, R=+), y = longFelt (-ax, BRK=+ UP, ACC=- DOWN)
+    lat_felt = -ay_g
+    long_felt = -ax_g
+    mag = np.hypot(lat_felt, long_felt)
+    # Gently down-weight near-zero straight-line dwell so high-G braking & cornering signature shines
+    weights = np.where(mag < 0.45, 0.42, 1.0 + 0.35 * np.minimum(mag, 5.0))
+
+    hist, _, _ = np.histogram2d(
+        -long_felt,  # image row 0 = top (+5.5g BRK), row size-1 = bottom (-5.5g ACC)
+        lat_felt,    # image col 0 = left (-5.5g L), col size-1 = right (+5.5g R)
+        bins=size,
+        range=[[-g_limit, g_limit], [-g_limit, g_limit]],
+        weights=weights,
+    )
+    kde = gaussian_filter(hist, sigma=3.8)
+    max_v = float(kde.max())
+    norm = np.power(np.clip(kde / max_v, 0.0, 1.0), 0.38) if max_v > 0 else np.zeros_like(kde)
+
+    # Restrained dark-thermal palette: transparent -> deep obsidian indigo -> muted plum -> ember coral -> warm gold
+    stops = np.array([0.0, 0.14, 0.38, 0.66, 0.88, 1.0])
+    r_ch = np.interp(norm, stops, [0, 32, 92, 196, 242, 255])
+    g_ch = np.interp(norm, stops, [0, 44, 52, 82, 152, 224])
+    b_ch = np.interp(norm, stops, [0, 96, 138, 92, 86, 168])
+    a_ch = np.interp(norm, stops, [0, 52, 110, 156, 188, 210])
+
+    # Circular smooth radial feather inside the radar perimeter
+    yy, xx = np.ogrid[:size, :size]
+    rad = np.hypot((xx - (size - 1) / 2.0) / (size / 2.0), (yy - (size - 1) / 2.0) / (size / 2.0))
+    mask = np.clip((1.0 - rad) / 0.04, 0.0, 1.0)
+    rgba = np.stack([r_ch, g_ch, b_ch, a_ch * mask], axis=-1).astype(np.uint8)
+    return _encode_rgba_png_data_uri(rgba)
 
 
 def build_overlay_html(
@@ -458,6 +520,8 @@ def build_overlay_html(
             }
         )
 
+    g_heatmap_uri = _build_g_heatmap_data_uri(ax_g, ay_g, g_limit=5.5, size=160)
+
     payload = {
         "meta": {
             "year": year,
@@ -472,6 +536,7 @@ def build_overlay_html(
             "trackLengthM": round(float(d_arr[-1]), 1),
             "youtubeId": youtube_id,
             "gearRatios": {str(k): v for k, v in gear_ratios.items()},
+            "gHeatmapUri": g_heatmap_uri,
         },
         "samples": samples,
         "corners": corners_list,
@@ -905,7 +970,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       color: #ffd60a;
     }}
 
-    /* Matching-Shape Sector Delta Pebbles Directly Underneath Each Sector Pebble */
+    /* Permanent Matching-Shape Sector Delta Pebbles Directly Underneath Each Sector Pebble */
     .delta-pebble {{
       display: flex;
       align-items: center;
@@ -913,40 +978,36 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       gap: 4px;
       padding: 3.5px 9px;
       border-radius: 9px;
-      background: rgba(16, 16, 21, 0.86);
+      background: rgba(16, 16, 21, 0.78);
       border: 1px solid var(--hairline);
       backdrop-filter: blur(10px);
       font-size: 10px;
       font-weight: 700;
-      opacity: 0;
-      transform: translateY(-4px);
-      pointer-events: none;
-      transition: opacity 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-    }}
-    .delta-pebble.show {{
-      opacity: 1;
-      transform: translateY(0);
+      color: var(--muted-2);
+      transition: border-color 180ms ease, color 180ms ease, background 180ms ease;
     }}
     .delta-pebble .dl-lbl {{
       font-size: 8.5px;
       font-weight: 800;
       letter-spacing: 0.06em;
+      color: var(--muted-2);
+    }}
+    .delta-pebble.show {{
+      background: rgba(16, 16, 21, 0.88);
+    }}
+    .delta-pebble.show .dl-lbl {{
       color: var(--muted);
     }}
-    .delta-pebble.faster {{
-      border-color: rgba(48, 209, 88, 0.45);
+    .delta-pebble.show.faster {{
+      border-color: rgba(48, 209, 88, 0.48);
       color: #5ee07c;
     }}
-    .delta-pebble.slower {{
-      border-color: rgba(255, 179, 64, 0.42);
+    .delta-pebble.show.slower {{
+      border-color: rgba(255, 179, 64, 0.44);
       color: #ffb340;
     }}
     .delta-pebble.pb-pebble {{
-      background: rgba(16, 16, 21, 0.72);
-      opacity: 0;
-    }}
-    .delta-pebble.pb-pebble.show {{
-      opacity: 0.9;
+      background: rgba(16, 16, 21, 0.65);
     }}
 
     .stage-legend {{
@@ -1080,9 +1141,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
               </filter>
             </defs>
 
-            <g id="gauge-ticks"></g>
-
-            <!-- Outer RPM Arc (coordinated color to shift LEDs) -->
+            <!-- Outer RPM Arc (coordinated color to shift LEDs — clean dial, no ticks) -->
             <path id="gauge-rpm-bg" fill="none" stroke="#222229" stroke-width="14" stroke-linecap="round" />
             <path id="gauge-rpm-fill" fill="none" stroke="#30d158" stroke-width="14" stroke-linecap="round" />
 
@@ -1126,6 +1185,9 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
                 <feGaussianBlur stdDeviation="2.8" result="blur" />
                 <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
               </filter>
+              <clipPath id="radarClip">
+                <circle cx="212" cy="122" r="103.2" />
+              </clipPath>
             </defs>
 
             <!-- AXIS-ALIGNED VERTICAL LONGITUDINAL BAR (left, y=18..226, 0g at exact y=122 aligned with radar) -->
@@ -1142,11 +1204,13 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <text x="45" y="258" text-anchor="middle" fill="#636366" font-size="8" font-weight="700" letter-spacing="0.8">LONG</text>
 
             <!-- HERO 360° RADAR CIRCLE (cx=212, cy=122, R=104 -> y=18..226, x=108..316) -->
-            <circle cx="212" cy="122" r="104" fill="rgba(0,0,0,0.44)" stroke="rgba(255,255,255,0.16)" stroke-width="1.2" />
-            <circle cx="212" cy="122" r="75.6" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="2 3" />
-            <circle cx="212" cy="122" r="37.8" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="2 3" />
-            <line x1="108" y1="122" x2="316" y2="122" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
-            <line x1="212" y1="18" x2="212" y2="226" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
+            <circle cx="212" cy="122" r="104" fill="rgba(0,0,0,0.48)" stroke="rgba(255,255,255,0.16)" stroke-width="1.2" />
+            <!-- Track 2-D G-Force Heat Signature (KDE residence-time heatmap) -->
+            <image id="g-heatmap-img" x="108" y="18" width="208" height="208" clip-path="url(#radarClip)" opacity="0.82" preserveAspectRatio="none" />
+            <circle cx="212" cy="122" r="75.6" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1" stroke-dasharray="2 3" />
+            <circle cx="212" cy="122" r="37.8" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1" stroke-dasharray="2 3" />
+            <line x1="108" y1="122" x2="316" y2="122" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
+            <line x1="212" y1="18" x2="212" y2="226" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
 
             <!-- Ring scale hints -->
             <text x="216" y="88" fill="rgba(255,255,255,0.3)" font-size="8" font-weight="700">2g</text>
@@ -1221,10 +1285,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           <div class="traces-header">
             <span class="section-eyebrow">Time-Series Telemetry (Click to Seek)</span>
             <div class="traces-legend">
-              <span><span class="dot" style="background:#e5e5ea"></span>Speed (km/h)</span>
-              <span><span class="dot" style="background:#30d158"></span>Throttle (%)</span>
+              <span><span class="dot" style="background:#e5e5ea"></span>Speed</span>
+              <span><span class="dot" style="background:#30d158"></span>Throttle / Accel</span>
               <span><span class="dot" style="background:#ff453a"></span>Brake</span>
-              <span><span class="dot" style="background:#c7c7cc"></span>Total G (g)</span>
+              <span><span class="dot" style="background:#bf5af2"></span>Lateral G</span>
+              <span><span class="dot" style="background:#f5f5f7"></span>Total G</span>
             </div>
           </div>
 
@@ -1809,25 +1874,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     gaugeBrkFill.setAttribute("stroke-dasharray", pedArcLen.toFixed(2));
     gaugeBrkFill.setAttribute("stroke-dashoffset", pedArcLen.toFixed(2));
 
-    // Minimal radial RPM tick notches only (no text labels since digital RPM is displayed inside)
-    const gaugeTicks = document.getElementById("gauge-ticks");
-    for (let k = 5; k <= 13; k++) {{
-      const frac = (k - 5) / 8;
-      const deg = 150 + frac * 240;
-      const isMajor = k % 2 === 1;
-      const rpmVal = k * 1000;
-      const tickCol = rpmVal >= 11500 ? "#2997ff" : rpmVal >= 10500 ? "#ff453a" : "rgba(255,255,255,0.22)";
-      const p1 = polarToXY(GAUGE_CX, GAUGE_CY, GAUGE_R_RPM + 9, deg);
-      const p2 = polarToXY(GAUGE_CX, GAUGE_CY, GAUGE_R_RPM + (isMajor ? 14 : 11.5), deg);
-      el("line", {{
-        x1: p1.x.toFixed(1), y1: p1.y.toFixed(1),
-        x2: p2.x.toFixed(1), y2: p2.y.toFixed(1),
-        stroke: tickCol,
-        "stroke-width": isMajor ? 1.5 : 1,
-      }}, gaugeTicks);
-    }}
-
-    // 2-D 360° Driver Reaction G-Force Radar Geometry + Full-Lap Friction Envelope
+    // 2-D 360° Driver Reaction G-Force Radar Geometry + Track Heat Signature
     // Inertial felt-force frame: longFelt = -ax (UP = Braking/thrown forward), latFelt = -ay (LEFT = thrown left in right turn)
     const G_LIMIT = 5.5;
     const GR_CX = 212, GR_CY = 122, GR_R = 104;
@@ -1841,11 +1888,15 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         cy: GR_CY - ((longFelt * sc) / G_LIMIT) * GR_R,
       }};
     }};
+    const gHeatImg = document.getElementById("g-heatmap-img");
+    if (gHeatImg && DATA.meta.gHeatmapUri) {{
+      gHeatImg.setAttribute("href", DATA.meta.gHeatmapUri);
+    }}
     const gEnvGroup = document.getElementById("g-envelope");
-    for (let i = 0; i < samples.length; i += 3) {{
+    for (let i = 0; i < samples.length; i += 4) {{
       const s = samples[i];
       const pt = gToRadar(s.ax, s.ay || 0);
-      el("circle", {{ cx: pt.cx.toFixed(1), cy: pt.cy.toFixed(1), r: 1.25, fill: "rgba(255,255,255,0.12)" }}, gEnvGroup);
+      el("circle", {{ cx: pt.cx.toFixed(1), cy: pt.cy.toFixed(1), r: 0.9, fill: "rgba(255,255,255,0.10)" }}, gEnvGroup);
     }}
 
     // Build Circuit Stage SVG with FIA Sector Timing Beams & Clickable Badges
@@ -1932,19 +1983,26 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       const obFast = sec.deltaOverallBest <= 0;
       obPeb.className = `delta-pebble ${{obFast ? "faster" : "slower"}}`;
       obPeb.title = `Delta vs current overall best lap (${{sec.overallBestDriver}})`;
-      obPeb.innerHTML = `<span class="dl-lbl">${{sec.overallBestDriver}}</span><span>${{fmtDelta(sec.deltaOverallBest)}}</span>`;
+      obPeb.innerHTML = `<span class="dl-lbl">${{sec.overallBestDriver}}</span><span class="dl-val">-.---</span>`;
 
       const pbPeb = document.createElement("div");
       const pbFast = sec.deltaPersonalBest <= 0;
       pbPeb.className = `delta-pebble pb-pebble ${{pbFast ? "faster" : "slower"}}`;
       pbPeb.title = "Delta vs personal best lap";
-      pbPeb.innerHTML = `<span class="dl-lbl">PB</span><span>${{fmtDelta(sec.deltaPersonalBest)}}</span>`;
+      pbPeb.innerHTML = `<span class="dl-lbl">PB</span><span class="dl-val">-.---</span>`;
 
       colDiv.appendChild(btn);
       colDiv.appendChild(obPeb);
       colDiv.appendChild(pbPeb);
       sectorRow.appendChild(colDiv);
-      secEls[sec.num] = {{ btn, val: btn.querySelector(".sec-val"), obPeb, pbPeb }};
+      secEls[sec.num] = {{
+        btn,
+        val: btn.querySelector(".sec-val"),
+        obPeb,
+        obVal: obPeb.querySelector(".dl-val"),
+        pbPeb,
+        pbVal: pbPeb.querySelector(".dl-val"),
+      }};
     }});
 
     // Build Clean Full-Width Time-Series Traces (960 x 222: Speed, Pedals, Resultant 2-D |g|)
@@ -1981,11 +2039,17 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       el("line", {{ x1: TP.l, y1: 76, x2: TW - TP.r, y2: 76, stroke: "rgba(255,255,255,0.12)" }}, traceSvg);
 
       corners.forEach((c) => {{
+        const isHighLat = !c.isHeavyBraking && c.peakLatG !== null && Math.abs(c.peakLatG) >= 4.2;
         if (c.isHeavyBraking) {{
           const bx = tx(c.tTrigger);
           const bw = Math.max(4, tx(c.tMin) - bx);
           el("rect", {{ x: bx, y: 16, width: bw, height: 60, fill: "rgba(255,69,58,0.12)", rx: 2 }}, traceSvg);
           el("text", {{ x: bx + bw / 2, y: 12, "text-anchor": "middle", "font-size": 8.5, "font-weight": 700, fill: "#8e8e93" }}, traceSvg).textContent = "T" + c.id;
+        }} else if (isHighLat) {{
+          // High-speed lateral corner marker (e.g. T6 4.87g, T12 4.59g)
+          const cx = tx(c.tMin);
+          el("rect", {{ x: cx - 7, y: 16, width: 14, height: 60, fill: "rgba(191,90,242,0.11)", rx: 2 }}, traceSvg);
+          el("text", {{ x: cx, y: 12, "text-anchor": "middle", "font-size": 8.5, "font-weight": 700, fill: "#b980e8" }}, traceSvg).textContent = "T" + c.id;
         }}
       }});
 
@@ -2011,8 +2075,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       el("polygon", {{ points: brkArea, fill: "rgba(255,69,58,0.18)" }}, traceSvg);
       el("polyline", {{ points: brkPts, fill: "none", stroke: "#ff453a", "stroke-width": 1.55 }}, traceSvg);
 
-      // PANEL 3: TOTAL G (y: 148..204, 0..5.5g) — Clean neutral titanium-silver
-      el("text", {{ x: 4, y: 179, "font-size": 9.5, fill: "#c7c7cc", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "TOTAL G";
+      // PANEL 3: TOTAL G (y: 148..204, 0..5.5g) — Crisp pure-white resultant line over stacked Brk / Acc / Lat contributions!
+      el("text", {{ x: 4, y: 179, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "TOTAL G";
       [4, 2].forEach((gRef) => {{
         const yRef = gy(gRef);
         el("line", {{ x1: TP.l, y1: yRef, x2: TW - TP.r, y2: yRef, stroke: "rgba(255,255,255,0.07)", "stroke-dasharray": "3 4" }}, traceSvg);
@@ -2021,16 +2085,53 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       el("text", {{ x: TP.l - 8, y: 206, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "0g";
       el("line", {{ x1: TP.l, y1: 204, x2: TW - TP.r, y2: 204, stroke: "rgba(255,255,255,0.14)" }}, traceSvg);
 
-      const gmagPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{gy(s.gmag || Math.hypot(s.ax, s.ay || 0)).toFixed(1)}}`).join(" ");
-      const gmagArea = `${{tx(samples[0].t).toFixed(1)}},204 ${{gmagPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},204`;
-      el("polygon", {{ points: gmagArea, fill: "rgba(255,255,255,0.09)" }}, traceSvg);
-      el("polyline", {{ points: gmagPts, fill: "none", stroke: "#c7c7cc", "stroke-width": 1.8, "stroke-linejoin": "round" }}, traceSvg);
+      // Compute exact energy-proportional split: h_long = |g| * (ax^2 / (ax^2 + ay^2)), h_lat = |g| - h_long
+      const gDecomp = samples.map((s) => {{
+        const ax2 = s.ax * s.ax;
+        const ay2 = (s.ay || 0) * (s.ay || 0);
+        const tot2 = ax2 + ay2;
+        const gmag = Math.sqrt(tot2);
+        const fLong = tot2 > 1e-6 ? ax2 / tot2 : 0;
+        const hLong = gmag * fLong;
+        return {{
+          x: tx(s.t),
+          yTot: gy(gmag),
+          yLong: gy(hLong),
+          isBrk: s.ax < 0,
+        }};
+      }});
+
+      // Layer A (Bottom): Longitudinal braking (red) & acceleration (green) runs from 0g up to yLong
+      let runStart = 0;
+      for (let i = 1; i <= gDecomp.length; i++) {{
+        if (i === gDecomp.length || gDecomp[i].isBrk !== gDecomp[runStart].isBrk) {{
+          const seg = gDecomp.slice(runStart, Math.min(gDecomp.length, i + 1));
+          if (seg.length >= 2) {{
+            const topPts = seg.map((p) => `${{p.x.toFixed(1)}},${{p.yLong.toFixed(1)}}`).join(" ");
+            const polyPts = `${{seg[0].x.toFixed(1)}},204 ${{topPts}} ${{seg[seg.length - 1].x.toFixed(1)}},204`;
+            el("polygon", {{
+              points: polyPts,
+              fill: gDecomp[runStart].isBrk ? "rgba(255,69,58,0.44)" : "rgba(48,209,88,0.34)",
+            }}, traceSvg);
+          }}
+          runStart = i;
+        }}
+      }}
+
+      // Layer B (Stacked Top): Lateral cornering contribution (soft violet) from yLong up to yTot
+      const latTop = gDecomp.map((p) => `${{p.x.toFixed(1)}},${{p.yTot.toFixed(1)}}`).join(" ");
+      const latBot = [...gDecomp].reverse().map((p) => `${{p.x.toFixed(1)}},${{p.yLong.toFixed(1)}}`).join(" ");
+      el("polygon", {{ points: `${{latTop}} ${{latBot}}`, fill: "rgba(191,90,242,0.40)" }}, traceSvg);
+
+      // Crisp Pure-White Total G Resultant Line on Top
+      const gmagPts = gDecomp.map((p) => `${{p.x.toFixed(1)}},${{p.yTot.toFixed(1)}}`).join(" ");
+      el("polyline", {{ points: gmagPts, fill: "none", stroke: "#f5f5f7", "stroke-width": 1.65, "stroke-linejoin": "round" }}, traceSvg);
 
       // Playhead + Live Tracking Dots
-      playheadLine = el("line", {{ x1: TP.l, y1: 12, x2: TP.l, y2: 206, stroke: "#ffffff", "stroke-width": 1.6, opacity: 0.85 }}, traceSvg);
+      playheadLine = el("line", {{ x1: TP.l, y1: 12, x2: TP.l, y2: 206, stroke: "#ffffff", "stroke-width": 1.6, opacity: 0.88 }}, traceSvg);
       phDotSpd = el("circle", {{ cx: TP.l, cy: sy(samples[0].spd), r: 3.6, fill: "#f5f5f7", stroke: "#0d0d10", "stroke-width": 1.4 }}, traceSvg);
       phDotThr = el("circle", {{ cx: TP.l, cy: py(samples[0].thr), r: 3.4, fill: "#30d158", stroke: "#ffffff", "stroke-width": 1.2 }}, traceSvg);
-      phDotGmag = el("circle", {{ cx: TP.l, cy: gy(samples[0].gmag || 0), r: 3.6, fill: "#f5f5f7", stroke: "#0d0d10", "stroke-width": 1.4 }}, traceSvg);
+      phDotGmag = el("circle", {{ cx: TP.l, cy: gy(samples[0].gmag || 0), r: 3.8, fill: "#ffffff", stroke: "#0d0d10", "stroke-width": 1.5 }}, traceSvg);
 
       traceSvg.addEventListener("click", (e) => {{
         const r = traceSvg.getBoundingClientRect();
@@ -2174,16 +2275,22 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             elSet.val.textContent = sec.duration.toFixed(3);
             elSet.obPeb.classList.add("show");
             elSet.pbPeb.classList.add("show");
+            elSet.obVal.textContent = fmtDelta(sec.deltaOverallBest);
+            elSet.pbVal.textContent = fmtDelta(sec.deltaPersonalBest);
           }} else if (inSec) {{
             elSet.btn.className = "sec-pebble active";
             elSet.val.textContent = Math.max(0, s.t - sec.tStart).toFixed(2);
             elSet.obPeb.classList.remove("show");
             elSet.pbPeb.classList.remove("show");
+            elSet.obVal.textContent = "-.---";
+            elSet.pbVal.textContent = "-.---";
           }} else {{
             elSet.btn.className = "sec-pebble";
             elSet.val.textContent = "--.---";
             elSet.obPeb.classList.remove("show");
             elSet.pbPeb.classList.remove("show");
+            elSet.obVal.textContent = "-.---";
+            elSet.pbVal.textContent = "-.---";
           }}
         }}
         if (node) {{
