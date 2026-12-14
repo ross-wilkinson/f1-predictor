@@ -762,42 +762,38 @@
         <section class="cluster cluster-speed">
           <div class="leds" id="rpm-leds" aria-label="RPM shift lights"></div>
 
-          <svg id="speed-gauge" class="gauge-svg" viewBox="0 0 348 214" role="img" aria-label="Speedometer, shift-coordinated RPM arc, circular throttle and brake arcs">
+          <svg id="speed-gauge" class="gauge-svg" viewBox="0 0 348 214" role="img" aria-label="Speedometer with circular throttle and brake arcs, RPM, and DRS">
             <defs>
               <filter id="glowGreen" x="-25%" y="-25%" width="150%" height="150%">
-                <feGaussianBlur stdDeviation="3.0" result="blur" />
+                <feGaussianBlur stdDeviation="3.2" result="blur" />
                 <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
               </filter>
               <filter id="glowRed" x="-25%" y="-25%" width="150%" height="150%">
-                <feGaussianBlur stdDeviation="3.4" result="blur" />
+                <feGaussianBlur stdDeviation="3.6" result="blur" />
                 <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
               </filter>
             </defs>
 
-            <!-- Outer RPM Arc (coordinated color to shift LEDs — clean dial, no ticks) -->
-            <path id="gauge-rpm-bg" fill="none" stroke="#222229" stroke-width="14" stroke-linecap="round" />
-            <path id="gauge-rpm-fill" fill="none" stroke="#30d158" stroke-width="14" stroke-linecap="round" />
+            <!-- Hero Circular Throttle (Left) & Brake (Right) Arcs — zero redundant outer RPM ring -->
+            <path id="gauge-thr-bg" fill="none" stroke="#1c241e" stroke-width="13" stroke-linecap="round" />
+            <path id="gauge-thr-fill" fill="none" stroke="#30d158" stroke-width="13" stroke-linecap="round" filter="url(#glowGreen)" />
 
-            <!-- ONLY Throttle & Brake Indicators: Concentric Inner Circular Arcs -->
-            <path id="gauge-thr-bg" fill="none" stroke="#1c241e" stroke-width="9" stroke-linecap="round" />
-            <path id="gauge-thr-fill" fill="none" stroke="#30d158" stroke-width="9" stroke-linecap="round" filter="url(#glowGreen)" />
-
-            <path id="gauge-brk-bg" fill="none" stroke="#281c1d" stroke-width="9" stroke-linecap="round" />
-            <path id="gauge-brk-fill" fill="none" stroke="#ff453a" stroke-width="9" stroke-linecap="round" filter="url(#glowRed)" />
+            <path id="gauge-brk-bg" fill="none" stroke="#281c1d" stroke-width="13" stroke-linecap="round" />
+            <path id="gauge-brk-fill" fill="none" stroke="#ff453a" stroke-width="13" stroke-linecap="round" filter="url(#glowRed)" />
 
             <!-- Inner dial plate -->
-            <circle cx="174" cy="136" r="76" fill="rgba(0,0,0,0.32)" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+            <circle cx="174" cy="134" r="88" fill="rgba(0,0,0,0.34)" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
 
             <!-- Center Digital Speedometer, Shift-Coordinated RPM & Real DRS Pill -->
-            <text id="hud-speed" x="174" y="130" text-anchor="middle" fill="#f5f5f7" font-size="54" font-weight="800" letter-spacing="-2.2" class="tabular">0</text>
+            <text id="hud-speed" x="174" y="130" text-anchor="middle" fill="#f5f5f7" font-size="56" font-weight="800" letter-spacing="-2.2" class="tabular">0</text>
             <text x="174" y="150" text-anchor="middle" fill="#8e8e93" font-size="10.5" font-weight="700" letter-spacing="2.4">KM/H</text>
             <text id="hud-rpm-txt" x="174" y="171" text-anchor="middle" fill="#30d158" font-size="12" font-weight="700" class="tabular">0 RPM</text>
             <rect id="hud-drs-bg" x="155" y="180" width="38" height="16" rx="8" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
             <text id="hud-drs-txt" x="174" y="191.5" text-anchor="middle" fill="#636366" font-size="8.5" font-weight="800" letter-spacing="1.0">DRS</text>
 
             <!-- Integrated Circular Pedal Labels -->
-            <text id="hud-thr-lbl" x="108" y="208" text-anchor="middle" fill="#30d158" font-size="10" font-weight="800" letter-spacing="0.8" class="tabular">THR 0%</text>
-            <text id="hud-brk-lbl" x="240" y="208" text-anchor="middle" fill="#636366" font-size="10" font-weight="800" letter-spacing="0.8">BRK</text>
+            <text id="hud-thr-lbl" x="92" y="208" text-anchor="middle" fill="#30d158" font-size="10" font-weight="800" letter-spacing="0.8" class="tabular">THR 0%</text>
+            <text id="hud-brk-lbl" x="256" y="208" text-anchor="middle" fill="#636366" font-size="10" font-weight="800" letter-spacing="0.8">BRK</text>
           </svg>
 
           <!-- Bare 1-8 Gear Ladder (No words) -->
@@ -1472,9 +1468,9 @@
       gearCells.push(cell);
     }
 
-    // Build Circular 240° Speed / RPM / Throttle / Brake Gauge Geometry
-    const GAUGE_CX = 174, GAUGE_CY = 136;
-    const GAUGE_R_RPM = 114, GAUGE_R_PED = 92;
+    // Build Circular 240° Throttle & Brake Gauge Geometry (promoted to hero outer arc)
+    const GAUGE_CX = 174, GAUGE_CY = 134;
+    const GAUGE_R_PED = 108;
     function polarToXY(cx, cy, r, deg) {
       const rad = (deg * Math.PI) / 180;
       return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
@@ -1487,17 +1483,8 @@
       return `M ${s.x.toFixed(2)} ${s.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} ${sweepFlag} ${e.x.toFixed(2)} ${e.y.toFixed(2)}`;
     }
 
-    const rpmArcD = describeArc(GAUGE_CX, GAUGE_CY, GAUGE_R_RPM, 150, 390, 1);
-    const rpmArcLen = GAUGE_R_RPM * ((240 * Math.PI) / 180);
-    const gaugeRpmBg = document.getElementById("gauge-rpm-bg");
-    const gaugeRpmFill = document.getElementById("gauge-rpm-fill");
-    gaugeRpmBg.setAttribute("d", rpmArcD);
-    gaugeRpmFill.setAttribute("d", rpmArcD);
-    gaugeRpmFill.setAttribute("stroke-dasharray", rpmArcLen.toFixed(2));
-    gaugeRpmFill.setAttribute("stroke-dashoffset", rpmArcLen.toFixed(2));
-
-    const thrArcD = describeArc(GAUGE_CX, GAUGE_CY, GAUGE_R_PED, 150, 262, 1);
-    const pedArcLen = GAUGE_R_PED * ((112 * Math.PI) / 180);
+    const thrArcD = describeArc(GAUGE_CX, GAUGE_CY, GAUGE_R_PED, 150, 263, 1);
+    const pedArcLen = GAUGE_R_PED * ((113 * Math.PI) / 180);
     const gaugeThrBg = document.getElementById("gauge-thr-bg");
     const gaugeThrFill = document.getElementById("gauge-thr-fill");
     gaugeThrBg.setAttribute("d", thrArcD);
@@ -1505,7 +1492,7 @@
     gaugeThrFill.setAttribute("stroke-dasharray", pedArcLen.toFixed(2));
     gaugeThrFill.setAttribute("stroke-dashoffset", pedArcLen.toFixed(2));
 
-    const brkArcD = describeArc(GAUGE_CX, GAUGE_CY, GAUGE_R_PED, 390, 278, 0);
+    const brkArcD = describeArc(GAUGE_CX, GAUGE_CY, GAUGE_R_PED, 390, 277, 0);
     const gaugeBrkBg = document.getElementById("gauge-brk-bg");
     const gaugeBrkFill = document.getElementById("gauge-brk-fill");
     gaugeBrkBg.setAttribute("d", brkArcD);
@@ -1586,8 +1573,12 @@
       });
 
       el("circle", { cx: samples[0].x, cy: samples[0].y, r: 7, fill: "#09090b", stroke: "#ffffff", "stroke-width": 2.5 }, stageSvg);
-      // Place S/F · S3 cleanly to the LEFT of the straight so the car marker never overlaps the label
-      const sfLbl = el("text", { x: samples[0].x - 16, y: samples[0].y + 4, "text-anchor": "end", "font-size": 10.5, "font-weight": 800, fill: "#f5f5f7" }, stageSvg);
+      // Matching white bordered pill for S3 · S/F to match S1 & S2 badges cleanly
+      const sfGroup = el("g", { style: "cursor:pointer" }, stageSvg);
+      sfGroup.addEventListener("click", () => seekTo(Math.max(0, LAP_DUR - 1.5)));
+      el("line", { x1: samples[0].x - 14, y1: samples[0].y, x2: samples[0].x - 24, y2: samples[0].y, stroke: "rgba(255,255,255,0.28)", "stroke-width": 1, "stroke-dasharray": "2 2" }, sfGroup);
+      el("rect", { x: samples[0].x - 76, y: samples[0].y - 10, width: 52, height: 20, rx: 10, fill: "#111115", stroke: "rgba(245,245,247,0.7)", "stroke-width": 1.4 }, sfGroup);
+      const sfLbl = el("text", { x: samples[0].x - 50, y: samples[0].y + 3.5, "text-anchor": "middle", "font-size": 9.5, "font-weight": 800, fill: "#f5f5f7" }, sfGroup);
       sfLbl.textContent = "S/F · S3";
 
       const regColor = { slow: "#ff453a", medium: "#ffb340", fast: "#30d158" };
@@ -1878,15 +1869,12 @@
       lastGear = s.gear;
       lastLapTime = t;
 
-      // Coordinated Shift LEDs + RPM Arc + RPM Readout Colors
+      // Coordinated Shift LEDs + Digital RPM Color
       const litCount = Math.max(0, Math.min(15, Math.round(((s.rpm - 9500) / 2600) * 15)));
       for (let i = 0; i < 15; i++) {
         ledEls[i].className = i < litCount ? (i < 5 ? "led g" : i < 10 ? "led r" : "led b") : "led";
       }
       const rpmCol = shiftColorForRpm(s.rpm);
-      const rpmFrac = Math.max(0, Math.min(1, (s.rpm - 5000) / 8000));
-      gaugeRpmFill.setAttribute("stroke-dashoffset", (rpmArcLen * (1 - rpmFrac)).toFixed(2));
-      gaugeRpmFill.setAttribute("stroke", rpmCol);
 
       // Circular Throttle & Brake Arcs (sole pedal indicators)
       const thrFrac = Math.max(0, Math.min(1, s.thr / 100));
