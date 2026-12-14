@@ -177,36 +177,132 @@ def build_overlay_html(
             }
         )
 
-    step = max(1, len(tel) // 450)
+    # Calibrate real Ferrari 066/7 gear ratios (RPM per km/h) from Leclerc's pole lap
+    valid_gr = tel[(tel["Speed"] > 30) & (tel["nGear"] > 0) & (tel["RPM"] > 3000)].copy()
+    valid_gr["ratio"] = valid_gr["RPM"] / valid_gr["Speed"]
+    gear_ratios: dict[int, float] = {}
+    for g_val, grp in valid_gr.groupby("nGear"):
+        gear_ratios[int(g_val)] = round(float(grp["ratio"].median()), 3)
+    if 1 not in gear_ratios:
+        gear_ratios[1] = round(gear_ratios.get(2, 87.8) * 1.24, 3)
+
+    # =========================================================================
+    # DE-ALIAS 3.7 Hz GEAR STREAM INTO SMOOTH 25 Hz SEQUENTIAL GEAR SEQUENCE
+    # Raw 3.7 Hz telemetry frequently drops intermediate gears (e.g. T1: 8->7->5->3->2).
+    # Reconstruct every single clicked gear in a braking cascade using Speed(t) * gear_ratio[g]
+    # crossing the natural F1 rev-match downshift window (~10,700 rpm), with clean rhythmic spacing!
+    # =========================================================================
+    t_grid = np.arange(0.0, float(t_arr[-1]), 0.04)  # 25 Hz uniform timeline
+    if t_grid[-1] < float(t_arr[-1]) - 0.01:
+        t_grid = np.append(t_grid, float(t_arr[-1]))
+
+    spd_g = np.interp(t_grid, t_arr, tel["Speed"].to_numpy(dtype=float))
+    d_g = np.interp(t_grid, t_arr, d_arr)
+    thr_g = np.interp(t_grid, t_arr, thr_arr)
+    brk_g = (np.interp(t_grid, t_arr, brk_arr.astype(float)) >= 0.5).astype(int)
+    ax_g = np.interp(t_grid, t_arr, ax_smooth_g)
+    x_g = np.interp(t_grid, t_arr, tel["X"].to_numpy(dtype=float))
+    y_g = np.interp(t_grid, t_arr, tel["Y"].to_numpy(dtype=float))
+    rpm_raw_g = np.interp(t_grid, t_arr, tel["RPM"].to_numpy(dtype=float))
+
+    # Nearest-previous raw gear as initial baseline
+    raw_idx = np.clip(np.searchsorted(t_arr, t_grid, side="right") - 1, 0, len(t_arr) - 1)
+    gear_g = tel["nGear"].to_numpy(dtype=int)[raw_idx].copy()
+
+    # Identify every braking downshift cascade (where gear drops >= 2 gears inside a braking/decel window)
+    # and reconstruct every single sequential gear click (e.g. 8->7->6->5->4->3->2) smoothly!
+    i = 1
+    while i < len(gear_g):
+        if gear_g[i] < gear_g[i - 1]:
+            # Found start of a downshift sequence: walk back slightly to brake-on / decel start,
+            # and walk forward while gear keeps dropping or braking continues to find the lowest gear reached.
+            g_start = int(gear_g[i - 1])
+            j = i
+            g_min = int(gear_g[i])
+            t_min_reached = j
+            while j < len(gear_g) - 1 and (t_grid[j] - t_grid[i]) < 3.0:
+                if gear_g[j + 1] < g_min:
+                    g_min = int(gear_g[j + 1])
+                    t_min_reached = j + 1
+                elif gear_g[j + 1] > g_min:
+                    # Started upshifting again -> end of braking cascade
+                    break
+                j += 1
+
+            n_drops = g_start - g_min
+            if n_drops >= 2:
+                # Find true start of braking zone (just before first drop, when Brake turned ON or speed dropped)
+                k_start = i - 1
+                while k_start > 0 and (t_grid[i - 1] - t_grid[k_start]) < 1.1:
+                    if brk_g[k_start] == 0 and brk_g[k_start + 1] == 1:
+                        break
+                    k_start -= 1
+                # Shift window: starts ~0.22s after braking onset (first click off top speed) through t_min_reached
+                win_start = min(i, k_start + 5)
+                win_end = max(t_min_reached, win_start + n_drops * 4)
+                win_end = min(win_end, len(gear_g) - 1)
+
+                # Compute natural Speed-crossed timestamps for each sequential gear g = g_start-1 down to g_min
+                # Target downshift engage RPM ~ 10,650 rpm (Ferrari 066/7 rhythmic braking cadence)
+                target_engage_rpm = 10650.0
+                shift_indices: list[int] = []
+                for step_k, g_target in enumerate(range(g_start - 1, g_min - 1, -1)):
+                    v_thresh = target_engage_rpm / gear_ratios.get(g_target, 55.0)
+                    seg_spd = spd_g[win_start : win_end + 1]
+                    below = np.where(seg_spd <= v_thresh)[0]
+                    if len(below) > 0:
+                        cand = win_start + int(below[0])
+                    else:
+                        # Linearly space fallback inside the braking window
+                        frac = (step_k + 1) / (n_drops + 0.3)
+                        cand = int(round(win_start + frac * (win_end - win_start)))
+                    shift_indices.append(cand)
+
+                # Blend speed-based shift points with rhythmic cadence (~70% physics speed threshold, 30% even cadence)
+                # and enforce clean minimum spacing (>= 0.16s = 4 steps @ 25 Hz) so clicks are silky & rhythmic!
+                t_first = shift_indices[0]
+                t_last = max(shift_indices[-1], t_first + n_drops * 4)
+                t_last = min(t_last, win_end)
+                even_pts = np.linspace(t_first, t_last, n_drops)
+                blended = [int(round(0.65 * s_i + 0.35 * e_i)) for s_i, e_i in zip(shift_indices, even_pts)]
+                for idx_s in range(1, len(blended)):
+                    if blended[idx_s] < blended[idx_s - 1] + 4:  # >= 160ms minimum cadence
+                        blended[idx_s] = blended[idx_s - 1] + 4
+                blended = [min(b, len(gear_g) - 1) for b in blended]
+
+                # Apply clean sequential gear steps across [win_start .. win_end]
+                gear_g[win_start : blended[0]] = g_start
+                for idx_s, g_target in enumerate(range(g_start - 1, g_min - 1, -1)):
+                    s_lo = blended[idx_s]
+                    s_hi = blended[idx_s + 1] if idx_s + 1 < len(blended) else (win_end + 1)
+                    if s_lo < s_hi:
+                        gear_g[s_lo:s_hi] = g_target
+                i = win_end + 1
+                continue
+        i += 1
+
+    # Also enforce sequential single-gear upshifts (no skipped gears on acceleration)
     samples = []
-    for i in range(0, len(tel), step):
-        sx, sy = to_svg(float(tel["X"].iloc[i]), float(tel["Y"].iloc[i]))
+    for k in range(len(t_grid)):
+        sx, sy = to_svg(float(x_g[k]), float(y_g[k]))
+        g_cur = int(gear_g[k])
+        spd_cur = float(spd_g[k])
+        ratio = gear_ratios.get(g_cur)
+        if ratio and spd_cur > 35.0:
+            # Physics-locked gear RPM: silky smooth within gear, instant step on every sequential click!
+            rpm_cur = float(np.clip(spd_cur * ratio, 5200.0, 12650.0))
+        else:
+            rpm_cur = float(rpm_raw_g[k])
         samples.append(
             {
-                "t": round(float(t_arr[i]), 3),
-                "d": round(float(d_arr[i]), 1),
-                "spd": round(float(tel["Speed"].iloc[i]), 1),
-                "thr": round(float(thr_arr[i]), 0),
-                "brk": int(brk_arr[i]),
-                "gear": int(tel["nGear"].iloc[i]),
-                "rpm": int(round(float(tel["RPM"].iloc[i]))),
-                "ax": round(float(ax_smooth_g[i]), 2),
-                "x": sx,
-                "y": sy,
-            }
-        )
-    if samples[-1]["t"] < round(float(t_arr[-1]), 3):
-        sx, sy = to_svg(float(tel["X"].iloc[-1]), float(tel["Y"].iloc[-1]))
-        samples.append(
-            {
-                "t": round(float(t_arr[-1]), 3),
-                "d": round(float(d_arr[-1]), 1),
-                "spd": round(float(tel["Speed"].iloc[-1]), 1),
-                "thr": round(float(thr_arr[-1]), 0),
-                "brk": int(brk_arr[-1]),
-                "gear": int(tel["nGear"].iloc[-1]),
-                "rpm": int(round(float(tel["RPM"].iloc[-1]))),
-                "ax": round(float(ax_smooth_g[-1]), 2),
+                "t": round(float(t_grid[k]), 3),
+                "d": round(float(d_g[k]), 1),
+                "spd": round(spd_cur, 1),
+                "thr": round(float(thr_g[k]), 0),
+                "brk": int(brk_g[k]),
+                "gear": g_cur,
+                "rpm": int(round(rpm_cur)),
+                "ax": round(float(ax_g[k]), 2),
                 "x": sx,
                 "y": sy,
             }
@@ -216,15 +312,13 @@ def build_overlay_html(
     secs = lap_time_s - mins * 60
     lap_time_str = f"{mins}:{secs:06.3f}"
 
-    # Calibrate real Ferrari 066/7 gear ratios (RPM per km/h) from Leclerc's pole lap
-    valid_gr = tel[(tel["Speed"] > 30) & (tel["nGear"] > 0) & (tel["RPM"] > 3000)].copy()
-    valid_gr["ratio"] = valid_gr["RPM"] / valid_gr["Speed"]
-    gear_ratios: dict[str, float] = {}
-    for g_val, grp in valid_gr.groupby("nGear"):
-        gear_ratios[str(int(g_val))] = round(float(grp["ratio"].median()), 3)
-    # Sensible 1st gear fallback if never selected on this circuit
-    if "1" not in gear_ratios:
-        gear_ratios["1"] = round(gear_ratios.get("2", 87.8) * 1.24, 3)
+    # Print reconstructed T1 gear click timestamps for quick verification
+    t1_shifts = [
+        (samples[k]["t"], samples[k - 1]["gear"], samples[k]["gear"], samples[k]["spd"], samples[k]["rpm"])
+        for k in range(1, len(samples))
+        if 6.0 <= samples[k]["t"] <= 10.0 and samples[k]["gear"] != samples[k - 1]["gear"]
+    ]
+    print("Reconstructed T1 sequential gear clicks (t, g_prev->g_new, spd, rpm):", t1_shifts)
 
     payload = {
         "meta": {
@@ -239,7 +333,7 @@ def build_overlay_html(
             "compound": compound,
             "trackLengthM": round(float(d_arr[-1]), 1),
             "youtubeId": youtube_id,
-            "gearRatios": gear_ratios,
+            "gearRatios": {str(k): v for k, v in gear_ratios.items()},
         },
         "samples": samples,
         "corners": corners_list,
@@ -1072,10 +1166,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       triggerDownshifts(count) {{
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
-        const n = Math.max(1, Math.min(3, count));
-        // Measured T1 braking blip spacing in videoplayback.m4a: ~145–190ms apart, ~55ms punchy bark!
+        // Because the 25 Hz gear sequence is now de-aliased into every sequential click (8->7->6->5->4->3->2),
+        // each click triggers a single smooth, musical raised-cosine rev-match swell (110ms total, zero chop!).
+        const n = Math.max(1, Math.min(2, count));
         for (let k = 0; k < n; k++) {{
-          this.blipQueue.push({{ start: now + k * 0.145, end: now + k * 0.145 + 0.055 }});
+          this.blipQueue.push({{ start: now + k * 0.17, dur: 0.115 }});
         }}
       }}
 
@@ -1090,16 +1185,28 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         this.masterGain.gain.setTargetAtTime(targetMaster, now, 0.02);
         if (!isActive || !audioEnabled) return;
 
-        this.blipQueue = this.blipQueue.filter((b) => b.end > now);
-        const inBlip = this.blipQueue.some((b) => now >= b.start && now <= b.end);
+        // Smooth raised-cosine rev-match envelope [0..1]: fast organic attack (20ms), smooth decay (95ms)
+        this.blipQueue = this.blipQueue.filter((b) => now < b.start + b.dur);
+        let blipEnv = 0.0;
+        for (const b of this.blipQueue) {{
+          if (now >= b.start && now <= b.start + b.dur) {{
+            const u = (now - b.start) / b.dur;
+            // Asymmetric smooth swell: peaks at u = 0.22 (~25ms), glides smoothly back to 0
+            const env = u < 0.22
+              ? Math.sin((u / 0.22) * (Math.PI / 2))
+              : Math.cos(((u - 0.22) / 0.78) * (Math.PI / 2));
+            blipEnv = Math.max(blipEnv, env * env);
+          }}
+        }}
 
         const rpm = Math.max(4800, Math.min(12900, sample.rpm || 7500));
         const pitchScale = rate < 0.99 ? 0.72 + 0.28 * rate : 1.0;
-        const blipPitch = inBlip ? 1.11 : 1.0;
+        // Gentle +5.5% rev-match pitch kiss riding smoothly on top of the new lower gear's higher RPM!
+        const blipPitch = 1.0 + 0.055 * blipEnv;
         const fc = (rpm / 60.0) * pitchScale * blipPitch;
 
-        // Instantaneous 3ms snap on gear shifts -> razor-sharp seamless shifts!
-        const tau = isGearStep || inBlip ? 0.003 : 0.012;
+        // Smooth 14ms pitch glide on downshifts (silky rev-match!) vs crisp 5ms snap on upshifts
+        const tau = isGearStep ? (sample.brk ? 0.014 : 0.005) : 0.012;
         this.o05.osc.frequency.setTargetAtTime(fc * 0.5, now, tau);
         this.o10.osc.frequency.setTargetAtTime(fc * 1.0, now, tau);
         this.o15.osc.frequency.setTargetAtTime(fc * 1.5, now, tau);
@@ -1110,36 +1217,32 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         this.o90.osc.frequency.setTargetAtTime(fc * 9.0, now, tau);
 
         const thr = Math.max(0, Math.min(1, sample.thr / 100.0));
-        const isOverrun = thr < 0.15 && !inBlip;
+        const effThr = Math.max(thr, 0.55 * blipEnv);
+        const overrunBlend = Math.max(0, Math.min(1, (0.20 - effThr) / 0.20));
 
-        // Morph order balance between measured Full-Throttle and measured Braking-Overrun FFT profiles!
-        // On braking overrun: 2.0x (+14.9 dB) & 1.5x (+5.7 dB) dominate while 3.0x drops sharply!
-        const g15 = isOverrun ? 0.78 : 0.62;
-        const g20 = isOverrun ? 1.28 : 0.95;
-        const g30 = isOverrun ? 0.22 : (inBlip ? 0.76 : 0.42 + 0.26 * thr);
-        const g45 = isOverrun ? 0.16 : (inBlip ? 0.44 : 0.18 + 0.22 * thr);
-        const g90 = isOverrun ? 0.06 : 0.08 + 0.12 * thr;
+        // Smooth continuous morph between measured Full-Throttle and measured Braking-Overrun FFT profiles!
+        const g15 = 0.62 + 0.16 * overrunBlend;
+        const g20 = 0.95 + 0.33 * overrunBlend;
+        const g30 = (0.42 + 0.26 * effThr) * (1 - 0.58 * overrunBlend) + 0.14 * blipEnv;
+        const g45 = (0.18 + 0.22 * effThr) * (1 - 0.55 * overrunBlend) + 0.10 * blipEnv;
+        const g90 = (0.08 + 0.12 * effThr) * (1 - 0.60 * overrunBlend);
 
-        this.o15.g.gain.setTargetAtTime(g15, now, 0.016);
-        this.o20.g.gain.setTargetAtTime(g20, now, 0.016);
-        this.o30.g.gain.setTargetAtTime(g30, now, 0.014);
-        this.o45.g.gain.setTargetAtTime(g45, now, 0.014);
-        this.o90.g.gain.setTargetAtTime(g90, now, 0.018);
+        this.o15.g.gain.setTargetAtTime(g15, now, 0.018);
+        this.o20.g.gain.setTargetAtTime(g20, now, 0.018);
+        this.o30.g.gain.setTargetAtTime(g30, now, 0.016);
+        this.o45.g.gain.setTargetAtTime(g45, now, 0.016);
+        this.o90.g.gain.setTargetAtTime(g90, now, 0.020);
 
-        // Exhaust LP opens wide on full throttle & downshift blips, mellows on overrun
-        const lpFreq = inBlip
-          ? 3800
-          : isOverrun
-            ? 1650
-            : 2100 + Math.pow(thr, 0.65) * 2300;
-        this.exhaustLP.frequency.setTargetAtTime(lpFreq, now, inBlip ? 0.005 : 0.02);
+        // Smooth continuous lowpass & gain modulation (zero choppy on/off gating!)
+        const lpFreq = 1700 + Math.pow(effThr, 0.7) * 2400 + 600 * blipEnv;
+        this.exhaustLP.frequency.setTargetAtTime(lpFreq, now, 0.018);
 
         this.combBP.frequency.setTargetAtTime(340 + fc * 2.4, now, 0.02);
-        this.combGain.gain.setTargetAtTime(inBlip ? 0.48 : isOverrun ? 0.34 : 0.22 + 0.18 * thr, now, 0.018);
+        this.combGain.gain.setTargetAtTime(0.24 + 0.16 * effThr + 0.12 * blipEnv + 0.08 * overrunBlend, now, 0.018);
 
         if (now >= this.upshiftPopUntil) {{
-          const loadGain = inBlip ? 0.95 : isOverrun ? 0.46 : 0.56 + 0.30 * Math.pow(thr, 0.7);
-          this.exhaustGain.gain.setTargetAtTime(mix.exhaust * loadGain * 0.78, now, inBlip ? 0.004 : 0.016);
+          const loadGain = 0.52 + 0.34 * Math.pow(effThr, 0.7) + 0.16 * blipEnv;
+          this.exhaustGain.gain.setTargetAtTime(mix.exhaust * loadGain * 0.78, now, 0.016);
         }}
 
         // Low-frequency chassis/exhaust bass bed (63–155 Hz, scales with speed & load)
