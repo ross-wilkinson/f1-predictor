@@ -602,13 +602,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     }}
     .tabular {{ font-variant-numeric: tabular-nums; }}
 
-    /* Single Cohesive Outer Rectangle Window (Apple Pro App Frame) */
+    /* Fluid Full-Window Cohesive Outer Rectangle (Scales cleanly from laptops to 27" QHD & 4K monitors) */
     .app-shell {{
-      max-width: 1416px;
-      width: calc(100% - 24px);
+      width: calc(100vw - 24px);
       height: calc(100vh - 24px);
-      min-height: 760px;
-      max-height: 920px;
+      min-height: 700px;
       margin: 12px auto;
       background: var(--shell);
       border: 1px solid var(--border-outer);
@@ -623,7 +621,6 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         width: calc(100% - 16px);
         height: auto;
         min-height: 0;
-        max-height: none;
         margin: 8px auto;
         border-radius: 16px;
       }}
@@ -685,12 +682,12 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     }}
     .btn.sound-on:hover {{ background: rgba(255, 255, 255, 0.18); }}
 
-    /* Equal-Height Two-Column Split Inside Single Rectangle */
+    /* Equal-Height Two-Column Split Inside Single Rectangle (scales smoothly with viewport width) */
     .workspace {{
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: 388px minmax(0, 1fr);
+      grid-template-columns: clamp(360px, 27vw, 560px) minmax(0, 1fr);
     }}
     @media (max-width: 1060px) {{
       .workspace {{ grid-template-columns: 1fr; }}
@@ -749,10 +746,10 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     .led.r {{ background: #ff453a; box-shadow: 0 0 9px rgba(255, 69, 58, 0.85); }}
     .led.b {{ background: #2997ff; box-shadow: 0 0 11px rgba(41, 151, 255, 0.95); }}
 
-    /* Circular Speed / RPM / Throttle / Brake Instrument */
+    /* Circular Speed / RPM / Throttle / Brake Instrument (scales fluidly with window height) */
     .gauge-svg {{
       width: 100%;
-      max-width: 318px;
+      max-width: min(480px, 37vh);
       height: auto;
       display: block;
       margin: 0 auto;
@@ -828,6 +825,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     }}
     .g-radar-svg {{
       width: 100%;
+      max-width: min(520px, 46vh);
       flex: 0 0 auto;
       height: auto;
       display: block;
@@ -1054,6 +1052,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     }}
     svg.trace {{
       width: 100%;
+      max-height: 31vh;
       height: auto;
       display: block;
       cursor: pointer;
