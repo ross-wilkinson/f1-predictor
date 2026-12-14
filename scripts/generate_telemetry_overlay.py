@@ -717,13 +717,15 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       min-height: 0;
     }}
     .cluster-speed {{
-      flex: 0.86;
+      flex: 0.80;
+      padding: 10px 16px 12px;
       border-bottom: 1px solid var(--hairline);
     }}
     .cluster-gforce {{
-      flex: 1.14;
-      justify-content: space-between;
-      padding: 13px 18px 12px;
+      flex: 1.20;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px 14px;
     }}
 
     /* 15 Steering-Wheel RPM Shift LEDs */
@@ -792,7 +794,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      margin-bottom: 6px;
+      margin-bottom: 0;
+      padding: 0 2px;
       flex-shrink: 0;
     }}
     .section-eyebrow {{
@@ -825,8 +828,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     }}
     .g-radar-svg {{
       width: 100%;
-      flex: 1;
-      min-height: 0;
+      flex: 0 0 auto;
       height: auto;
       display: block;
       margin: 0 auto;
@@ -1169,80 +1171,78 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           <div class="gear-ladder" id="gear-ladder" aria-label="Gear 1 through 8"></div>
         </section>
 
-        <!-- Bottom Cluster: Expanded 2-D 360° Driver Reaction G-Force Radar + Axis-Aligned Bars -->
+        <!-- Bottom Cluster: Maximized 2-D 360° Reaction G-Force Radar + Slim Axis-Aligned Marginal Bars -->
         <section class="cluster cluster-gforce">
           <div class="g-head">
-            <span class="section-eyebrow">G-Force (Driver Felt)</span>
+            <span class="section-eyebrow">G-Force (Reaction)</span>
             <div class="g-vec-summary tabular">
               <span class="g-mag-val" id="hud-gmag">0.00 g</span>
               <span class="g-deg-pill" id="hud-gdeg">0°</span>
             </div>
           </div>
 
-          <svg id="g-radar" class="g-radar-svg" viewBox="0 0 352 292" role="img" aria-label="360-degree driver reaction G-force radar plot with axis-aligned longitudinal and lateral bars">
+          <svg id="g-radar" class="g-radar-svg" viewBox="0 0 348 296" role="img" aria-label="360-degree reaction G-force radar plot with axis-aligned longitudinal and lateral bars">
             <defs>
               <filter id="glowGVec" x="-40%" y="-40%" width="180%" height="180%">
                 <feGaussianBlur stdDeviation="2.8" result="blur" />
                 <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
               </filter>
               <clipPath id="radarClip">
-                <circle cx="212" cy="122" r="103.2" />
+                <circle cx="204" cy="134" r="119.2" />
               </clipPath>
             </defs>
 
-            <!-- AXIS-ALIGNED VERTICAL LONGITUDINAL BAR (left, y=18..226, 0g at exact y=122 aligned with radar) -->
-            <!-- Reaction force: UP = Braking (thrown forward), DOWN = Accel (pushed back into seat) -->
-            <rect x="40" y="18" width="11" height="208" rx="5.5" fill="rgba(0,0,0,0.52)" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
-            <rect id="g-vert-up" x="40" y="122" width="11" height="0" rx="3" fill="#d1d1d6" />
-            <rect id="g-vert-dn" x="40" y="122" width="11" height="0" rx="3" fill="#d1d1d6" />
-            <line x1="38" y1="122" x2="53" y2="122" stroke="rgba(245,245,247,0.9)" stroke-width="1.6" />
-            <line x1="55" y1="122" x2="86" y2="122" stroke="rgba(255,255,255,0.14)" stroke-width="1" stroke-dasharray="2 3" />
-            <text x="33" y="23" text-anchor="end" fill="#636366" font-size="8.5" font-weight="700" class="tabular">5.5</text>
-            <text x="33" y="125" text-anchor="end" fill="#f5f5f7" font-size="9" font-weight="800">0</text>
-            <text x="33" y="229" text-anchor="end" fill="#636366" font-size="8.5" font-weight="700" class="tabular">5.5</text>
-            <text id="hud-ax-val" x="45" y="246" text-anchor="middle" fill="#f5f5f7" font-size="10.5" font-weight="800" class="tabular">0.00g</text>
-            <text x="45" y="258" text-anchor="middle" fill="#636366" font-size="8" font-weight="700" letter-spacing="0.8">LONG</text>
+            <!-- SLIM AXIS-ALIGNED VERTICAL LONGITUDINAL BAR (left, y=14..254, 0g at exact y=134 aligned with radar) -->
+            <rect x="26" y="14" width="6" height="240" rx="3" fill="rgba(0,0,0,0.55)" stroke="rgba(255,255,255,0.12)" stroke-width="0.9" />
+            <rect id="g-vert-up" x="26" y="134" width="6" height="0" rx="2" fill="#d1d1d6" />
+            <rect id="g-vert-dn" x="26" y="134" width="6" height="0" rx="2" fill="#d1d1d6" />
+            <line x1="24" y1="134" x2="34" y2="134" stroke="rgba(245,245,247,0.9)" stroke-width="1.5" />
+            <line x1="36" y1="134" x2="64" y2="134" stroke="rgba(255,255,255,0.14)" stroke-width="1" stroke-dasharray="2 3" />
+            <text x="21" y="19" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">5.5</text>
+            <text x="21" y="137" text-anchor="end" fill="#f5f5f7" font-size="8.5" font-weight="800">0</text>
+            <text x="21" y="256" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">5.5</text>
 
-            <!-- HERO 360° RADAR CIRCLE (cx=212, cy=122, R=104 -> y=18..226, x=108..316) -->
-            <circle cx="212" cy="122" r="104" fill="rgba(0,0,0,0.48)" stroke="rgba(255,255,255,0.16)" stroke-width="1.2" />
+            <!-- MAXIMIZED HERO 360° RADAR CIRCLE (cx=204, cy=134, R=120 -> y=14..254, x=84..324) -->
+            <circle cx="204" cy="134" r="120" fill="rgba(0,0,0,0.48)" stroke="rgba(255,255,255,0.16)" stroke-width="1.2" />
             <!-- Track 2-D G-Force Heat Signature (KDE residence-time heatmap) -->
-            <image id="g-heatmap-img" x="108" y="18" width="208" height="208" clip-path="url(#radarClip)" opacity="0.82" preserveAspectRatio="none" />
-            <circle cx="212" cy="122" r="75.6" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1" stroke-dasharray="2 3" />
-            <circle cx="212" cy="122" r="37.8" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1" stroke-dasharray="2 3" />
-            <line x1="108" y1="122" x2="316" y2="122" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
-            <line x1="212" y1="18" x2="212" y2="226" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
+            <image id="g-heatmap-img" x="84" y="14" width="240" height="240" clip-path="url(#radarClip)" opacity="0.84" preserveAspectRatio="none" />
+            <circle cx="204" cy="134" r="87.3" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1" stroke-dasharray="2 3" />
+            <circle cx="204" cy="134" r="43.6" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1" stroke-dasharray="2 3" />
+            <line x1="84" y1="134" x2="324" y2="134" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
+            <line x1="204" y1="14" x2="204" y2="254" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
 
             <!-- Ring scale hints -->
-            <text x="216" y="88" fill="rgba(255,255,255,0.3)" font-size="8" font-weight="700">2g</text>
-            <text x="216" y="51" fill="rgba(255,255,255,0.3)" font-size="8" font-weight="700">4g</text>
+            <text x="208" y="95" fill="rgba(255,255,255,0.34)" font-size="8" font-weight="700">2g</text>
+            <text x="208" y="52" fill="rgba(255,255,255,0.34)" font-size="8" font-weight="700">4g</text>
 
-            <!-- Neutral Cardinal Reaction-Force Labels (BRK forward/up, ACC back/down, L left, R right) -->
-            <text x="212" y="10" text-anchor="middle" fill="#8e8e93" font-size="9" font-weight="800" letter-spacing="1.2">BRK</text>
-            <text x="212" y="241" text-anchor="middle" fill="#8e8e93" font-size="9" font-weight="800" letter-spacing="1.2">ACC</text>
-            <text x="95" y="125" text-anchor="middle" fill="#8e8e93" font-size="9.5" font-weight="800">L</text>
-            <text x="329" y="125" text-anchor="middle" fill="#8e8e93" font-size="9.5" font-weight="800">R</text>
+            <!-- Neutral Cardinal Reaction-Force Labels -->
+            <text x="204" y="9" text-anchor="middle" fill="#8e8e93" font-size="8.5" font-weight="800" letter-spacing="1.2">BRK</text>
+            <text x="204" y="265" text-anchor="middle" fill="#8e8e93" font-size="8.5" font-weight="800" letter-spacing="1.2">ACC</text>
+            <text x="73" y="137" text-anchor="middle" fill="#8e8e93" font-size="9" font-weight="800">L</text>
+            <text x="335" y="137" text-anchor="middle" fill="#8e8e93" font-size="9" font-weight="800">R</text>
 
-            <!-- Full-lap F1-75 friction envelope scatter (reaction force frame) -->
+            <!-- Full-lap friction envelope scatter -->
             <g id="g-envelope"></g>
             <!-- 0.5s trajectory comet trail -->
-            <polyline id="g-trail" points="" fill="none" stroke="rgba(245,245,247,0.55)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            <polyline id="g-trail" points="" fill="none" stroke="rgba(245,245,247,0.58)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
             <!-- Live 360° vector line & luminous neutral white dot -->
-            <line id="g-vec-line" x1="212" y1="122" x2="212" y2="122" stroke="#f5f5f7" stroke-width="2.4" stroke-linecap="round" />
-            <circle cx="212" cy="122" r="2.6" fill="rgba(245,245,247,0.75)" />
-            <circle id="g-vec-glow" cx="212" cy="122" r="9.5" fill="#ffffff" opacity="0.28" filter="url(#glowGVec)" />
-            <circle id="g-vec-dot" cx="212" cy="122" r="4.8" fill="#ffffff" stroke="#0d0d10" stroke-width="1.5" />
+            <line id="g-vec-line" x1="204" y1="134" x2="204" y2="134" stroke="#f5f5f7" stroke-width="2.4" stroke-linecap="round" />
+            <circle cx="204" cy="134" r="2.6" fill="rgba(245,245,247,0.78)" />
+            <circle id="g-vec-glow" cx="204" cy="134" r="9.5" fill="#ffffff" opacity="0.28" filter="url(#glowGVec)" />
+            <circle id="g-vec-dot" cx="204" cy="134" r="4.8" fill="#ffffff" stroke="#0d0d10" stroke-width="1.5" />
 
-            <!-- AXIS-ALIGNED HORIZONTAL LATERAL BAR (bottom, x=108..316, 0g at exact x=212 aligned with radar) -->
-            <line x1="212" y1="247" x2="212" y2="257" stroke="rgba(255,255,255,0.14)" stroke-width="1" stroke-dasharray="2 2" />
-            <rect x="108" y="259" width="208" height="11" rx="5.5" fill="rgba(0,0,0,0.52)" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
-            <rect id="g-horiz-neg" x="212" y="259" width="0" height="11" rx="3" fill="#d1d1d6" />
-            <rect id="g-horiz-pos" x="212" y="259" width="0" height="11" rx="3" fill="#d1d1d6" />
-            <line x1="212" y1="257" x2="212" y2="272" stroke="rgba(245,245,247,0.9)" stroke-width="1.6" />
-            <text id="hud-ay-val" x="45" y="271" text-anchor="middle" fill="#f5f5f7" font-size="10.5" font-weight="800" class="tabular">0.00g</text>
-            <text x="45" y="283" text-anchor="middle" fill="#636366" font-size="8" font-weight="700" letter-spacing="0.8">LAT</text>
-            <text x="108" y="285" text-anchor="start" fill="#636366" font-size="8.5" font-weight="700" class="tabular">5.5 L</text>
-            <text x="212" y="285" text-anchor="middle" fill="#f5f5f7" font-size="9" font-weight="800">0</text>
-            <text x="316" y="285" text-anchor="end" fill="#636366" font-size="8.5" font-weight="700" class="tabular">5.5 R</text>
+            <!-- SLIM AXIS-ALIGNED HORIZONTAL LATERAL BAR (bottom, x=84..324, 0g at exact x=204 aligned with radar) -->
+            <rect x="84" y="271" width="240" height="6" rx="3" fill="rgba(0,0,0,0.55)" stroke="rgba(255,255,255,0.12)" stroke-width="0.9" />
+            <rect id="g-horiz-neg" x="204" y="271" width="0" height="6" rx="2" fill="#d1d1d6" />
+            <rect id="g-horiz-pos" x="204" y="271" width="0" height="6" rx="2" fill="#d1d1d6" />
+            <line x1="204" y1="269" x2="204" y2="279" stroke="rgba(245,245,247,0.9)" stroke-width="1.5" />
+            <text x="84" y="290" text-anchor="start" fill="#636366" font-size="8" font-weight="700" class="tabular">5.5 L</text>
+            <text x="204" y="290" text-anchor="middle" fill="#f5f5f7" font-size="8.5" font-weight="800">0</text>
+            <text x="324" y="290" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">5.5 R</text>
+
+            <!-- Compact Live Long / Lat Readouts Tucked in Lower-Left Corner -->
+            <text id="hud-ax-val" x="34" y="274" text-anchor="middle" fill="#f5f5f7" font-size="9.5" font-weight="800" class="tabular">0.00g</text>
+            <text id="hud-ay-val" x="34" y="289" text-anchor="middle" fill="#8e8e93" font-size="9.5" font-weight="700" class="tabular">0.00g</text>
           </svg>
         </section>
       </aside>
@@ -1877,7 +1877,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     // 2-D 360° Driver Reaction G-Force Radar Geometry + Track Heat Signature
     // Inertial felt-force frame: longFelt = -ax (UP = Braking/thrown forward), latFelt = -ay (LEFT = thrown left in right turn)
     const G_LIMIT = 5.5;
-    const GR_CX = 212, GR_CY = 122, GR_R = 104;
+    const GR_CX = 204, GR_CY = 134, GR_R = 120;
     const gToRadar = (axVal, ayVal) => {{
       const longFelt = -axVal;
       const latFelt = -ayVal;
@@ -2038,18 +2038,14 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }});
       el("line", {{ x1: TP.l, y1: 76, x2: TW - TP.r, y2: 76, stroke: "rgba(255,255,255,0.12)" }}, traceSvg);
 
+      // Consistent braking zone bands aligned 1:1 with red Brake ON pulses in the Pedal plot (no out-of-place purple bands)
       corners.forEach((c) => {{
-        const isHighLat = !c.isHeavyBraking && c.peakLatG !== null && Math.abs(c.peakLatG) >= 4.2;
-        if (c.isHeavyBraking) {{
+        const isBrakeCorner = c.entryTrigger === "Brake ON" && c.id !== "9";
+        if (c.isHeavyBraking || isBrakeCorner) {{
           const bx = tx(c.tTrigger);
-          const bw = Math.max(4, tx(c.tMin) - bx);
+          const bw = Math.max(5, tx(c.tMin) - bx);
           el("rect", {{ x: bx, y: 16, width: bw, height: 60, fill: "rgba(255,69,58,0.12)", rx: 2 }}, traceSvg);
           el("text", {{ x: bx + bw / 2, y: 12, "text-anchor": "middle", "font-size": 8.5, "font-weight": 700, fill: "#8e8e93" }}, traceSvg).textContent = "T" + c.id;
-        }} else if (isHighLat) {{
-          // High-speed lateral corner marker (e.g. T6 4.87g, T12 4.59g)
-          const cx = tx(c.tMin);
-          el("rect", {{ x: cx - 7, y: 16, width: 14, height: 60, fill: "rgba(191,90,242,0.11)", rx: 2 }}, traceSvg);
-          el("text", {{ x: cx, y: 12, "text-anchor": "middle", "font-size": 8.5, "font-weight": 700, fill: "#b980e8" }}, traceSvg).textContent = "T" + c.id;
         }}
       }});
 
