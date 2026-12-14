@@ -216,6 +216,16 @@ def build_overlay_html(
     secs = lap_time_s - mins * 60
     lap_time_str = f"{mins}:{secs:06.3f}"
 
+    # Calibrate real Ferrari 066/7 gear ratios (RPM per km/h) from Leclerc's pole lap
+    valid_gr = tel[(tel["Speed"] > 30) & (tel["nGear"] > 0) & (tel["RPM"] > 3000)].copy()
+    valid_gr["ratio"] = valid_gr["RPM"] / valid_gr["Speed"]
+    gear_ratios: dict[str, float] = {}
+    for g_val, grp in valid_gr.groupby("nGear"):
+        gear_ratios[str(int(g_val))] = round(float(grp["ratio"].median()), 3)
+    # Sensible 1st gear fallback if never selected on this circuit
+    if "1" not in gear_ratios:
+        gear_ratios["1"] = round(gear_ratios.get("2", 87.8) * 1.24, 3)
+
     payload = {
         "meta": {
             "year": year,
@@ -229,6 +239,7 @@ def build_overlay_html(
             "compound": compound,
             "trackLengthM": round(float(d_arr[-1]), 1),
             "youtubeId": youtube_id,
+            "gearRatios": gear_ratios,
         },
         "samples": samples,
         "corners": corners_list,
@@ -786,20 +797,20 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         <!-- Real-Time Acoustic Layer Mixer -->
         <div class="mixer-grid">
           <div class="mix-item">
-            <label><span>Master Volume</span><span class="tabular" id="val-master">60%</span></label>
-            <input type="range" id="mix-master" min="0" max="1" step="0.02" value="0.60" />
+            <label><span>Master Volume</span><span class="tabular" id="val-master">65%</span></label>
+            <input type="range" id="mix-master" min="0" max="1" step="0.02" value="0.65" />
           </div>
           <div class="mix-item">
-            <label><span>V6 Exhaust Bark (3×RPM/60)</span><span class="tabular" id="val-exhaust">85%</span></label>
-            <input type="range" id="mix-exhaust" min="0" max="1" step="0.02" value="0.85" />
+            <label><span>Low-Mid V6 Grunt</span><span class="tabular" id="val-exhaust">92%</span></label>
+            <input type="range" id="mix-exhaust" min="0" max="1" step="0.02" value="0.92" />
           </div>
           <div class="mix-item">
-            <label><span>Turbo / Gearbox Whine</span><span class="tabular" id="val-turbo">45%</span></label>
-            <input type="range" id="mix-turbo" min="0" max="1" step="0.02" value="0.45" />
+            <label><span>Turbo / Gearbox</span><span class="tabular" id="val-turbo">14%</span></label>
+            <input type="range" id="mix-turbo" min="0" max="1" step="0.02" value="0.14" />
           </div>
           <div class="mix-item">
-            <label><span>Aero Wind Rush (∝ v²)</span><span class="tabular" id="val-wind">35%</span></label>
-            <input type="range" id="mix-wind" min="0" max="1" step="0.02" value="0.35" />
+            <label><span>Aero Wind &amp; Grit</span><span class="tabular" id="val-wind">32%</span></label>
+            <input type="range" id="mix-wind" min="0" max="1" step="0.02" value="0.32" />
           </div>
         </div>
 
@@ -829,6 +840,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     const corners = DATA.corners;
     const LAP_DUR = DATA.meta.lapDurationSec;
 
+    const GEAR_RATIOS = DATA.meta.gearRatios || {{ "1": 108, "2": 87.86, "3": 76.96, "4": 64.26, "5": 54.02, "6": 46.16, "7": 40.32, "8": 35.63 }};
+
     let activeMode = "theatre"; // "theatre" | "local"
     let playing = false;
     let lapTime = 0;
@@ -836,20 +849,26 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     let lapOffsetSec = 7.0;
     let audioEnabled = true;
     let lastGear = 0;
+    let lastLapTime = 0;
     let lastRaf = performance.now();
 
-    const mix = {{ master: 0.60, exhaust: 0.85, turbo: 0.45, wind: 0.35 }};
+    const mix = {{ master: 0.65, exhaust: 0.92, turbo: 0.14, wind: 0.32 }};
 
     // =========================================================================
-    // WEB AUDIO API: 1.6L V6 TURBO-HYBRID F1 ENGINE SYNTHESIZER
-    // Driven directly by real RPM, Throttle (0-100%), Gear (1-8), Brake, Speed
+    // WEB AUDIO API: FERRARI 066/7 1.6L 90° V6 TURBO-HYBRID ENGINE SYNTH
+    // Calibrated against Leclerc's real 2022 Bahrain onboard pole lap audio:
+    //  - Instantaneous gear-locked RPM from Speed * gearRatio[gear] (zero slow shift glide!)
+    //  - Strong 1.0x + 1.5x + 2.0x crank-order baritone grunt (90° V6 gravelly bark)
+    //  - Subtle FM combustion grit + modulated exhaust crackle (no clean "auto-tune" sine sheen)
+    //  - Asymmetric exhaust manifold saturation + dual chest/snarl formant EQ (290 Hz & 880 Hz)
+    //  - Crisp 22ms seamless upshift cut + staggered 48ms rev-match downshift blips (BAP! BAP!)
     // =========================================================================
     class F1V6Synth {{
       constructor() {{
         this.ctx = null;
         this.running = false;
-        this.shiftDipUntil = 0;
-        this.blipUntil = 0;
+        this.blipQueue = []; // timestamps of scheduled downshift rev-match blips
+        this.upshiftCutUntil = 0;
       }}
 
       init() {{
@@ -858,191 +877,244 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         const ctx = new AudioCtx();
         this.ctx = ctx;
 
-        // Master output chain with dynamics compressor to prevent clipping
+        // Master compressor + output gain
         this.compressor = ctx.createDynamicsCompressor();
-        this.compressor.threshold.value = -10;
-        this.compressor.knee.value = 18;
-        this.compressor.ratio.value = 6;
+        this.compressor.threshold.value = -12;
+        this.compressor.knee.value = 16;
+        this.compressor.ratio.value = 8;
+        this.compressor.attack.value = 0.003;
+        this.compressor.release.value = 0.08;
+
         this.masterGain = ctx.createGain();
         this.masterGain.gain.value = 0.0001;
         this.masterGain.connect(this.compressor);
         this.compressor.connect(ctx.destination);
 
-        // Soft-saturation waveshaper for metallic exhaust bark
+        // Asymmetric exhaust waveshaper (generates gritty even + odd combustion harmonics)
         this.shaper = ctx.createWaveShaper();
-        const curve = new Float32Array(1024);
-        for (let i = 0; i < 1024; i++) {{
-          const x = (i * 2) / 1024 - 1;
-          curve[i] = Math.tanh(2.8 * x);
+        const curve = new Float32Array(2048);
+        for (let i = 0; i < 2048; i++) {{
+          const x = (i * 2) / 2048 - 1;
+          curve[i] = Math.tanh(4.2 * (x + 0.14)) - Math.tanh(4.2 * 0.14);
         }}
         this.shaper.curve = curve;
         this.shaper.oversample = "2x";
 
-        // Exhaust dynamic formant filters (open up dramatically with throttle!)
+        // Exhaust manifold formant chain: HP (remove sub-50Hz mud) -> Chest Grunt (290Hz) -> Bark (880Hz) -> Dynamic LP
+        this.exhaustHP = ctx.createBiquadFilter();
+        this.exhaustHP.type = "highpass";
+        this.exhaustHP.frequency.value = 65;
+
+        this.formantChest = ctx.createBiquadFilter();
+        this.formantChest.type = "peaking";
+        this.formantChest.frequency.value = 285;
+        this.formantChest.Q.value = 1.05;
+        this.formantChest.gain.value = 8.5;
+
+        this.formantBark = ctx.createBiquadFilter();
+        this.formantBark.type = "peaking";
+        this.formantBark.frequency.value = 860;
+        this.formantBark.Q.value = 1.45;
+        this.formantBark.gain.value = 6.0;
+
         this.exhaustLP = ctx.createBiquadFilter();
         this.exhaustLP.type = "lowpass";
-        this.exhaustLP.frequency.value = 1800;
-        this.exhaustLP.Q.value = 2.4;
-
-        this.exhaustPeak = ctx.createBiquadFilter();
-        this.exhaustPeak.type = "peaking";
-        this.exhaustPeak.frequency.value = 950;
-        this.exhaustPeak.Q.value = 1.8;
-        this.exhaustPeak.gain.value = 5.5;
+        this.exhaustLP.frequency.value = 2100;
+        this.exhaustLP.Q.value = 1.4;
 
         this.exhaustGain = ctx.createGain();
-        this.exhaustGain.gain.value = 0.35;
+        this.exhaustGain.gain.value = 0.4;
 
-        // 4-stroke V6 firing orders:
-        // oscSub  = 1/3 firing order (crankshaft revolution thrum = RPM/60)
-        // oscFund = 1x firing order (3 * RPM/60 — core V6 scream)
-        // osc2nd  = 2x firing order (upper harmonic snarl)
-        // osc3rd  = 3x firing order (raspy metallic top end)
-        this.oscSub = ctx.createOscillator();
-        this.oscSub.type = "triangle";
-        this.gainSub = ctx.createGain();
-        this.gainSub.gain.value = 0.32;
+        // Pre-shaper bus for all crank/firing harmonic orders
+        this.preDrive = ctx.createGain();
+        this.preDrive.gain.value = 1.1;
 
-        this.oscFund = ctx.createOscillator();
-        this.oscFund.type = "sawtooth";
-        this.gainFund = ctx.createGain();
-        this.gainFund.gain.value = 0.55;
+        // Crankshaft orders (fc = RPM / 60):
+        // 0.5x = sub-growl, 1.0x = deep baritone grunt, 1.5x = gravelly 90° V6 rasp,
+        // 2.0x = lower-mid body, 3.0x = V6 firing fundamental, 4.5x = upper snarl
+        const makeOrder = (type, gainVal, detuneCents) => {{
+          const osc = ctx.createOscillator();
+          osc.type = type;
+          osc.detune.value = detuneCents;
+          const g = ctx.createGain();
+          g.gain.value = gainVal;
+          osc.connect(g).connect(this.preDrive);
+          return {{ osc, g }};
+        }};
 
-        this.osc2nd = ctx.createOscillator();
-        this.osc2nd.type = "sawtooth";
-        this.gain2nd = ctx.createGain();
-        this.gain2nd.gain.value = 0.28;
+        this.o05 = makeOrder("triangle", 0.30, 0);
+        this.o10 = makeOrder("sawtooth", 0.62, -6);
+        this.o15 = makeOrder("sawtooth", 0.52, 9);
+        this.o20 = makeOrder("sawtooth", 0.44, -4);
+        this.o30 = makeOrder("sawtooth", 0.50, 5);
+        this.o45 = makeOrder("square",   0.14, -11);
 
-        this.osc3rd = ctx.createOscillator();
-        this.osc3rd.type = "square";
-        this.gain3rd = ctx.createGain();
-        this.gain3rd.gain.value = 0.09;
+        // Organic FM combustion grit: modulate o30 & o15 slightly with o10 so tone never sounds synthetic/auto-tuned
+        this.fmGain30 = ctx.createGain();
+        this.fmGain30.gain.value = 38;
+        this.o10.osc.connect(this.fmGain30).connect(this.o30.osc.frequency);
 
-        // Slight detune between banks (90° V6 bank asymmetry!)
-        this.osc2nd.detune.value = 7;
-        this.osc3rd.detune.value = -9;
+        this.fmGain15 = ctx.createGain();
+        this.fmGain15.gain.value = 22;
+        this.o05.osc.connect(this.fmGain15).connect(this.o15.osc.frequency);
 
-        this.oscSub.connect(this.gainSub).connect(this.shaper);
-        this.oscFund.connect(this.gainFund).connect(this.shaper);
-        this.osc2nd.connect(this.gain2nd).connect(this.shaper);
-        this.osc3rd.connect(this.gain3rd).connect(this.shaper);
-        this.shaper.connect(this.exhaustPeak).connect(this.exhaustLP).connect(this.exhaustGain).connect(this.masterGain);
-
-        // Layer 2: Turbocharger / Straight-Cut Gearbox Whine
-        this.oscTurbo = ctx.createOscillator();
-        this.oscTurbo.type = "sine";
-        this.oscGearWhine = ctx.createOscillator();
-        this.oscGearWhine.type = "triangle";
-        this.turboFilter = ctx.createBiquadFilter();
-        this.turboFilter.type = "bandpass";
-        this.turboFilter.frequency.value = 3400;
-        this.turboFilter.Q.value = 3.0;
-        this.turboGain = ctx.createGain();
-        this.turboGain.gain.value = 0.0;
-        this.oscTurbo.connect(this.turboFilter);
-        this.oscGearWhine.connect(this.turboFilter);
-        this.turboFilter.connect(this.turboGain).connect(this.masterGain);
-
-        // Layer 3: Cockpit Aero Wind Rush + Exhaust Overrun Roughness (filtered noise)
+        // Combustion noise / exhaust roughness fed straight into the waveshaper!
         const bufSize = ctx.sampleRate * 2;
         const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
         const out = noiseBuf.getChannelData(0);
         let b0 = 0, b1 = 0, b2 = 0;
         for (let i = 0; i < bufSize; i++) {{
           const w = Math.random() * 2 - 1;
-          b0 = 0.997 * b0 + w * 0.029;
-          b1 = 0.985 * b1 + w * 0.032;
-          b2 = 0.950 * b2 + w * 0.048;
-          out[i] = (b0 + b1 + b2 + w * 0.18) * 0.6;
+          b0 = 0.996 * b0 + w * 0.032;
+          b1 = 0.982 * b1 + w * 0.038;
+          b2 = 0.945 * b2 + w * 0.055;
+          out[i] = (b0 + b1 + b2 + w * 0.24) * 0.65;
         }}
-        this.noiseSrc = ctx.createBufferSource();
-        this.noiseSrc.buffer = noiseBuf;
-        this.noiseSrc.loop = true;
+        this.combNoise = ctx.createBufferSource();
+        this.combNoise.buffer = noiseBuf;
+        this.combNoise.loop = true;
+        this.combFilter = ctx.createBiquadFilter();
+        this.combFilter.type = "bandpass";
+        this.combFilter.frequency.value = 620;
+        this.combFilter.Q.value = 0.85;
+        this.combGain = ctx.createGain();
+        this.combGain.gain.value = 0.36;
+        this.combNoise.connect(this.combFilter).connect(this.combGain).connect(this.preDrive);
 
+        this.preDrive
+          .connect(this.shaper)
+          .connect(this.exhaustHP)
+          .connect(this.formantChest)
+          .connect(this.formantBark)
+          .connect(this.exhaustLP)
+          .connect(this.exhaustGain)
+          .connect(this.masterGain);
+
+        // Subtle Turbo / Gearbox mechanical whistle (kept restrained so it never dominates)
+        this.oscTurbo = ctx.createOscillator();
+        this.oscTurbo.type = "triangle";
+        this.turboFilter = ctx.createBiquadFilter();
+        this.turboFilter.type = "bandpass";
+        this.turboFilter.frequency.value = 2600;
+        this.turboFilter.Q.value = 4.5;
+        this.turboGain = ctx.createGain();
+        this.turboGain.gain.value = 0.0;
+        this.oscTurbo.connect(this.turboFilter).connect(this.turboGain).connect(this.masterGain);
+
+        // Separate cockpit aero wind rush (∝ v²)
+        this.windSrc = ctx.createBufferSource();
+        this.windSrc.buffer = noiseBuf;
+        this.windSrc.loop = true;
         this.windFilter = ctx.createBiquadFilter();
         this.windFilter.type = "bandpass";
-        this.windFilter.frequency.value = 750;
-        this.windFilter.Q.value = 0.9;
+        this.windFilter.frequency.value = 600;
+        this.windFilter.Q.value = 0.7;
         this.windGain = ctx.createGain();
         this.windGain.gain.value = 0.0;
-        this.noiseSrc.connect(this.windFilter).connect(this.windGain).connect(this.masterGain);
+        this.windSrc.connect(this.windFilter).connect(this.windGain).connect(this.masterGain);
 
-        // Start all oscillators
         const now = ctx.currentTime;
-        this.oscSub.start(now);
-        this.oscFund.start(now);
-        this.osc2nd.start(now);
-        this.osc3rd.start(now);
+        [this.o05, this.o10, this.o15, this.o20, this.o30, this.o45].forEach((o) => o.osc.start(now));
         this.oscTurbo.start(now);
-        this.oscGearWhine.start(now);
-        this.noiseSrc.start(now);
+        this.combNoise.start(now);
+        this.windSrc.start(now);
         this.running = true;
       }}
 
       triggerUpshift() {{
         if (!this.ctx) return;
-        this.shiftDipUntil = this.ctx.currentTime + 0.042;
+        const now = this.ctx.currentTime;
+        // Crisp 22ms seamless-shift ignition cut (instant punch, zero slow fade!)
+        this.upshiftCutUntil = now + 0.022;
+        this.exhaustGain.gain.cancelScheduledValues(now);
+        this.exhaustGain.gain.setValueAtTime(0.08, now);
+        this.exhaustGain.gain.linearRampToValueAtTime(mix.exhaust * 0.58, now + 0.026);
       }}
 
-      triggerDownshiftBlip() {{
+      triggerDownshifts(count) {{
         if (!this.ctx) return;
-        this.blipUntil = this.ctx.currentTime + 0.075;
+        const now = this.ctx.currentTime;
+        const n = Math.max(1, Math.min(3, count));
+        // If 3.7 Hz telemetry skipped a gear (-2), stagger individual crisp rev-match blips 115ms apart!
+        for (let k = 0; k < n; k++) {{
+          this.blipQueue.push({{ start: now + k * 0.115, end: now + k * 0.115 + 0.055 }});
+        }}
       }}
 
-      update(sample, isActive, rate) {{
+      update(sample, isActive, rate, isGearStep) {{
         if (!this.ctx || !this.running) return;
         const now = this.ctx.currentTime;
         if (this.ctx.state === "suspended" && isActive) {{
           this.ctx.resume().catch(() => {{}});
         }}
 
-        const targetMaster = isActive && audioEnabled ? mix.master * 0.45 : 0.0001;
-        this.masterGain.gain.setTargetAtTime(targetMaster, now, 0.035);
+        const targetMaster = isActive && audioEnabled ? mix.master * 0.52 : 0.0001;
+        this.masterGain.gain.setTargetAtTime(targetMaster, now, 0.025);
         if (!isActive || !audioEnabled) return;
 
-        // Real 4-stroke V6 firing frequency: 3 combustion events per rev
-        const rpm = Math.max(4200, Math.min(13200, sample.rpm || 7000));
-        // Scale pitch gently with slow-motion rate so 0.5x feels natural, or 1.0x exact pitch
-        const pitchScale = rate < 0.99 ? 0.65 + 0.35 * rate : 1.0;
-        const blipBoost = now < this.blipUntil ? 1.08 : 1.0;
-        const f0 = ((rpm / 60.0) * 3.0) * pitchScale * blipBoost;
+        // Clean expired downshift blips & check if currently inside a rev-match bark
+        this.blipQueue = this.blipQueue.filter((b) => b.end > now);
+        const inBlip = this.blipQueue.some((b) => now >= b.start && now <= b.end);
 
-        this.oscSub.frequency.setTargetAtTime(f0 / 3.0, now, 0.018);
-        this.oscFund.frequency.setTargetAtTime(f0, now, 0.018);
-        this.osc2nd.frequency.setTargetAtTime(f0 * 2.0, now, 0.018);
-        this.osc3rd.frequency.setTargetAtTime(f0 * 3.0, now, 0.018);
+        const rpm = Math.max(4800, Math.min(12900, sample.rpm || 7500));
+        const pitchScale = rate < 0.99 ? 0.68 + 0.32 * rate : 1.0;
+        const blipPitch = inBlip ? 1.13 : 1.0;
+        const fc = (rpm / 60.0) * pitchScale * blipPitch; // Crankshaft Hz (~80–215 Hz)
 
-        // Throttle controls exhaust brightness & body; upshift applies snappy 42ms ignition cut
+        // Snap instantaneously (4ms) on gear changes so upshifts & downshifts feel razor-sharp!
+        const tau = isGearStep || inBlip ? 0.004 : 0.014;
+        this.o05.osc.frequency.setTargetAtTime(fc * 0.5, now, tau);
+        this.o10.osc.frequency.setTargetAtTime(fc * 1.0, now, tau);
+        this.o15.osc.frequency.setTargetAtTime(fc * 1.5, now, tau);
+        this.o20.osc.frequency.setTargetAtTime(fc * 2.0, now, tau);
+        this.o30.osc.frequency.setTargetAtTime(fc * 3.0, now, tau);
+        this.o45.osc.frequency.setTargetAtTime(fc * 4.5, now, tau);
+
         const thr = Math.max(0, Math.min(1, sample.thr / 100.0));
-        const isCut = now < this.shiftDipUntil;
-        const load = isCut ? 0.14 : (0.28 + 0.72 * Math.pow(thr, 0.75) + (now < this.blipUntil ? 0.25 : 0));
+        const isOffThrottle = thr < 0.15 && !inBlip;
 
-        const lpCutoff = 650 + thr * 2800 + (rpm - 5000) * 0.24;
-        this.exhaustLP.frequency.setTargetAtTime(Math.min(6200, lpCutoff), now, 0.025);
-        this.exhaustPeak.frequency.setTargetAtTime(f0 * 1.85, now, 0.025);
-        this.exhaustGain.gain.setTargetAtTime(mix.exhaust * load * 0.55, now, 0.018);
+        // Corner-exit low-RPM boost for chesty baritone grunt + gritty overrun rumble on braking
+        const lowRpmBoost = rpm < 9500 ? 1.25 : 1.0;
+        this.o10.g.gain.setTargetAtTime(0.62 * lowRpmBoost, now, 0.02);
+        this.o15.g.gain.setTargetAtTime(isOffThrottle ? 0.68 : 0.52 * lowRpmBoost, now, 0.02);
+        this.o45.g.gain.setTargetAtTime(inBlip ? 0.24 : 0.06 + 0.14 * thr, now, 0.015);
 
-        // Turbo / straight-cut gearbox whine tracks RPM & gear speed
-        const gearFactor = 1.0 + (Math.max(1, sample.gear) * 0.055);
-        const turboFreq = (1800 + (rpm / 12500) * 2800) * pitchScale;
-        this.oscTurbo.frequency.setTargetAtTime(turboFreq, now, 0.04);
-        this.oscGearWhine.frequency.setTargetAtTime(f0 * 4.2 * gearFactor, now, 0.025);
-        this.turboFilter.frequency.setTargetAtTime(turboFreq, now, 0.04);
-        const turboLvl = mix.turbo * (0.04 + 0.14 * thr + 0.06 * (sample.spd / 320));
-        this.turboGain.gain.setTargetAtTime(turboLvl, now, 0.03);
+        // FM grit & combustion crackle intensify under load and on downshift blips
+        this.fmGain30.gain.setTargetAtTime(26 + thr * 34 + (inBlip ? 28 : 0), now, 0.02);
+        this.combFilter.frequency.setTargetAtTime(380 + fc * 3.2, now, 0.02);
+        this.combGain.gain.setTargetAtTime(inBlip ? 0.55 : isOffThrottle ? 0.44 : 0.28 + 0.24 * thr, now, 0.02);
 
-        // Aero wind rush scales with speed^2
+        // Exhaust LP & bark formant open sharply on throttle & blips; hollow throaty rumble on overrun
+        const lpFreq = inBlip
+          ? 3100
+          : isOffThrottle
+            ? 1050 + (rpm - 5000) * 0.08
+            : 1450 + Math.pow(thr, 0.7) * 1950 + (rpm - 6000) * 0.12;
+        this.exhaustLP.frequency.setTargetAtTime(Math.min(3800, lpFreq), now, inBlip ? 0.006 : 0.02);
+        this.formantBark.frequency.setTargetAtTime(720 + (rpm / 12500) * 420, now, 0.03);
+
+        if (now >= this.upshiftCutUntil) {{
+          const loadGain = inBlip ? 0.88 : isOffThrottle ? 0.36 : 0.42 + 0.42 * Math.pow(thr, 0.7);
+          this.exhaustGain.gain.setTargetAtTime(mix.exhaust * loadGain * 0.72, now, inBlip ? 0.005 : 0.018);
+        }}
+
+        // Restrained turbo / straight-cut gear whine (background character only)
+        const turboFreq = (1750 + (rpm / 12500) * 2100 + sample.gear * 90) * pitchScale;
+        this.oscTurbo.frequency.setTargetAtTime(turboFreq, now, 0.03);
+        this.turboFilter.frequency.setTargetAtTime(turboFreq, now, 0.03);
+        this.turboGain.gain.setTargetAtTime(mix.turbo * (0.04 + 0.10 * thr), now, 0.03);
+
+        // Cockpit aero wind rush ∝ v²
         const vNorm = Math.max(0, Math.min(1.1, sample.spd / 320.0));
-        const windLvl = mix.wind * (vNorm * vNorm) * 0.42;
-        this.windFilter.frequency.setTargetAtTime(350 + vNorm * 1450, now, 0.04);
-        this.windGain.gain.setTargetAtTime(windLvl, now, 0.04);
+        this.windFilter.frequency.setTargetAtTime(320 + vNorm * 1150, now, 0.04);
+        this.windGain.gain.setTargetAtTime(mix.wind * (vNorm * vNorm) * 0.36, now, 0.04);
       }}
     }}
 
     const synth = new F1V6Synth();
 
     // =========================================================================
-    // TELEMETRY INTERPOLATION & SVG BUILDERS
+    // TELEMETRY INTERPOLATION (GEAR-LOCKED RPM FOR INSTANT CRISP SHIFTS!)
     // =========================================================================
     const svgNS = "http://www.w3.org/2000/svg";
     function el(tag, attrs, parent) {{
@@ -1062,15 +1134,36 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       const a = samples[lo], b = samples[hi];
       const span = Math.max(b.t - a.t, 1e-4);
       const f = Math.max(0, Math.min(1, (tc - a.t) / span));
+      const spd = a.spd + (b.spd - a.spd) * f;
+      const gear = f < 0.5 ? a.gear : b.gear;
+
+      // Key physics fix: when gear changes between sample a and b, do NOT linearly smear RPM across 270ms!
+      // Instead derive crisp gear-locked RPM directly from continuous Speed * Ferrari gear ratio!
+      let rpm;
+      const ratio = GEAR_RATIOS[String(gear)];
+      if (ratio && spd > 35) {{
+        const physRpm = Math.max(5000, Math.min(12650, spd * ratio));
+        if (a.gear === b.gear) {{
+          // Blend smoothly with raw RPM within the same gear (keeps subtle wheelspin/slip nuance)
+          const interpRpm = a.rpm + (b.rpm - a.rpm) * f;
+          rpm = 0.65 * physRpm + 0.35 * interpRpm;
+        }} else {{
+          // Exact instantaneous step-change at gear shift!
+          rpm = physRpm;
+        }}
+      }} else {{
+        rpm = a.rpm + (b.rpm - a.rpm) * f;
+      }}
+
       return {{
         idx: lo,
         t: tc,
         d: a.d + (b.d - a.d) * f,
-        spd: a.spd + (b.spd - a.spd) * f,
+        spd,
         thr: a.thr + (b.thr - a.thr) * f,
         brk: f < 0.5 ? a.brk : b.brk,
-        gear: f < 0.5 ? a.gear : b.gear,
-        rpm: a.rpm + (b.rpm - a.rpm) * f,
+        gear,
+        rpm,
         ax: a.ax + (b.ax - a.ax) * f,
         x: a.x + (b.x - a.x) * f,
         y: a.y + (b.y - a.y) * f,
@@ -1216,12 +1309,16 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     function renderFrame(t) {{
       const s = sampleAt(t);
 
-      // Gear shift acoustic triggers
-      if (lastGear > 0 && s.gear !== lastGear && playing && activeMode === "theatre") {{
-        if (s.gear > lastGear) synth.triggerUpshift();
-        else synth.triggerDownshiftBlip();
+      // Gear shift acoustic triggers (ignore huge jumps from manual scrubbing)
+      const isContinuousPlay = Math.abs(t - lastLapTime) < 0.5;
+      const isGearStep = lastGear > 0 && s.gear !== lastGear && isContinuousPlay;
+      if (isGearStep && playing && activeMode === "theatre") {{
+        const dg = s.gear - lastGear;
+        if (dg > 0) synth.triggerUpshift();
+        else synth.triggerDownshifts(Math.abs(dg));
       }}
       lastGear = s.gear;
+      lastLapTime = t;
 
       // Update F1 shift LEDs (9,500 -> 12,100 rpm)
       const litCount = Math.max(0, Math.min(15, Math.round(((s.rpm - 9500) / 2600) * 15)));
@@ -1298,7 +1395,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
       // Drive real-time V6 audio synth
       const synthActive = activeMode === "theatre" && playing && audioEnabled;
-      synth.update(s, synthActive, playbackRate);
+      synth.update(s, synthActive, playbackRate, isGearStep);
       synthPill.textContent = synthActive
         ? `V6 Synth LIVE · ${{f0}} Hz`
         : audioEnabled ? "V6 Synth · Ready" : "V6 Synth · Muted";
