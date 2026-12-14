@@ -115,6 +115,7 @@ def build_overlay_html(
     tel["Distance"] = pd.to_numeric(tel["Distance"], errors="coerce")
     tel["Throttle"] = pd.to_numeric(tel["Throttle"], errors="coerce").fillna(0.0)
     tel["BrakeNum"] = tel["Brake"].astype("boolean").fillna(False).astype(int)
+    tel["DRSNum"] = (pd.to_numeric(tel.get("DRS", 0), errors="coerce").fillna(0) >= 10).astype(int)
     tel["nGear"] = pd.to_numeric(tel.get("nGear", 0), errors="coerce").fillna(0).astype(int)
     tel["RPM"] = pd.to_numeric(tel.get("RPM", 0), errors="coerce").fillna(0.0)
     tel["X"] = pd.to_numeric(tel["X"], errors="coerce")
@@ -146,6 +147,7 @@ def build_overlay_html(
     d_arr = tel["Distance"].to_numpy(dtype=float)
     thr_arr = tel["Throttle"].to_numpy(dtype=float)
     brk_arr = tel["BrakeNum"].to_numpy(dtype=int)
+    drs_arr = tel["DRSNum"].to_numpy(dtype=int)
 
     dt_grad = np.gradient(t_arr)
     dt_grad = np.where(np.abs(dt_grad) < 1e-3, np.nan, dt_grad)
@@ -168,6 +170,7 @@ def build_overlay_html(
     d_g = np.interp(t_grid, t_arr, d_arr)
     thr_g = np.interp(t_grid, t_arr, thr_arr)
     brk_g = (np.interp(t_grid, t_arr, brk_arr.astype(float)) >= 0.5).astype(int)
+    drs_g = (np.interp(t_grid, t_arr, drs_arr.astype(float)) >= 0.5).astype(int)
     ax_g = np.interp(t_grid, t_arr, ax_smooth_g)
     rpm_raw_g = np.interp(t_grid, t_arr, tel["RPM"].to_numpy(dtype=float))
 
@@ -397,6 +400,7 @@ def build_overlay_html(
                 "spd": round(spd_cur, 1),
                 "thr": round(float(thr_g[k]), 0),
                 "brk": int(brk_g[k]),
+                "drs": int(drs_g[k]),
                 "gear": g_cur,
                 "rpm": int(round(rpm_cur)),
                 "ax": round(float(ax_g[k]), 2),
@@ -626,14 +630,14 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }}
     }}
 
-    /* Clean Unified Header Bar */
+    /* Slim Unified Window Titlebar */
     .topbar {{
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 11px 18px;
+      padding: 8px 18px;
       background: rgba(19, 19, 23, 0.92);
       border-bottom: 1px solid var(--hairline);
       flex-shrink: 0;
@@ -641,23 +645,128 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     .brand {{
       display: flex;
       align-items: center;
-      gap: 11px;
-      font-size: 14px;
+      gap: 9px;
+      font-size: 13px;
       font-weight: 700;
-      letter-spacing: -0.015em;
-    }}
-    .brand-bar {{
-      width: 4px;
-      height: 22px;
-      border-radius: 99px;
-      background: var(--ferrari);
-      box-shadow: 0 0 10px rgba(232, 0, 45, 0.55);
+      letter-spacing: -0.01em;
+      color: var(--ink);
     }}
     .brand-sub {{
       font-size: 11.5px;
       font-weight: 500;
       color: var(--muted);
+    }}
+
+    /* Driver Identity Card at Top of Left Side Panel (Future-Proof Selector / H2H Slot) */
+    .driver-card {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.02);
+      border-bottom: 1px solid var(--hairline);
+      flex-shrink: 0;
+    }}
+    .driver-left {{
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }}
+    .driver-bar {{
+      width: 4px;
+      height: 30px;
+      border-radius: 99px;
+      background: var(--ferrari);
+      box-shadow: 0 0 10px rgba(232, 0, 45, 0.55);
+      flex-shrink: 0;
+    }}
+    .driver-name {{
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -0.015em;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }}
+    .driver-meta {{
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
       margin-top: 1px;
+    }}
+    .driver-badges {{
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }}
+    .tyre-pill {{
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px 3px 5px;
+      border-radius: 999px;
+      background: rgba(255, 69, 58, 0.12);
+      border: 1px solid rgba(255, 69, 58, 0.45);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      color: #ff6961;
+    }}
+    .tyre-ring {{
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      border: 2px solid #ff453a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 8.5px;
+      font-weight: 900;
+      color: #ff453a;
+      line-height: 1;
+    }}
+    .pole-pill {{
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--hairline);
+      border-radius: 8px;
+      padding: 3px 8px;
+    }}
+
+    /* Floating Frosted Tooltips (Trace Hover Crosshair + Map Turn Hover) */
+    .float-tip {{
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(3px);
+      transition: opacity 90ms ease, transform 90ms ease;
+      background: rgba(16, 16, 21, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+      z-index: 20;
+    }}
+    .float-tip.show {{
+      opacity: 1;
+      transform: translateY(0);
+    }}
+    .float-tip .tip-sub {{
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 2px;
     }}
     .controls {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }}
     .btn {{
@@ -1027,6 +1136,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
     /* Middle: Clean Full-Width Time-Series Traces (Speed, Pedals, Resultant |g|) */
     .traces-section {{
+      position: relative;
       background: var(--surface);
       border-top: 1px solid var(--hairline);
       padding: 10px 18px 10px;
@@ -1109,11 +1219,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-bar"></span>
-        <div>
-          <div>{meta['driver']} · {meta['year']} {meta['eventName']} Pole Lap ({meta['lapTime']})</div>
-          <div class="brand-sub">{meta['team']} · {meta['compound']} · Real FastF1 Telemetry</div>
-        </div>
+        <span>{meta['year']} {meta['eventName']} · Qualifying</span>
+        <span class="brand-sub">FastF1 Telemetry</span>
       </div>
       <div class="controls">
         <a class="btn" href="https://www.youtube.com/watch?v={meta['youtubeId']}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
@@ -1125,7 +1232,22 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
     <main class="workspace">
       <!-- LEFT SIDE PANEL (Equal vertical height to main panel) -->
-      <aside class="side-panel" aria-label="Car telemetry instruments">
+      <aside class="side-panel" aria-label="Driver identity and car telemetry">
+        <!-- Driver Identity Header (Future-Proof Selector / H2H Slot) -->
+        <div class="driver-card">
+          <div class="driver-left">
+            <span class="driver-bar"></span>
+            <div style="min-width:0">
+              <div class="driver-name">{meta['driver']} · Charles Leclerc</div>
+              <div class="driver-meta">{meta['team']} · {meta['year']} Pole Lap</div>
+            </div>
+          </div>
+          <div class="driver-badges tabular">
+            <span class="tyre-pill" title="{meta['compound']} compound"><span class="tyre-ring">{meta['compound'][:1]}</span>{meta['compound']}</span>
+            <span class="pole-pill">{meta['lapTime']}</span>
+          </div>
+        </div>
+
         <!-- Top Cluster: Shift LEDs + Circular Speed/RPM/Pedals Gauge + Bare 1-8 Gear Ladder -->
         <section class="cluster cluster-speed">
           <div class="leds" id="rpm-leds" aria-label="RPM shift lights"></div>
@@ -1156,14 +1278,16 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <!-- Inner dial plate -->
             <circle cx="174" cy="136" r="76" fill="rgba(0,0,0,0.32)" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
 
-            <!-- Center Digital Speedometer & Shift-Coordinated RPM -->
-            <text id="hud-speed" x="174" y="132" text-anchor="middle" fill="#f5f5f7" font-size="54" font-weight="800" letter-spacing="-2.2" class="tabular">0</text>
-            <text x="174" y="152" text-anchor="middle" fill="#8e8e93" font-size="10.5" font-weight="700" letter-spacing="2.4">KM/H</text>
-            <text id="hud-rpm-txt" x="174" y="174" text-anchor="middle" fill="#30d158" font-size="12" font-weight="700" class="tabular">0 RPM</text>
+            <!-- Center Digital Speedometer, Shift-Coordinated RPM & Real DRS Pill -->
+            <text id="hud-speed" x="174" y="130" text-anchor="middle" fill="#f5f5f7" font-size="54" font-weight="800" letter-spacing="-2.2" class="tabular">0</text>
+            <text x="174" y="150" text-anchor="middle" fill="#8e8e93" font-size="10.5" font-weight="700" letter-spacing="2.4">KM/H</text>
+            <text id="hud-rpm-txt" x="174" y="171" text-anchor="middle" fill="#30d158" font-size="12" font-weight="700" class="tabular">0 RPM</text>
+            <rect id="hud-drs-bg" x="155" y="180" width="38" height="16" rx="8" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
+            <text id="hud-drs-txt" x="174" y="191.5" text-anchor="middle" fill="#636366" font-size="8.5" font-weight="800" letter-spacing="1.0">DRS</text>
 
             <!-- Integrated Circular Pedal Labels -->
-            <text id="hud-thr-lbl" x="114" y="208" text-anchor="middle" fill="#30d158" font-size="10" font-weight="800" letter-spacing="0.8" class="tabular">THR 0%</text>
-            <text id="hud-brk-lbl" x="234" y="208" text-anchor="middle" fill="#636366" font-size="10" font-weight="800" letter-spacing="0.8">BRK</text>
+            <text id="hud-thr-lbl" x="108" y="208" text-anchor="middle" fill="#30d158" font-size="10" font-weight="800" letter-spacing="0.8" class="tabular">THR 0%</text>
+            <text id="hud-brk-lbl" x="240" y="208" text-anchor="middle" fill="#636366" font-size="10" font-weight="800" letter-spacing="0.8">BRK</text>
           </svg>
 
           <!-- Bare 1-8 Gear Ladder (No words) -->
@@ -1239,9 +1363,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <text x="204" y="290" text-anchor="middle" fill="#f5f5f7" font-size="8.5" font-weight="800">0</text>
             <text x="324" y="290" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">5.5 R</text>
 
-            <!-- Compact Live Long / Lat Readouts Tucked in Lower-Left Corner -->
-            <text id="hud-ax-val" x="34" y="274" text-anchor="middle" fill="#f5f5f7" font-size="9.5" font-weight="800" class="tabular">0.00g</text>
-            <text id="hud-ay-val" x="34" y="289" text-anchor="middle" fill="#8e8e93" font-size="9.5" font-weight="700" class="tabular">0.00g</text>
+            <!-- Compact Live Long / Lat Readouts Tucked in Lower-Left Corner with Unambiguous LON/LAT Prefixes -->
+            <text x="8" y="274" text-anchor="start" fill="#636366" font-size="7.5" font-weight="800" letter-spacing="0.5">LON</text>
+            <text id="hud-ax-val" x="29" y="274" text-anchor="start" fill="#f5f5f7" font-size="9" font-weight="800" class="tabular">0.00g</text>
+            <text x="8" y="289" text-anchor="start" fill="#636366" font-size="7.5" font-weight="800" letter-spacing="0.5">LAT</text>
+            <text id="hud-ay-val" x="29" y="289" text-anchor="start" fill="#8e8e93" font-size="9" font-weight="700" class="tabular">0.00g</text>
           </svg>
         </section>
       </aside>
@@ -1253,9 +1379,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           <svg id="stage-map" viewBox="0 0 920 490" role="img" aria-label="Bahrain International Circuit live telemetry replay"></svg>
 
           <div class="stage-overlay-tl">
-            <span class="stage-eyebrow">Bahrain International Circuit · 5.412 km · 15 Turns</span>
-            <span class="stage-heading">Charles Leclerc — 2022 Pole Lap</span>
+            <span class="stage-eyebrow">5.412 km · 15 Turns · 3 DRS Zones</span>
+            <span class="stage-heading">Bahrain International Circuit</span>
           </div>
+
+          <div id="map-tooltip" class="float-tip tabular"></div>
 
           <!-- ONE Unified Lap Clock + Distance + Sector Pebbles + Matching Delta Pebbles -->
           <div class="timing-cluster tabular" aria-label="Lap, distance, and FIA sector timing">
@@ -1284,7 +1412,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           <div class="traces-header">
             <span class="section-eyebrow">Time-Series Telemetry (Click to Seek)</span>
             <div class="traces-legend">
-              <span><span class="dot" style="background:#e5e5ea"></span>Speed</span>
+              <span><span class="dot" style="background:linear-gradient(90deg,#ff453a,#ffb340,#30d158,#2997ff)"></span>Speed (zone-colored)</span>
               <span><span class="dot" style="background:#30d158"></span>Throttle / Accel</span>
               <span><span class="dot" style="background:#ff453a"></span>Brake</span>
               <span><span class="dot" style="background:#bf5af2"></span>Lateral G</span>
@@ -1293,6 +1421,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           </div>
 
           <svg id="trace-stack" class="trace" viewBox="0 0 960 222" role="img" aria-label="Speed, throttle, brake, and resultant 2D G-force traces"></svg>
+          <div id="trace-tooltip" class="float-tip tabular"></div>
         </section>
 
         <!-- Bottom of Main Panel: Integrated Play Controls & Scrubber -->
@@ -1786,6 +1915,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         spd,
         thr: a.thr + (b.thr - a.thr) * f,
         brk: f < 0.5 ? a.brk : b.brk,
+        drs: f < 0.5 ? (a.drs || 0) : (b.drs || 0),
         gear,
         rpm,
         ax,
@@ -1898,12 +2028,14 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       el("circle", {{ cx: pt.cx.toFixed(1), cy: pt.cy.toFixed(1), r: 0.9, fill: "rgba(255,255,255,0.10)" }}, gEnvGroup);
     }}
 
-    // Build Circuit Stage SVG with FIA Sector Timing Beams & Clickable Badges
+    // Build Circuit Stage SVG with FIA Sector Timing Beams, Clickable Badges & Turn Hover Tooltips
     const stageSvg = document.getElementById("stage-map");
+    const mapStageEl = document.querySelector(".map-stage");
+    const mapTooltip = document.getElementById("map-tooltip");
+    const speedColor = (s) => s < 130 ? "#ff453a" : s <= 210 ? "#ffb340" : s <= 275 ? "#30d158" : "#2997ff";
     let trailPath, carPulse, carGlow, carCore, cornerNodes = {{}}, sectorNodes = {{}};
     const FIA_HEX = {{ green: "#30d158", purple: "#bf5af2", yellow: "#ffd60a" }};
     {{
-      const speedColor = (s) => s < 130 ? "#ff453a" : s <= 210 ? "#ffb340" : s <= 275 ? "#30d158" : "#2997ff";
       const allPts = samples.map((p) => `${{p.x}},${{p.y}}`).join(" ");
       el("polyline", {{ points: allPts, fill: "none", stroke: "#1f1f24", "stroke-width": 16, "stroke-linecap": "round", "stroke-linejoin": "round" }}, stageSvg);
       for (let i = 0; i < samples.length - 1; i++) {{
@@ -1944,13 +2076,28 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }});
 
       el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 7, fill: "#09090b", stroke: "#ffffff", "stroke-width": 2.5 }}, stageSvg);
-      const sfLbl = el("text", {{ x: samples[0].x + 12, y: samples[0].y + 4, "font-size": 11, "font-weight": 800, fill: "#f5f5f7" }}, stageSvg);
+      // Place S/F · S3 cleanly to the LEFT of the straight so the car marker never overlaps the label
+      const sfLbl = el("text", {{ x: samples[0].x - 16, y: samples[0].y + 4, "text-anchor": "end", "font-size": 10.5, "font-weight": 800, fill: "#f5f5f7" }}, stageSvg);
       sfLbl.textContent = "S/F · S3";
 
       const regColor = {{ slow: "#ff453a", medium: "#ffb340", fast: "#30d158" }};
       corners.forEach((c) => {{
         const g = el("g", {{ style: "cursor:pointer" }}, stageSvg);
         g.addEventListener("click", () => seekTo(Math.max(0, c.tTrigger - 0.8)));
+        g.addEventListener("mouseenter", (e) => {{
+          const r = mapStageEl.getBoundingClientRect();
+          const latTxt = c.peakLatG !== null ? `${{Math.abs(c.peakLatG).toFixed(2)}}g ${{c.peakLatG >= 0 ? 'L' : 'R'}} felt` : "";
+          const brkTxt = c.brakeDecelG !== null ? `${{Math.abs(c.brakeDecelG).toFixed(2)}}g brk` : c.entryTrigger;
+          mapTooltip.innerHTML =
+            `<div>Turn ${{c.id}} · Min <strong>${{c.minSpeedKmh}} km/h</strong></div>` +
+            `<div class="tip-sub">Entry ${{c.entrySpeedKmh}} km/h · ${{brkTxt}}${{latTxt ? " · " + latTxt : ""}}</div>`;
+          const px = Math.min(r.width - 210, Math.max(12, e.clientX - r.left + 14));
+          const py = Math.max(12, e.clientY - r.top - 48);
+          mapTooltip.style.left = `${{px}}px`;
+          mapTooltip.style.top = `${{py}}px`;
+          mapTooltip.classList.add("show");
+        }});
+        g.addEventListener("mouseleave", () => mapTooltip.classList.remove("show"));
         const ring = el("circle", {{ cx: c.x, cy: c.y, r: 16, fill: regColor[c.regime], opacity: 0 }}, g);
         const dot = el("circle", {{ cx: c.x, cy: c.y, r: 10, fill: "#161618", stroke: regColor[c.regime], "stroke-width": 2 }}, g);
         const txt = el("text", {{ x: c.x, y: c.y + 3.5, "text-anchor": "middle", "font-size": 9.5, "font-weight": 800, fill: "#f5f5f7" }}, g);
@@ -2004,15 +2151,27 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }};
     }});
 
-    // Build Clean Full-Width Time-Series Traces (960 x 222: Speed, Pedals, Resultant 2-D |g|)
+    // Build Clean Full-Width Time-Series Traces (960 x 222: Map-Matched Speed, Pedals, Stacked Total G)
     const traceSvg = document.getElementById("trace-stack");
+    const tracesSectionEl = document.querySelector(".traces-section");
+    const traceTooltip = document.getElementById("trace-tooltip");
     const TW = 960, TP = {{ l: 74, r: 14 }};
     const tx = (t) => TP.l + (t / LAP_DUR) * (TW - TP.l - TP.r);
-    let playheadLine, phDotSpd, phDotThr, phDotGmag;
+    let playheadLine, hoverLine, phDotSpd, phDotThr, phDotGmag;
     const sy = (v) => 76 - (Math.max(0, Math.min(340, v)) / 340) * 60;
     const py = (v) => 132 - (Math.max(0, Math.min(100, v)) / 100) * 40;
     const gy = (v) => 204 - (Math.max(0, Math.min(G_LIMIT, v)) / G_LIMIT) * 56; // 148 (5.5g) .. 204 (0g)
     {{
+      // Speed-zone vertical gradient matching circuit map segments 1-to-1 (<130 Red, 130-210 Amber, 210-275 Green, >275 Blue)
+      const tDefs = el("defs", {{}}, traceSvg);
+      const spdGrad = el("linearGradient", {{ id: "spdTraceGrad", gradientUnits: "userSpaceOnUse", x1: 0, y1: 76, x2: 0, y2: 16 }}, tDefs);
+      [
+        ["0%", "#ff453a"], ["38.1%", "#ff453a"],
+        ["38.4%", "#ffb340"], ["61.7%", "#ffb340"],
+        ["62.0%", "#30d158"], ["80.8%", "#30d158"],
+        ["81.1%", "#2997ff"], ["100%", "#2997ff"],
+      ].forEach(([off, col]) => el("stop", {{ offset: off, "stop-color": col }}, spdGrad));
+
       // Vertical 15s time gridlines
       for (let ts = 0; ts <= 90; ts += 15) {{
         const gx = tx(ts);
@@ -2020,24 +2179,25 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         el("text", {{ x: gx, y: 219, "text-anchor": "middle", "font-size": 9.5, "font-weight": 600, fill: "#8e8e93" }}, traceSvg).textContent = ts + "s";
       }}
 
-      // FIA Sector 1 & 2 dashed boundaries
+      // FIA Sector 1 & 2 dashed boundaries — labels placed cleanly in the open band between PEDAL and TOTAL G (y=143)
       sectors.filter((sec) => sec.num < 3).forEach((sec) => {{
         const sx = tx(sec.tEnd);
         const col = FIA_HEX[sec.status] || "#ffffff";
         el("line", {{ x1: sx, y1: 14, x2: sx, y2: 206, stroke: col, "stroke-width": 1.15, "stroke-dasharray": "4 3", opacity: 0.5 }}, traceSvg);
-        el("text", {{ x: sx + 4, y: 200, "font-size": 8.5, "font-weight": 800, fill: col, opacity: 0.85 }}, traceSvg).textContent = sec.label;
+        el("text", {{ x: sx + 4, y: 143, "font-size": 8.5, "font-weight": 800, fill: col, opacity: 0.92 }}, traceSvg).textContent = sec.label;
       }});
 
-      // PANEL 1: SPEED (y: 16..76) — Neutral silver-white (no arbitrary color)
-      el("text", {{ x: 4, y: 49, "font-size": 9.5, fill: "#d1d1d6", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "KM/H";
-      [300, 210, 130].forEach((spdRef) => {{
+      // PANEL 1: SPEED (y: 16..76) — Exact track-map speed-zone coloring + 275/210/130/0 ticks + crisp white label
+      el("text", {{ x: 4, y: 49, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "KM/H";
+      [275, 210, 130].forEach((spdRef) => {{
         const ry = sy(spdRef);
         el("line", {{ x1: TP.l, y1: ry, x2: TW - TP.r, y2: ry, stroke: "rgba(255,255,255,0.06)", "stroke-dasharray": "3 4" }}, traceSvg);
         el("text", {{ x: TP.l - 8, y: ry + 3, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = spdRef;
       }});
+      el("text", {{ x: TP.l - 8, y: 78, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "0";
       el("line", {{ x1: TP.l, y1: 76, x2: TW - TP.r, y2: 76, stroke: "rgba(255,255,255,0.12)" }}, traceSvg);
 
-      // Consistent braking zone bands aligned 1:1 with red Brake ON pulses in the Pedal plot (no out-of-place purple bands)
+      // Consistent braking zone bands aligned 1:1 with red Brake ON pulses in the Pedal plot
       corners.forEach((c) => {{
         const isBrakeCorner = c.entryTrigger === "Brake ON" && c.id !== "9";
         if (c.isHeavyBraking || isBrakeCorner) {{
@@ -2050,11 +2210,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
       const spdPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{sy(s.spd).toFixed(1)}}`).join(" ");
       const spdArea = `${{tx(samples[0].t).toFixed(1)}},76 ${{spdPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},76`;
-      el("polygon", {{ points: spdArea, fill: "rgba(255,255,255,0.07)" }}, traceSvg);
-      el("polyline", {{ points: spdPts, fill: "none", stroke: "#e5e5ea", "stroke-width": 1.85, "stroke-linejoin": "round" }}, traceSvg);
+      el("polygon", {{ points: spdArea, fill: "rgba(255,255,255,0.05)" }}, traceSvg);
+      el("polyline", {{ points: spdPts, fill: "none", stroke: "url(#spdTraceGrad)", "stroke-width": 2.0, "stroke-linejoin": "round" }}, traceSvg);
 
-      // PANEL 2: PEDALS (y: 92..132) — Semantic Green (Throttle) / Red (Brake)
-      el("text", {{ x: 4, y: 115, "font-size": 9.5, fill: "#8e8e93", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "PEDAL";
+      // PANEL 2: PEDALS (y: 92..132) — Uniform crisp white axis label + Green (Throttle) / Red (Brake)
+      el("text", {{ x: 4, y: 115, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "PEDAL";
       el("text", {{ x: TP.l - 8, y: 95, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "100";
       el("text", {{ x: TP.l - 8, y: 134, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "0";
       el("line", {{ x1: TP.l, y1: 92, x2: TW - TP.r, y2: 92, stroke: "rgba(255,255,255,0.06)", "stroke-dasharray": "3 4" }}, traceSvg);
@@ -2122,11 +2282,44 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       const gmagPts = gDecomp.map((p) => `${{p.x.toFixed(1)}},${{p.yTot.toFixed(1)}}`).join(" ");
       el("polyline", {{ points: gmagPts, fill: "none", stroke: "#f5f5f7", "stroke-width": 1.65, "stroke-linejoin": "round" }}, traceSvg);
 
-      // Playhead + Live Tracking Dots
+      // Hover inspection crosshair + Playhead + Live Tracking Dots
+      hoverLine = el("line", {{ x1: TP.l, y1: 14, x2: TP.l, y2: 206, stroke: "rgba(255,255,255,0.38)", "stroke-width": 1.1, "stroke-dasharray": "3 3", opacity: 0 }}, traceSvg);
       playheadLine = el("line", {{ x1: TP.l, y1: 12, x2: TP.l, y2: 206, stroke: "#ffffff", "stroke-width": 1.6, opacity: 0.88 }}, traceSvg);
-      phDotSpd = el("circle", {{ cx: TP.l, cy: sy(samples[0].spd), r: 3.6, fill: "#f5f5f7", stroke: "#0d0d10", "stroke-width": 1.4 }}, traceSvg);
+      phDotSpd = el("circle", {{ cx: TP.l, cy: sy(samples[0].spd), r: 3.8, fill: speedColor(samples[0].spd), stroke: "#ffffff", "stroke-width": 1.4 }}, traceSvg);
       phDotThr = el("circle", {{ cx: TP.l, cy: py(samples[0].thr), r: 3.4, fill: "#30d158", stroke: "#ffffff", "stroke-width": 1.2 }}, traceSvg);
       phDotGmag = el("circle", {{ cx: TP.l, cy: gy(samples[0].gmag || 0), r: 3.8, fill: "#ffffff", stroke: "#0d0d10", "stroke-width": 1.5 }}, traceSvg);
+
+      traceSvg.addEventListener("mousemove", (e) => {{
+        const r = traceSvg.getBoundingClientRect();
+        const sx = ((e.clientX - r.left) / r.width) * TW;
+        if (sx < TP.l || sx > TW - TP.r) {{
+          hoverLine.setAttribute("opacity", "0");
+          traceTooltip.classList.remove("show");
+          return;
+        }}
+        const frac = Math.max(0, Math.min(1, (sx - TP.l) / (TW - TP.l - TP.r)));
+        const hs = sampleAt(frac * LAP_DUR);
+        const hx = tx(hs.t);
+        hoverLine.setAttribute("x1", hx);
+        hoverLine.setAttribute("x2", hx);
+        hoverLine.setAttribute("opacity", "1");
+
+        const secRect = tracesSectionEl.getBoundingClientRect();
+        const pedStr = hs.brk ? '<span style="color:#ff453a">BRK</span>' : `<span style="color:#30d158">${{Math.round(hs.thr)}}%</span>`;
+        const drsStr = hs.drs ? ' · <span style="color:#30d158">DRS</span>' : "";
+        traceTooltip.innerHTML =
+          `<div>${{fmtClock(hs.t)}} · <strong>${{Math.round(hs.spd)}} km/h</strong> · G${{hs.gear}}${{drsStr}}</div>` +
+          `<div class="tip-sub">Pedal: ${{pedStr}} · Total G: <strong>${{hs.gmag.toFixed(2)}}g</strong></div>`;
+        const relX = e.clientX - secRect.left;
+        const flipLeft = relX > secRect.width - 240;
+        traceTooltip.style.left = `${{flipLeft ? Math.max(10, relX - 215) : relX + 14}}px`;
+        traceTooltip.style.top = "30px";
+        traceTooltip.classList.add("show");
+      }});
+      traceSvg.addEventListener("mouseleave", () => {{
+        hoverLine.setAttribute("opacity", "0");
+        traceTooltip.classList.remove("show");
+      }});
 
       traceSvg.addEventListener("click", (e) => {{
         const r = traceSvg.getBoundingClientRect();
@@ -2141,6 +2334,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     const lapDistNow = document.getElementById("lap-dist-now");
     const hudSpeed = document.getElementById("hud-speed");
     const hudRpmTxt = document.getElementById("hud-rpm-txt");
+    const hudDrsBg = document.getElementById("hud-drs-bg");
+    const hudDrsTxt = document.getElementById("hud-drs-txt");
     const hudThrLbl = document.getElementById("hud-thr-lbl");
     const hudBrkLbl = document.getElementById("hud-brk-lbl");
     const hudGmag = document.getElementById("hud-gmag");
@@ -2192,6 +2387,10 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       hudSpeed.textContent = Math.round(s.spd);
       hudRpmTxt.textContent = `${{Math.round(s.rpm).toLocaleString()}} RPM`;
       hudRpmTxt.setAttribute("fill", rpmCol);
+      const drsOn = Boolean(s.drs);
+      hudDrsBg.setAttribute("fill", drsOn ? "rgba(48,209,88,0.20)" : "rgba(255,255,255,0.04)");
+      hudDrsBg.setAttribute("stroke", drsOn ? "rgba(48,209,88,0.75)" : "rgba(255,255,255,0.12)");
+      hudDrsTxt.setAttribute("fill", drsOn ? "#30d158" : "#636366");
       hudThrLbl.textContent = `THR ${{Math.round(s.thr)}}%`;
       hudBrkLbl.textContent = s.brk ? "BRK ON" : "BRK";
       hudBrkLbl.setAttribute("fill", s.brk ? "#ff453a" : "#636366");
@@ -2312,10 +2511,10 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         nodes.dot.setAttribute("r", on ? "12" : "10");
       }});
 
-      // Playhead + Live Dots on Traces
+      // Playhead + Live Dots on Traces (Speed dot matches speed-zone color)
       const px = tx(s.t);
       playheadLine.setAttribute("x1", px); playheadLine.setAttribute("x2", px);
-      phDotSpd.setAttribute("cx", px); phDotSpd.setAttribute("cy", sy(s.spd));
+      phDotSpd.setAttribute("cx", px); phDotSpd.setAttribute("cy", sy(s.spd)); phDotSpd.setAttribute("fill", speedColor(s.spd));
       phDotThr.setAttribute("cx", px); phDotThr.setAttribute("cy", py(s.thr));
       phDotGmag.setAttribute("cx", px); phDotGmag.setAttribute("cy", gy(s.gmag));
       scrubber.value = s.t.toFixed(2);
@@ -2359,10 +2558,26 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }});
     }});
 
+    // Pro Keyboard Scrubbing: Space (Play/Pause), Left/Right (±0.25s, Shift ±1s), M (Mute), R (Reset), 1/2/3 (Sectors)
     window.addEventListener("keydown", (e) => {{
-      if (e.code === "Space" && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON") {{
+      if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+      if (e.code === "Space") {{
         e.preventDefault();
         togglePlay();
+      }} else if (e.code === "ArrowRight") {{
+        e.preventDefault();
+        seekTo(lapTime + (e.shiftKey ? 1.0 : 0.25));
+      }} else if (e.code === "ArrowLeft") {{
+        e.preventDefault();
+        seekTo(lapTime - (e.shiftKey ? 1.0 : 0.25));
+      }} else if (e.key === "m" || e.key === "M") {{
+        audioBtn.click();
+      }} else if (e.key === "r" || e.key === "R") {{
+        lapWrappedFinishUntil = 0;
+        seekTo(0);
+      }} else if (e.key === "1" || e.key === "2" || e.key === "3") {{
+        const sec = sectors.find((x) => x.num === Number(e.key));
+        if (sec) seekTo(sec.num < 3 ? Math.max(0, sec.tEnd - 1.5) : Math.max(0, LAP_DUR - 1.5));
       }}
     }});
 
