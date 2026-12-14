@@ -657,86 +657,119 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       color: var(--muted);
     }}
 
-    /* Driver Identity Card at Top of Left Side Panel (Future-Proof Selector / H2H Slot) */
-    .driver-card {{
+    /* Session & Driver Selector Module at Top of Left Side Panel (Year, Track, Session, Driver, Tyre) */
+    .selector-card {{
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 12px 16px;
+      flex-direction: column;
+      gap: 8px;
+      padding: 11px 14px 12px;
       background: rgba(255, 255, 255, 0.02);
       border-bottom: 1px solid var(--hairline);
       flex-shrink: 0;
     }}
-    .driver-left {{
+    .sel-row-event {{
+      display: grid;
+      grid-template-columns: 74px minmax(0, 1fr) 104px;
+      gap: 7px;
+    }}
+    .sel-row-driver {{
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 108px;
+      gap: 7px;
+    }}
+    .sel-field {{
       display: flex;
-      align-items: center;
-      gap: 10px;
+      flex-direction: column;
+      gap: 3px;
       min-width: 0;
     }}
-    .driver-bar {{
-      width: 4px;
-      height: 30px;
-      border-radius: 99px;
-      background: var(--ferrari);
-      box-shadow: 0 0 10px rgba(232, 0, 45, 0.55);
-      flex-shrink: 0;
+    .sel-lbl {{
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--muted-2);
+      padding-left: 2px;
     }}
-    .driver-name {{
-      font-size: 14px;
-      font-weight: 800;
-      letter-spacing: -0.015em;
+    .sel-wrap {{
+      position: relative;
+      display: flex;
+      align-items: center;
+      height: 30px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid var(--hairline);
+      transition: border-color 140ms ease, background 140ms ease;
+    }}
+    .sel-wrap:hover {{
+      border-color: rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.07);
+    }}
+    .sel-wrap:focus-within {{
+      border-color: var(--apple-blue);
+    }}
+    .sel-wrap select {{
+      appearance: none;
+      -webkit-appearance: none;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      border: 0;
+      outline: 0;
       color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      padding: 0 22px 0 9px;
+      cursor: pointer;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }}
-    .driver-meta {{
-      font-size: 11px;
-      font-weight: 500;
-      color: var(--muted);
-      margin-top: 1px;
+    .sel-wrap select option {{
+      background: #16161b;
+      color: #f5f5f7;
     }}
-    .driver-badges {{
-      display: flex;
-      align-items: center;
-      gap: 7px;
-      flex-shrink: 0;
+    .sel-wrap.has-lead select {{
+      padding-left: 24px;
     }}
-    .tyre-pill {{
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 8px 3px 5px;
+    .sel-wrap.has-bar select {{
+      padding-left: 14px;
+    }}
+    .sel-lead-bar {{
+      position: absolute;
+      left: 6px;
+      width: 3.5px;
+      height: 16px;
+      border-radius: 99px;
+      background: var(--ferrari);
+      box-shadow: 0 0 8px rgba(232, 0, 45, 0.55);
+      pointer-events: none;
+    }}
+    .sel-tyre-ring {{
+      position: absolute;
+      left: 7px;
+      width: 13px;
+      height: 13px;
       border-radius: 999px;
-      background: rgba(255, 69, 58, 0.12);
-      border: 1px solid rgba(255, 69, 58, 0.45);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.06em;
-      color: #ff6961;
-    }}
-    .tyre-ring {{
-      width: 14px;
-      height: 14px;
-      border-radius: 999px;
-      border: 2px solid #ff453a;
+      border: 1.8px solid #ff453a;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 8.5px;
+      font-size: 8px;
       font-weight: 900;
       color: #ff453a;
       line-height: 1;
+      pointer-events: none;
     }}
-    .pole-pill {{
-      font-size: 11.5px;
-      font-weight: 800;
-      color: var(--ink);
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--hairline);
-      border-radius: 8px;
-      padding: 3px 8px;
+    .sel-chev {{
+      position: absolute;
+      right: 7px;
+      width: 10px;
+      height: 10px;
+      color: var(--muted);
+      pointer-events: none;
     }}
 
     /* Floating Frosted Tooltips (Trace Hover Crosshair + Map Turn Hover) */
@@ -1219,8 +1252,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <span>{meta['year']} {meta['eventName']} · Qualifying</span>
-        <span class="brand-sub">FastF1 Telemetry</span>
+        <span>F1 Telemetry</span>
+        <span class="brand-sub">FastF1 · Pole Lap Replay</span>
       </div>
       <div class="controls">
         <a class="btn" href="https://www.youtube.com/watch?v={meta['youtubeId']}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
@@ -1232,19 +1265,60 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
     <main class="workspace">
       <!-- LEFT SIDE PANEL (Equal vertical height to main panel) -->
-      <aside class="side-panel" aria-label="Driver identity and car telemetry">
-        <!-- Driver Identity Header (Future-Proof Selector / H2H Slot) -->
-        <div class="driver-card">
-          <div class="driver-left">
-            <span class="driver-bar"></span>
-            <div style="min-width:0">
-              <div class="driver-name">{meta['driver']} · Charles Leclerc</div>
-              <div class="driver-meta">{meta['team']} · {meta['year']} Pole Lap</div>
-            </div>
+      <aside class="side-panel" aria-label="Session selector and car telemetry">
+        <!-- Structured 5-Dropdown Selector Header: Year, Track, Session, Driver, Tyre -->
+        <div class="selector-card">
+          <div class="sel-row-event">
+            <label class="sel-field">
+              <span class="sel-lbl">Year</span>
+              <span class="sel-wrap">
+                <select id="sel-year" class="tabular" aria-label="Season year">
+                  <option value="{meta['year']}" selected>{meta['year']}</option>
+                </select>
+                <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </label>
+            <label class="sel-field">
+              <span class="sel-lbl">Track</span>
+              <span class="sel-wrap">
+                <select id="sel-track" aria-label="Circuit">
+                  <option value="{meta['eventName']}" selected>{meta['eventName'].replace('Grand Prix', 'GP')}</option>
+                </select>
+                <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </label>
+            <label class="sel-field">
+              <span class="sel-lbl">Session</span>
+              <span class="sel-wrap">
+                <select id="sel-session" aria-label="Session">
+                  <option value="{meta['session']}" selected>Qualifying</option>
+                </select>
+                <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </label>
           </div>
-          <div class="driver-badges tabular">
-            <span class="tyre-pill" title="{meta['compound']} compound"><span class="tyre-ring">{meta['compound'][:1]}</span>{meta['compound']}</span>
-            <span class="pole-pill">{meta['lapTime']}</span>
+
+          <div class="sel-row-driver">
+            <label class="sel-field">
+              <span class="sel-lbl">Driver</span>
+              <span class="sel-wrap has-bar">
+                <span class="sel-lead-bar"></span>
+                <select id="sel-driver" aria-label="Driver">
+                  <option value="{meta['driver']}" selected>{meta['driver']} · Charles Leclerc ({meta['team']})</option>
+                </select>
+                <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </label>
+            <label class="sel-field">
+              <span class="sel-lbl">Tyre</span>
+              <span class="sel-wrap has-lead">
+                <span class="sel-tyre-ring">{meta['compound'][:1]}</span>
+                <select id="sel-tyre" aria-label="Tyre compound">
+                  <option value="{meta['compound']}" selected>{meta['compound']}</option>
+                </select>
+                <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </label>
           </div>
         </div>
 
@@ -2560,7 +2634,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
     // Pro Keyboard Scrubbing: Space (Play/Pause), Left/Right (±0.25s, Shift ±1s), M (Mute), R (Reset), 1/2/3 (Sectors)
     window.addEventListener("keydown", (e) => {{
-      if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
+      if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON" || e.target.tagName === "SELECT") return;
       if (e.code === "Space") {{
         e.preventDefault();
         togglePlay();
