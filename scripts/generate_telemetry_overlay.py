@@ -9,6 +9,8 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from scipy.interpolate import CubicSpline
+from scipy.ndimage import gaussian_filter1d
 
 from f1_predictor.config import PATHS
 from f1_predictor.data import FastF1Loader
@@ -90,6 +92,47 @@ def build_overlay_html(
     kernel = np.ones(7) / 7.0
     ax_smooth_g = np.convolve(ax_raw_g, kernel, mode="same")
 
+    # =========================================================================
+    # DE-ALIAS 3.7 Hz GEAR STREAM INTO SMOOTH 25 Hz SEQUENTIAL GEAR SEQUENCE
+    # + DERIVE TRUE 2-D LATERAL G-FORCE (a_y = -v * d(psi)/dt / g) ON 25 Hz GRID
+    # =========================================================================
+    dt_grid = 0.04  # 25 Hz uniform timeline
+    t_grid = np.arange(0.0, float(t_arr[-1]), dt_grid)
+    if t_grid[-1] < float(t_arr[-1]) - 0.01:
+        t_grid = np.append(t_grid, float(t_arr[-1]))
+
+    spd_g = np.interp(t_grid, t_arr, tel["Speed"].to_numpy(dtype=float))
+    v_mps_g = spd_g / 3.6
+    d_g = np.interp(t_grid, t_arr, d_arr)
+    thr_g = np.interp(t_grid, t_arr, thr_arr)
+    brk_g = (np.interp(t_grid, t_arr, brk_arr.astype(float)) >= 0.5).astype(int)
+    ax_g = np.interp(t_grid, t_arr, ax_smooth_g)
+    rpm_raw_g = np.interp(t_grid, t_arr, tel["RPM"].to_numpy(dtype=float))
+
+    # Scale-invariant lateral acceleration from unique GPS/position fixes via CubicSpline + Gaussian smoothing
+    # Sign convention (vehicle body frame): +a_y = right-hand turn (R), -a_y = left-hand turn (L)
+    pos_mask = np.concatenate([[True], (np.diff(xs) != 0) | (np.diff(ys) != 0)]) & np.concatenate(
+        [[True], np.diff(t_arr) > 1e-4]
+    )
+    if int(pos_mask.sum()) >= 10:
+        x_g = CubicSpline(t_arr[pos_mask], xs[pos_mask])(t_grid)
+        y_g = CubicSpline(t_arr[pos_mask], ys[pos_mask])(t_grid)
+        xs_s = gaussian_filter1d(x_g, sigma=6.0)
+        ys_s = gaussian_filter1d(y_g, sigma=6.0)
+        dx_dt = np.gradient(xs_s, t_grid)
+        dy_dt = np.gradient(ys_s, t_grid)
+        psi_unwrapped = np.unwrap(np.arctan2(dy_dt, dx_dt))
+        dpsi_dt = gaussian_filter1d(np.gradient(psi_unwrapped, t_grid), sigma=3.6)
+        ay_g = np.clip(-(v_mps_g * dpsi_dt) / G_ACCEL, -6.0, 6.0)
+    else:
+        x_g = np.interp(t_grid, t_arr, xs)
+        y_g = np.interp(t_grid, t_arr, ys)
+        ay_g = np.zeros_like(t_grid)
+
+    g_mag_g = np.hypot(ax_g, ay_g)
+    # 360° vector bearing: 0° = Pure Accel (+ax), 90° = Pure Right (+ay), 180° = Pure Brake (-ax), 270° = Pure Left (-ay)
+    g_deg_g = (np.degrees(np.arctan2(ay_g, ax_g)) + 360.0) % 360.0
+
     drv_tel = {drv_code: [tel[["Distance", "Speed", "Throttle", "Brake"]]]}
     bounded = compute_corner_bounds(corners_df, drv_tel, track_len)
 
@@ -152,6 +195,16 @@ def build_overlay_html(
             t_ex = float(t_arr[z_idx[-1]])
             a_exit_g = None
 
+        # Peak signed lateral G inside corner zone
+        t_c_start = float(t_arr[z_idx[0]])
+        t_c_end = float(t_arr[z_idx[-1]])
+        gz_mask = (t_grid >= t_c_start) & (t_grid <= t_c_end)
+        if np.any(gz_mask):
+            ay_zone = ay_g[gz_mask]
+            peak_lat_g = float(ay_zone[int(np.argmax(np.abs(ay_zone)))])
+        else:
+            peak_lat_g = None
+
         sx, sy = (
             to_svg(float(crow["X"]), float(crow["Y"]))
             if pd.notna(crow.get("X"))
@@ -160,10 +213,10 @@ def build_overlay_html(
         corners_list.append(
             {
                 "id": cid,
-                "tStart": round(float(t_arr[z_idx[0]]), 2),
+                "tStart": round(t_c_start, 2),
                 "tTrigger": round(t_trig, 2),
                 "tMin": round(t_min, 2),
-                "tEnd": round(float(t_arr[z_idx[-1]]), 2),
+                "tEnd": round(t_c_end, 2),
                 "tExitEval": round(t_ex, 2),
                 "entryTrigger": trigger,
                 "entrySpeedKmh": round(v_ent_kmh, 1),
@@ -171,6 +224,7 @@ def build_overlay_html(
                 "regime": classify_corner_speed(v_min_kmh),
                 "brakeDecelG": _safe_float(a_brake_g, 2),
                 "exitAccelG": _safe_float(a_exit_g, 2),
+                "peakLatG": _safe_float(peak_lat_g, 2),
                 "x": sx,
                 "y": sy,
                 "isHeavyBraking": bool(trigger == "Brake ON" and (v_ent_kmh - v_min_kmh) >= 80.0),
@@ -185,25 +239,6 @@ def build_overlay_html(
         gear_ratios[int(g_val)] = round(float(grp["ratio"].median()), 3)
     if 1 not in gear_ratios:
         gear_ratios[1] = round(gear_ratios.get(2, 87.8) * 1.24, 3)
-
-    # =========================================================================
-    # DE-ALIAS 3.7 Hz GEAR STREAM INTO SMOOTH 25 Hz SEQUENTIAL GEAR SEQUENCE
-    # Raw 3.7 Hz telemetry frequently drops intermediate gears (e.g. T1: 8->7->5->3->2).
-    # Reconstruct every single clicked gear in a braking cascade using Speed(t) * gear_ratio[g]
-    # crossing the natural F1 rev-match downshift window (~10,700 rpm), with clean rhythmic spacing!
-    # =========================================================================
-    t_grid = np.arange(0.0, float(t_arr[-1]), 0.04)  # 25 Hz uniform timeline
-    if t_grid[-1] < float(t_arr[-1]) - 0.01:
-        t_grid = np.append(t_grid, float(t_arr[-1]))
-
-    spd_g = np.interp(t_grid, t_arr, tel["Speed"].to_numpy(dtype=float))
-    d_g = np.interp(t_grid, t_arr, d_arr)
-    thr_g = np.interp(t_grid, t_arr, thr_arr)
-    brk_g = (np.interp(t_grid, t_arr, brk_arr.astype(float)) >= 0.5).astype(int)
-    ax_g = np.interp(t_grid, t_arr, ax_smooth_g)
-    x_g = np.interp(t_grid, t_arr, tel["X"].to_numpy(dtype=float))
-    y_g = np.interp(t_grid, t_arr, tel["Y"].to_numpy(dtype=float))
-    rpm_raw_g = np.interp(t_grid, t_arr, tel["RPM"].to_numpy(dtype=float))
 
     # Nearest-previous raw gear as initial baseline
     raw_idx = np.clip(np.searchsorted(t_arr, t_grid, side="right") - 1, 0, len(t_arr) - 1)
@@ -303,6 +338,9 @@ def build_overlay_html(
                 "gear": g_cur,
                 "rpm": int(round(rpm_cur)),
                 "ax": round(float(ax_g[k]), 2),
+                "ay": round(float(ay_g[k]), 2),
+                "gmag": round(float(g_mag_g[k]), 2),
+                "gdeg": round(float(g_deg_g[k]), 1),
                 "x": sx,
                 "y": sy,
             }
@@ -479,10 +517,10 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     .rail {{
       background: var(--rail);
       border-right: 1px solid var(--border);
-      padding: 14px;
+      padding: 11px 13px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 9px;
     }}
     @media (max-width: 1080px) {{
       .rail {{ border-right: 0; border-top: 1px solid var(--border); order: 2; }}
@@ -490,8 +528,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     .panel {{
       background: linear-gradient(180deg, rgba(28, 28, 33, 0.85) 0%, rgba(19, 19, 23, 0.96) 100%);
       border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 14px 15px;
+      border-radius: 17px;
+      padding: 11px 14px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04);
     }}
     .panel-title {{
@@ -503,7 +541,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 10px;
+      margin-bottom: 7px;
     }}
 
     /* 15 F1 Steering-Wheel RPM Shift LEDs */
@@ -646,26 +684,13 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       box-shadow: 0 0 14px rgba(255, 69, 58, 0.4);
     }}
 
-    /* Centered Symmetrical Longitudinal G-Force Card (-5.5g <- 0g -> +5.5g) */
-    .g-hero-row {{
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 10px;
-    }}
-    .g-big {{
-      font-size: 30px;
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1;
-    }}
+    /* 2-D 360° G-Force Vector Card (Friction Circle + Centered 0g Ax & Ay Bars) */
     .g-state {{
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 800;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
-      padding: 4px 9px;
+      padding: 3px 8px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: rgba(255, 255, 255, 0.04);
@@ -681,9 +706,74 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       background: rgba(48, 209, 88, 0.14);
       color: var(--fast);
     }}
+    .g-state.lateral {{
+      border-color: rgba(191, 90, 242, 0.55);
+      background: rgba(191, 90, 242, 0.16);
+      color: #da8fff;
+    }}
+    .g-state.combined {{
+      border-color: rgba(255, 179, 64, 0.58);
+      background: rgba(255, 179, 64, 0.16);
+      color: #ffb340;
+    }}
+    .g2d-layout {{
+      display: grid;
+      grid-template-columns: 148px minmax(0, 1fr);
+      gap: 12px;
+      align-items: center;
+    }}
+    .g-circle-svg {{
+      width: 148px;
+      height: 148px;
+      display: block;
+    }}
+    .g2d-readouts {{
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-width: 0;
+    }}
+    .g-vec-hero {{
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+    }}
+    .g-big {{
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }}
+    .g-angle {{
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px 6px;
+    }}
+    .g-bar-block {{
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }}
+    .g-bar-meta {{
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+    }}
+    .g-bar-meta strong {{
+      font-size: 11.5px;
+      font-weight: 800;
+    }}
     .g-meter-track {{
       position: relative;
-      height: 14px;
+      height: 10px;
       border-radius: 999px;
       background: rgba(0, 0, 0, 0.48);
       border: 1px solid var(--border);
@@ -718,7 +808,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       bottom: 0;
       background: linear-gradient(90deg, #ff453a 0%, #ff6961 100%);
       border-radius: 999px 0 0 999px;
-      box-shadow: 0 0 12px rgba(255, 69, 58, 0.45);
+      box-shadow: 0 0 10px rgba(255, 69, 58, 0.45);
       z-index: 2;
     }}
     .g-fill-pos {{
@@ -728,20 +818,39 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       bottom: 0;
       background: linear-gradient(90deg, #30d158 0%, #5ee07c 100%);
       border-radius: 0 999px 999px 0;
-      box-shadow: 0 0 12px rgba(48, 209, 88, 0.4);
+      box-shadow: 0 0 10px rgba(48, 209, 88, 0.4);
+      z-index: 2;
+    }}
+    .g-lat-neg {{
+      position: absolute;
+      right: 50%;
+      top: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, #bf5af2 0%, #da8fff 100%);
+      border-radius: 999px 0 0 999px;
+      box-shadow: 0 0 10px rgba(191, 90, 242, 0.45);
+      z-index: 2;
+    }}
+    .g-lat-pos {{
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, #da8fff 0%, #bf5af2 100%);
+      border-radius: 0 999px 999px 0;
+      box-shadow: 0 0 10px rgba(191, 90, 242, 0.45);
       z-index: 2;
     }}
     .g-axis-labels {{
       display: grid;
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 600;
-      color: var(--muted);
-      margin-top: 6px;
+      color: var(--muted-2);
     }}
     .g-axis-labels span:nth-child(2) {{
-      color: var(--ink);
+      color: var(--muted);
       font-weight: 800;
       text-align: center;
     }}
@@ -751,11 +860,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     .g-peaks {{
       display: flex;
       justify-content: space-between;
-      gap: 8px;
-      margin-top: 10px;
-      padding-top: 9px;
+      gap: 6px;
+      margin-top: 9px;
+      padding-top: 8px;
       border-top: 1px solid var(--border);
-      font-size: 11px;
+      font-size: 10.5px;
       color: var(--muted);
     }}
 
@@ -1103,35 +1212,100 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         </div>
       </section>
 
-      <!-- Centered Symmetrical Longitudinal G-Force Card -->
-      <section class="panel">
-        <div class="panel-title">
-          <span>Longitudinal G-Force (Centered 0 g)</span>
+      <!-- 2-D 360° G-Force Vector Card (Friction Circle + Centered Longitudinal & Lateral) -->
+      <section class="panel" style="padding:12px 14px">
+        <div class="panel-title" style="margin-bottom:8px">
+          <span>2-D G-Force Vector (360°)</span>
           <span id="g-state-badge" class="g-state">COASTING</span>
         </div>
 
-        <div class="g-hero-row">
-          <div class="g-big tabular" id="hud-ax">0.00 g</div>
-          <div style="font-size:11px;color:var(--muted)" class="tabular">Derived dv/dt</div>
-        </div>
+        <div class="g2d-layout">
+          <svg id="g-circle" class="g-circle-svg" viewBox="0 0 164 164" role="img" aria-label="360-degree 2D friction circle G-force meter">
+            <defs>
+              <filter id="glowGVec" x="-40%" y="-40%" width="180%" height="180%">
+                <feGaussianBlur stdDeviation="2.6" result="blur" />
+                <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+            </defs>
+            <!-- Concentric radar rings (5.5g, 4g, 2g) + crosshairs centered at (82, 82) -->
+            <circle cx="82" cy="82" r="62" fill="rgba(0,0,0,0.44)" stroke="rgba(255,255,255,0.14)" stroke-width="1" />
+            <circle cx="82" cy="82" r="45.1" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="2 3" />
+            <circle cx="82" cy="82" r="22.5" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="1" stroke-dasharray="2 3" />
+            <line x1="20" y1="82" x2="144" y2="82" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
+            <line x1="82" y1="20" x2="82" y2="144" stroke="rgba(255,255,255,0.12)" stroke-width="1" />
 
-        <div class="g-meter-track" aria-label="Symmetrical longitudinal G-force bar centered at 0 g">
-          <div class="g-tick-q1"></div>
-          <div class="g-tick-q3"></div>
-          <div class="g-zero"></div>
-          <div id="g-neg" class="g-fill-neg" style="width:0%"></div>
-          <div id="g-pos" class="g-fill-pos" style="width:0%"></div>
-        </div>
+            <!-- Ring scale hint (2g / 4g) -->
+            <text x="85" y="61" fill="rgba(255,255,255,0.28)" font-size="7.5" font-weight="700">2g</text>
+            <text x="85" y="39" fill="rgba(255,255,255,0.28)" font-size="7.5" font-weight="700">4g</text>
 
-        <div class="g-axis-labels tabular">
-          <span>-5.5 g Braking</span>
-          <span>0 g</span>
-          <span>+5.5 g Accel</span>
+            <!-- Cardinal direction labels -->
+            <text x="82" y="13" text-anchor="middle" fill="#30d158" font-size="8.5" font-weight="800" letter-spacing="0.8">ACC</text>
+            <text x="82" y="159" text-anchor="middle" fill="#ff453a" font-size="8.5" font-weight="800" letter-spacing="0.8">BRK</text>
+            <text x="9" y="85" text-anchor="middle" fill="#da8fff" font-size="9" font-weight="800">L</text>
+            <text x="155" y="85" text-anchor="middle" fill="#da8fff" font-size="9" font-weight="800">R</text>
+
+            <!-- Full-lap friction envelope scatter layer -->
+            <g id="g-envelope"></g>
+            <!-- Recent 0.5s G-vector comet trail -->
+            <polyline id="g-trail" points="" fill="none" stroke="#ffb340" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.72" />
+            <!-- Live 360° magnitude & direction vector arrow + dot -->
+            <line id="g-vec-line" x1="82" y1="82" x2="82" y2="82" stroke="#ffb340" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="82" cy="82" r="2.2" fill="rgba(245,245,247,0.75)" />
+            <circle id="g-vec-glow" cx="82" cy="82" r="7.5" fill="#ffb340" opacity="0.32" filter="url(#glowGVec)" />
+            <circle id="g-vec-dot" cx="82" cy="82" r="4.2" fill="#ffb340" stroke="#ffffff" stroke-width="1.6" />
+          </svg>
+
+          <div class="g2d-readouts">
+            <div class="g-vec-hero tabular">
+              <div>
+                <div style="font-size:9px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:2px">Resultant |g|</div>
+                <div class="g-big" id="hud-gmag">0.00 g</div>
+              </div>
+              <span class="g-angle" id="hud-gdeg">0°</span>
+            </div>
+
+            <!-- Centered 0 g Longitudinal (ax) -->
+            <div class="g-bar-block">
+              <div class="g-bar-meta tabular">
+                <span>Longitudinal aₓ</span>
+                <strong id="hud-ax">0.00 g</strong>
+              </div>
+              <div class="g-meter-track" aria-label="Symmetrical longitudinal G-force bar centered at 0 g">
+                <div class="g-tick-q1"></div>
+                <div class="g-tick-q3"></div>
+                <div class="g-zero"></div>
+                <div id="g-neg" class="g-fill-neg" style="width:0%"></div>
+                <div id="g-pos" class="g-fill-pos" style="width:0%"></div>
+              </div>
+              <div class="g-axis-labels tabular">
+                <span>-5.5g</span><span>0g</span><span>+5.5g</span>
+              </div>
+            </div>
+
+            <!-- Centered 0 g Lateral (ay) -->
+            <div class="g-bar-block">
+              <div class="g-bar-meta tabular">
+                <span>Lateral aᵧ</span>
+                <strong id="hud-ay" style="color:#da8fff">0.00 g</strong>
+              </div>
+              <div class="g-meter-track" aria-label="Symmetrical lateral G-force bar centered at 0 g">
+                <div class="g-tick-q1"></div>
+                <div class="g-tick-q3"></div>
+                <div class="g-zero"></div>
+                <div id="glat-neg" class="g-lat-neg" style="width:0%"></div>
+                <div id="glat-pos" class="g-lat-pos" style="width:0%"></div>
+              </div>
+              <div class="g-axis-labels tabular">
+                <span>5.5g L</span><span>0g</span><span>5.5g R</span>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div class="g-peaks tabular">
-          <span>Lap Peak Brake: <strong id="peak-brk" style="color:var(--slow)">--</strong></span>
-          <span>Lap Peak Accel: <strong id="peak-acc" style="color:var(--fast)">--</strong></span>
+          <span>Brk <strong id="peak-brk" style="color:var(--slow)">--</strong></span>
+          <span>Lat <strong id="peak-lat" style="color:#da8fff">--</strong></span>
+          <span>|g| <strong id="peak-mag" style="color:var(--med)">--</strong></span>
         </div>
       </section>
 
@@ -1233,8 +1407,9 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           <div class="traces-legend">
             <span><span class="dot" style="background:#2997ff"></span>Speed (km/h)</span>
             <span><span class="dot" style="background:#30d158"></span>Throttle (%)</span>
-            <span><span class="dot" style="background:#ff453a"></span>Brake Switch</span>
-            <span><span class="dot" style="background:#ffb340"></span>Longitudinal aₓ (±5.5 g · 0 g centered)</span>
+            <span><span class="dot" style="background:#ff453a"></span>Brake</span>
+            <span><span class="dot" style="background:#ffb340"></span>Longitudinal aₓ</span>
+            <span><span class="dot" style="background:#bf5af2"></span>Lateral aᵧ (L− / R+) · 0 g centered</span>
           </div>
         </div>
 
@@ -1708,6 +1883,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         rpm = a.rpm + (b.rpm - a.rpm) * f;
       }}
 
+      const ax = a.ax + (b.ax - a.ax) * f;
+      const ay = (a.ay || 0) + ((b.ay || 0) - (a.ay || 0)) * f;
+      const gmag = Math.hypot(ax, ay);
+      const gdeg = (Math.atan2(ay, ax) * (180 / Math.PI) + 360) % 360;
+
       return {{
         idx: lo,
         t: tc,
@@ -1717,7 +1897,10 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         brk: f < 0.5 ? a.brk : b.brk,
         gear,
         rpm,
-        ax: a.ax + (b.ax - a.ax) * f,
+        ax,
+        ay,
+        gmag,
+        gdeg,
         x: a.x + (b.x - a.x) * f,
         y: a.y + (b.y - a.y) * f,
       }};
@@ -1822,14 +2005,33 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }}
     }}
 
-    // Compute lap peak G-forces from samples for the centered G-force card
-    let lapMinAx = 0, lapMaxAx = 0;
-    for (const s of samples) {{
+    // Compute lap peak 2-D G-forces + populate subtle full-lap friction envelope on 360° circle
+    const G_LIMIT = 5.5; // Symmetrical -5.5g to +5.5g with 0g dead-center!
+    const GC_C = 82, GC_R = 62;
+    const gToCircle = (axVal, ayVal) => {{
+      const mag = Math.hypot(axVal, ayVal);
+      const scale = mag > G_LIMIT ? G_LIMIT / mag : 1.0;
+      return {{
+        cx: GC_C + ((ayVal * scale) / G_LIMIT) * GC_R,
+        cy: GC_C - ((axVal * scale) / G_LIMIT) * GC_R,
+      }};
+    }};
+
+    let lapMinAx = 0, lapMaxLat = 0, lapMaxMag = 0;
+    const gEnvGroup = document.getElementById("g-envelope");
+    for (let i = 0; i < samples.length; i++) {{
+      const s = samples[i];
       if (s.ax < lapMinAx) lapMinAx = s.ax;
-      if (s.ax > lapMaxAx) lapMaxAx = s.ax;
+      if (Math.abs(s.ay || 0) > lapMaxLat) lapMaxLat = Math.abs(s.ay || 0);
+      if ((s.gmag || 0) > lapMaxMag) lapMaxMag = s.gmag || 0;
+      if (i % 3 === 0) {{
+        const pt = gToCircle(s.ax, s.ay || 0);
+        el("circle", {{ cx: pt.cx.toFixed(1), cy: pt.cy.toFixed(1), r: 1.15, fill: "rgba(255,255,255,0.13)" }}, gEnvGroup);
+      }}
     }}
-    document.getElementById("peak-brk").textContent = `${{lapMinAx.toFixed(2)}} g`;
-    document.getElementById("peak-acc").textContent = `+${{lapMaxAx.toFixed(2)}} g`;
+    document.getElementById("peak-brk").textContent = `${{lapMinAx.toFixed(2)}}g`;
+    document.getElementById("peak-lat").textContent = `${{lapMaxLat.toFixed(2)}}g`;
+    document.getElementById("peak-mag").textContent = `${{lapMaxMag.toFixed(2)}}g`;
 
     // Build Wide Bahrain Circuit Stage SVG
     const stageSvg = document.getElementById("stage-map");
@@ -1867,9 +2069,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     // Build Full-Width Time-Series Traces SVG Underneath Track Map (960 x 258)
     const traceSvg = document.getElementById("trace-stack");
     const TW = 960, TP = {{ l: 78, r: 14 }};
-    const G_LIMIT = 5.5; // Symmetrical -5.5g to +5.5g with 0g dead-center!
     const tx = (t) => TP.l + (t / LAP_DUR) * (TW - TP.l - TP.r);
-    let playheadLine, phDotSpd, phDotThr, phDotAx;
+    let playheadLine, phDotSpd, phDotThr, phDotAx, phDotAy;
     const sy = (v) => 84 - (Math.max(0, Math.min(340, v)) / 340) * 68;
     const py = (v) => 144 - (Math.max(0, Math.min(100, v)) / 100) * 44;
     const ay = (v) => 200 - (Math.max(-G_LIMIT, Math.min(G_LIMIT, v)) / G_LIMIT) * 38; // 162 (+5.5g) .. 200 (0g) .. 238 (-5.5g)
@@ -1923,9 +2124,9 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       el("polygon", {{ points: brkArea, fill: "rgba(255,69,58,0.18)" }}, traceSvg);
       el("polyline", {{ points: brkPts, fill: "none", stroke: "#ff453a", "stroke-width": 1.6 }}, traceSvg);
 
-      // --- PANEL 3: CENTERED SYMMETRICAL LONGITUDINAL G-FORCE (y: 162..238, 0g at exact y=200) ---
+      // --- PANEL 3: CENTERED SYMMETRICAL 2-D G-FORCE (a_x & a_y, y: 162..238, 0g at exact y=200) ---
       const ay0 = ay(0);
-      el("text", {{ x: 4, y: 203, "font-size": 9.5, fill: "#ffb340", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "G-AX";
+      el("text", {{ x: 4, y: 203, "font-size": 9.5, fill: "#ffb340", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "G-2D";
       el("rect", {{ x: TP.l, y: 162, width: TW - TP.l - TP.r, height: 38, fill: "rgba(48,209,88,0.035)" }}, traceSvg);
       el("rect", {{ x: TP.l, y: 200, width: TW - TP.l - TP.r, height: 38, fill: "rgba(255,69,58,0.035)" }}, traceSvg);
       [5, 2.5, -2.5, -5].forEach((gRef) => {{
@@ -1940,7 +2141,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       el("text", {{ x: TP.l - 8, y: ay0 + 3.5, "text-anchor": "end", "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800 }}, traceSvg).textContent = "0g";
       el("line", {{ x1: TP.l, y1: 238, x2: TW - TP.r, y2: 238, stroke: "rgba(255,255,255,0.14)" }}, traceSvg);
 
-      // Clipped emerald fill above 0g and crimson fill below 0g
+      // Clipped emerald fill above 0g and crimson fill below 0g for longitudinal ax
       const axPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{ay(s.ax).toFixed(1)}}`).join(" ");
       const axPolyPts = `${{tx(samples[0].t).toFixed(1)}},${{ay0}} ${{axPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},${{ay0}}`;
       const defs = el("defs", {{}}, traceSvg);
@@ -1949,15 +2150,20 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       const cpNeg = el("clipPath", {{ id: "gNegClip" }}, defs);
       el("rect", {{ x: TP.l, y: ay0, width: TW - TP.l - TP.r, height: 242 - ay0 }}, cpNeg);
 
-      el("polygon", {{ points: axPolyPts, fill: "rgba(48,209,88,0.28)", "clip-path": "url(#gPosClip)" }}, traceSvg);
-      el("polygon", {{ points: axPolyPts, fill: "rgba(255,69,58,0.28)", "clip-path": "url(#gNegClip)" }}, traceSvg);
-      el("polyline", {{ points: axPts, fill: "none", stroke: "#ffb340", "stroke-width": 1.75, "stroke-linejoin": "round" }}, traceSvg);
+      el("polygon", {{ points: axPolyPts, fill: "rgba(48,209,88,0.22)", "clip-path": "url(#gPosClip)" }}, traceSvg);
+      el("polygon", {{ points: axPolyPts, fill: "rgba(255,69,58,0.22)", "clip-path": "url(#gNegClip)" }}, traceSvg);
+      // Lateral G-force trace (violet #bf5af2, L- / R+ centered at 0g)
+      const ayPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{ay(s.ay || 0).toFixed(1)}}`).join(" ");
+      el("polyline", {{ points: ayPts, fill: "none", stroke: "#bf5af2", "stroke-width": 1.75, "stroke-linejoin": "round", opacity: 0.92 }}, traceSvg);
+      // Longitudinal G-force trace (amber #ffb340)
+      el("polyline", {{ points: axPts, fill: "none", stroke: "#ffb340", "stroke-width": 1.65, "stroke-linejoin": "round" }}, traceSvg);
 
       // Luminous playhead + live sample tracking dots
       playheadLine = el("line", {{ x1: TP.l, y1: 12, x2: TP.l, y2: 240, stroke: "#ffffff", "stroke-width": 1.8, opacity: 0.9 }}, traceSvg);
       phDotSpd = el("circle", {{ cx: TP.l, cy: sy(samples[0].spd), r: 4, fill: "#2997ff", stroke: "#ffffff", "stroke-width": 1.5 }}, traceSvg);
       phDotThr = el("circle", {{ cx: TP.l, cy: py(samples[0].thr), r: 3.5, fill: "#30d158", stroke: "#ffffff", "stroke-width": 1.2 }}, traceSvg);
-      phDotAx = el("circle", {{ cx: TP.l, cy: ay(samples[0].ax), r: 4, fill: "#ffb340", stroke: "#ffffff", "stroke-width": 1.5 }}, traceSvg);
+      phDotAy = el("circle", {{ cx: TP.l, cy: ay(samples[0].ay || 0), r: 3.8, fill: "#bf5af2", stroke: "#ffffff", "stroke-width": 1.4 }}, traceSvg);
+      phDotAx = el("circle", {{ cx: TP.l, cy: ay(samples[0].ax), r: 3.8, fill: "#ffb340", stroke: "#ffffff", "stroke-width": 1.4 }}, traceSvg);
 
       traceSvg.addEventListener("click", (e) => {{
         const r = traceSvg.getBoundingClientRect();
@@ -1992,9 +2198,18 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     const hudBrk = document.getElementById("hud-brk");
     const hudBrkTxt = document.getElementById("hud-brk-txt");
     const hudAx = document.getElementById("hud-ax");
+    const hudAy = document.getElementById("hud-ay");
+    const hudGmag = document.getElementById("hud-gmag");
+    const hudGdeg = document.getElementById("hud-gdeg");
     const gStateBadge = document.getElementById("g-state-badge");
     const gNeg = document.getElementById("g-neg");
     const gPos = document.getElementById("g-pos");
+    const gLatNeg = document.getElementById("glat-neg");
+    const gLatPos = document.getElementById("glat-pos");
+    const gTrail = document.getElementById("g-trail");
+    const gVecLine = document.getElementById("g-vec-line");
+    const gVecGlow = document.getElementById("g-vec-glow");
+    const gVecDot = document.getElementById("g-vec-dot");
     const cBanner = document.getElementById("corner-banner");
     const cTitle = document.getElementById("c-title");
     const cSub = document.getElementById("c-sub");
@@ -2056,27 +2271,79 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       hudBrk.textContent = s.brk ? "BRAKE ON" : "OFF";
       hudBrk.className = s.brk ? "brake-status on" : "brake-status";
 
-      // Update Centered Symmetrical G-Force Card (-5.5g <- 0g at 50% -> +5.5g)
-      hudAx.textContent = `${{s.ax >= 0 ? "+" : ""}}${{s.ax.toFixed(2)}} g`;
-      if (s.ax < -0.35) {{
-        hudAx.style.color = "var(--slow)";
+      // Update 2-D 360° G-Force Vector Card (Friction Circle + Centered Longitudinal & Lateral)
+      hudGmag.textContent = `${{s.gmag.toFixed(2)}} g`;
+      hudGdeg.textContent = s.gmag >= 0.25 ? `${{Math.round(s.gdeg)}}°` : "0°";
+
+      const isBrk = s.ax < -0.5;
+      const isAcc = s.ax > 0.35;
+      const isLat = Math.abs(s.ay) > 0.85;
+      const latDir = s.ay >= 0 ? "R" : "L";
+
+      let vecColor = "#f5f5f7";
+      if (isBrk && isLat) {{
+        vecColor = "#ffb340";
+        gStateBadge.textContent = `TRAIL-BRAKE ${{latDir}}`;
+        gStateBadge.className = "g-state combined";
+      }} else if (isBrk) {{
+        vecColor = "#ff453a";
         gStateBadge.textContent = "BRAKING";
         gStateBadge.className = "g-state braking";
-      }} else if (s.ax > 0.25) {{
-        hudAx.style.color = "var(--fast)";
+      }} else if (isLat) {{
+        vecColor = "#bf5af2";
+        gStateBadge.textContent = `CORNERING ${{latDir}}`;
+        gStateBadge.className = "g-state lateral";
+      }} else if (isAcc) {{
+        vecColor = "#30d158";
         gStateBadge.textContent = "ACCELERATING";
         gStateBadge.className = "g-state accel";
       }} else {{
-        hudAx.style.color = "var(--ink)";
+        vecColor = "#98989d";
         gStateBadge.textContent = "COASTING";
         gStateBadge.className = "g-state";
       }}
+      hudGmag.style.color = vecColor === "#98989d" ? "var(--ink)" : vecColor;
+
+      // Move 360° vector line, glowing dot, and 0.5s comet trail inside friction circle
+      const gPt = gToCircle(s.ax, s.ay);
+      gVecLine.setAttribute("x2", gPt.cx.toFixed(1));
+      gVecLine.setAttribute("y2", gPt.cy.toFixed(1));
+      gVecLine.setAttribute("stroke", vecColor);
+      gVecGlow.setAttribute("cx", gPt.cx.toFixed(1));
+      gVecGlow.setAttribute("cy", gPt.cy.toFixed(1));
+      gVecGlow.setAttribute("fill", vecColor);
+      gVecDot.setAttribute("cx", gPt.cx.toFixed(1));
+      gVecDot.setAttribute("cy", gPt.cy.toFixed(1));
+      gVecDot.setAttribute("fill", vecColor);
+
+      const gTrailStart = Math.max(0, s.idx - 12);
+      const gTrailPts = samples.slice(gTrailStart, s.idx + 1).map((p) => {{
+        const pt = gToCircle(p.ax, p.ay || 0);
+        return `${{pt.cx.toFixed(1)}},${{pt.cy.toFixed(1)}}`;
+      }});
+      gTrailPts.push(`${{gPt.cx.toFixed(1)}},${{gPt.cy.toFixed(1)}}`);
+      gTrail.setAttribute("points", gTrailPts.join(" "));
+      gTrail.setAttribute("stroke", vecColor);
+
+      // Centered Longitudinal a_x mini-bar (-5.5g <- 0g at 50% -> +5.5g)
+      hudAx.textContent = `${{s.ax >= 0 ? "+" : ""}}${{s.ax.toFixed(2)}} g`;
+      hudAx.style.color = s.ax < -0.35 ? "var(--slow)" : s.ax > 0.25 ? "var(--fast)" : "var(--ink)";
       if (s.ax < 0) {{
         gNeg.style.width = `${{Math.min(50, (Math.abs(s.ax) / G_LIMIT) * 50).toFixed(2)}}%`;
         gPos.style.width = "0%";
       }} else {{
         gPos.style.width = `${{Math.min(50, (s.ax / G_LIMIT) * 50).toFixed(2)}}%`;
         gNeg.style.width = "0%";
+      }}
+
+      // Centered Lateral a_y mini-bar (5.5g L <- 0g at 50% -> 5.5g R)
+      hudAy.textContent = Math.abs(s.ay) >= 0.1 ? `${{Math.abs(s.ay).toFixed(2)}} g ${{latDir}}` : "0.00 g";
+      if (s.ay < 0) {{
+        gLatNeg.style.width = `${{Math.min(50, (Math.abs(s.ay) / G_LIMIT) * 50).toFixed(2)}}%`;
+        gLatPos.style.width = "0%";
+      }} else {{
+        gLatPos.style.width = `${{Math.min(50, (s.ay / G_LIMIT) * 50).toFixed(2)}}%`;
+        gLatNeg.style.width = "0%";
       }}
 
       // Distance & Lap Progress
@@ -2099,6 +2366,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       playheadLine.setAttribute("x1", px); playheadLine.setAttribute("x2", px);
       phDotSpd.setAttribute("cx", px); phDotSpd.setAttribute("cy", sy(s.spd));
       phDotThr.setAttribute("cx", px); phDotThr.setAttribute("cy", py(s.thr));
+      phDotAy.setAttribute("cx", px); phDotAy.setAttribute("cy", ay(s.ay));
       phDotAx.setAttribute("cx", px); phDotAx.setAttribute("cy", ay(s.ax));
       scrubber.value = s.t.toFixed(2);
       timeLbl.textContent = `${{fmtClock(s.t)}} / {meta['lapTime']}`;
@@ -2113,11 +2381,15 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       if (activeC) {{
         cBanner.className = `corner-banner ${{activeC.regime}}`;
         cTitle.textContent = `Turn ${{activeC.id}} · ${{activeC.regime.toUpperCase()}} (${{activeC.entryTrigger}})`;
+        const latVal = activeC.peakLatG !== null ? `${{Math.abs(activeC.peakLatG).toFixed(2)}}g ${{activeC.peakLatG >= 0 ? 'R' : 'L'}}` : "";
         cSub.textContent = `Entry ${{activeC.entrySpeedKmh}} → Min ${{activeC.minSpeedKmh}} km/h`;
         const bStr = activeC.brakeDecelG !== null ? `${{activeC.brakeDecelG.toFixed(2)}}g brk` : "";
         const eStr = activeC.exitAccelG !== null ? `+${{activeC.exitAccelG.toFixed(2)}}g exit` : "";
-        cStat.innerHTML = `<div style="color:var(--slow)">${{bStr}}</div><div style="color:var(--fast)">${{eStr}}</div>`;
-        stageDetail.textContent = `Turn ${{activeC.id}} (${{activeC.entryTrigger}}) · Min ${{activeC.minSpeedKmh}} km/h ${{bStr ? '· ' + bStr : ''}} ${{eStr ? '· ' + eStr : ''}}`;
+        cStat.innerHTML =
+          (latVal ? `<div style="color:#da8fff">${{latVal}} lat</div>` : "") +
+          (bStr ? `<div style="color:var(--slow)">${{bStr}}</div>` : "") +
+          (eStr ? `<div style="color:var(--fast)">${{eStr}}</div>` : "");
+        stageDetail.textContent = `Turn ${{activeC.id}} (${{activeC.entryTrigger}}) · Min ${{activeC.minSpeedKmh}} km/h${{latVal ? ' · Peak Lat ' + latVal : ''}} ${{bStr ? '· ' + bStr : ''}} ${{eStr ? '· ' + eStr : ''}}`;
       }} else {{
         cBanner.className = "corner-banner";
         cTitle.textContent = s.spd > 275 ? "Full-Throttle Straight" : "Transition / Approach";
