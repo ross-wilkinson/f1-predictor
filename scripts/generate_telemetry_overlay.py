@@ -358,6 +358,88 @@ def build_overlay_html(
     ]
     print("Reconstructed T1 sequential gear clicks (t, g_prev->g_new, spd, rpm):", t1_shifts)
 
+    # Extract official FIA Sector 1, 2, 3 times, session/personal best color status, and exact track crossing geometry
+    valid_sec_laps = sess.laps.dropna(subset=["Sector1Time", "Sector2Time", "Sector3Time"])
+    drv_sec_laps = valid_sec_laps.pick_drivers(drv_code) if len(valid_sec_laps) > 0 else valid_sec_laps
+    centroid_x = float(np.mean([s["x"] for s in samples]))
+    centroid_y = float(np.mean([s["y"] for s in samples]))
+
+    sectors_list: list[dict[str, Any]] = []
+    cum_t = 0.0
+    for sec_num in (1, 2, 3):
+        col = f"Sector{sec_num}Time"
+        raw_val = lap.get(col)
+        if pd.isna(raw_val):
+            continue
+        dur_s = float(pd.to_timedelta(raw_val).total_seconds())
+        t_start_s = cum_t
+        t_end_s = min(lap_time_s, cum_t + dur_s) if sec_num < 3 else lap_time_s
+        cum_t = t_end_s
+
+        sess_best = (
+            float(pd.to_timedelta(valid_sec_laps[col]).dt.total_seconds().min())
+            if len(valid_sec_laps) > 0
+            else dur_s
+        )
+        drv_best = (
+            float(pd.to_timedelta(drv_sec_laps[col]).dt.total_seconds().min())
+            if len(drv_sec_laps) > 0
+            else dur_s
+        )
+        delta_best = dur_s - sess_best
+        if dur_s <= sess_best + 1e-4:
+            status = "purple"
+            status_label = "OVERALL FASTEST"
+        elif dur_s <= drv_best + 1e-4:
+            status = "green"
+            status_label = "PERSONAL BEST"
+        else:
+            status = "yellow"
+            status_label = "POLE LAP" if sec_num == 3 else "COMPLETED"
+
+        # Compute exact crossing point + perpendicular FIA timing beam + outward badge offset on 920x490 SVG
+        if sec_num < 3:
+            cross_x = float(np.interp(t_end_s, t_grid, x_g))
+            cross_y = float(np.interp(t_end_s, t_grid, y_g))
+            ahead_t = min(float(t_grid[-1]), t_end_s + 0.24)
+            ahead_x = float(np.interp(ahead_t, t_grid, x_g))
+            ahead_y = float(np.interp(ahead_t, t_grid, y_g))
+        else:
+            cross_x, cross_y = float(x_g[0]), float(y_g[0])
+            ahead_x, ahead_y = float(x_g[min(6, len(x_g) - 1)]), float(y_g[min(6, len(y_g) - 1)])
+
+        sx0, sy0 = to_svg(cross_x, cross_y)
+        sx1, sy1 = to_svg(ahead_x, ahead_y)
+        vx, vy = sx1 - sx0, sy1 - sy0
+        vlen = max(math.hypot(vx, vy), 1e-4)
+        nx, ny = -vy / vlen, vx / vlen
+        # Orient normal outward away from circuit centroid so badges sit cleanly outside the track
+        if (nx * (sx0 - centroid_x) + ny * (sy0 - centroid_y)) < 0:
+            nx, ny = -nx, -ny
+        beam_half = 14.0
+        lbl_dist = 34.0
+        sectors_list.append(
+            {
+                "num": sec_num,
+                "label": f"S{sec_num}",
+                "tStart": round(t_start_s, 3),
+                "tEnd": round(t_end_s, 3),
+                "duration": round(dur_s, 3),
+                "sessionBest": round(sess_best, 3),
+                "deltaToBest": round(delta_best, 3),
+                "status": status,
+                "statusLabel": status_label,
+                "x": sx0,
+                "y": sy0,
+                "bx1": round(sx0 - nx * beam_half, 1),
+                "by1": round(sy0 - ny * beam_half, 1),
+                "bx2": round(sx0 + nx * beam_half, 1),
+                "by2": round(sy0 + ny * beam_half, 1),
+                "lx": round(sx0 + nx * lbl_dist, 1),
+                "ly": round(sy0 + ny * lbl_dist, 1),
+            }
+        )
+
     payload = {
         "meta": {
             "year": year,
@@ -375,6 +457,7 @@ def build_overlay_html(
         },
         "samples": samples,
         "corners": corners_list,
+        "sectors": sectors_list,
     }
 
     html = _render_theatre_html(payload)
@@ -943,8 +1026,9 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       top: 14px;
       right: 16px;
       display: flex;
-      gap: 6px;
-      align-items: center;
+      flex-direction: column;
+      gap: 7px;
+      align-items: flex-end;
     }}
     .synth-pill {{
       font-size: 11px;
@@ -957,6 +1041,118 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       backdrop-filter: blur(8px);
     }}
     .synth-pill.live {{ border-color: rgba(48, 209, 88, 0.55); color: var(--fast); }}
+
+    /* Live FIA Sector Timing Strip (Top-Right of Circuit Theatre) */
+    .sector-strip {{
+      display: flex;
+      gap: 5px;
+      align-items: center;
+    }}
+    .sec-pill {{
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 9px;
+      background: rgba(16, 16, 20, 0.86);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+    }}
+    .sec-pill:hover {{ border-color: var(--border-strong); }}
+    .sec-pill .sec-tag {{ font-size: 9.5px; font-weight: 800; letter-spacing: 0.08em; opacity: 0.78; }}
+    .sec-pill.active {{
+      border-color: rgba(245, 245, 247, 0.45);
+      color: var(--ink);
+      background: rgba(34, 34, 42, 0.9);
+    }}
+    .sec-pill.done-green {{
+      border-color: rgba(48, 209, 88, 0.65);
+      background: rgba(48, 209, 88, 0.16);
+      color: #5ee07c;
+    }}
+    .sec-pill.done-purple {{
+      border-color: rgba(191, 90, 242, 0.72);
+      background: rgba(191, 90, 242, 0.2);
+      color: #e2a4ff;
+    }}
+    .sec-pill.done-yellow {{
+      border-color: rgba(255, 214, 10, 0.62);
+      background: rgba(255, 214, 10, 0.14);
+      color: #ffd60a;
+    }}
+
+    /* F1 Broadcast Sector-Cross Pop-Up Banner (Docked cleanly beneath S1/S2/S3 strip — zero map overlap) */
+    .sector-popup {{
+      position: absolute;
+      top: 82px;
+      right: 16px;
+      transform: translateY(-8px) scale(0.97);
+      opacity: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 9px 14px 9px 12px;
+      border-radius: 14px;
+      background: rgba(14, 14, 18, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68);
+      transition: opacity 220ms ease, transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 12;
+      white-space: nowrap;
+    }}
+    .sector-popup.show {{
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }}
+    .sp-bar {{
+      width: 4px;
+      height: 32px;
+      border-radius: 99px;
+      background: #30d158;
+    }}
+    .sector-popup.green .sp-bar {{ background: #30d158; box-shadow: 0 0 12px rgba(48, 209, 88, 0.75); }}
+    .sector-popup.purple .sp-bar {{ background: #bf5af2; box-shadow: 0 0 12px rgba(191, 90, 242, 0.8); }}
+    .sector-popup.yellow .sp-bar {{ background: #ffd60a; box-shadow: 0 0 12px rgba(255, 214, 10, 0.7); }}
+    .sp-eyebrow {{
+      font-size: 9.5px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }}
+    .sp-status {{
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      margin-top: 2px;
+    }}
+    .sector-popup.green .sp-status {{ color: #30d158; }}
+    .sector-popup.purple .sp-status {{ color: #da8fff; }}
+    .sector-popup.yellow .sp-status {{ color: #ffd60a; }}
+    .sp-time {{
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+      line-height: 1;
+    }}
+    .sp-delta {{
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+    }}
 
     .stage-legend {{
       position: absolute;
@@ -1097,6 +1293,10 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       .stage-sub {{ display: none; }}
       .stage-legend {{ font-size: 10px; bottom: 8px; }}
       .stage-legend > span:last-child {{ display: none; }}
+      .sector-strip {{ display: none; }}
+      .sector-popup {{ top: auto; right: auto; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(8px); padding: 7px 12px 7px 10px; gap: 10px; }}
+      .sector-popup.show {{ transform: translateX(-50%) translateY(0); }}
+      .sp-time {{ font-size: 18px; }}
     }}
   </style>
 </head>
@@ -1350,6 +1550,18 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
         <div class="stage-overlay-tr" id="stage-overlay-tr">
           <span class="synth-pill tabular" id="synth-status-pill">V6 Audio · Ready</span>
+          <div class="sector-strip tabular" id="sector-strip" aria-label="Live FIA sector split times"></div>
+        </div>
+
+        <!-- F1 Broadcast Sector-Cross Pop-Up -->
+        <div class="sector-popup" id="sector-popup" role="status" aria-live="polite">
+          <span class="sp-bar"></span>
+          <div>
+            <div class="sp-eyebrow" id="sp-eyebrow">SECTOR 1 COMPLETE</div>
+            <div class="sp-status" id="sp-status">PERSONAL BEST</div>
+          </div>
+          <div class="sp-time tabular" id="sp-time">29.115</div>
+          <span class="sp-delta tabular" id="sp-delta">+0.145s</span>
         </div>
 
         <div class="stage-legend" id="stage-legend">
@@ -1427,6 +1639,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     const DATA = {data_json};
     const samples = DATA.samples;
     const corners = DATA.corners;
+    const sectors = DATA.sectors || [];
     const LAP_DUR = DATA.meta.lapDurationSec;
 
     const GEAR_RATIOS = DATA.meta.gearRatios || {{ "1": 108, "2": 87.86, "3": 76.96, "4": 64.26, "5": 54.02, "6": 46.16, "7": 40.32, "8": 35.63 }};
@@ -2035,7 +2248,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
     // Build Wide Bahrain Circuit Stage SVG
     const stageSvg = document.getElementById("stage-map");
-    let trailPath, carPulse, carGlow, carCore, cornerNodes = {{}};
+    let trailPath, carPulse, carGlow, carCore, cornerNodes = {{}}, sectorNodes = {{}};
+    const FIA_HEX = {{ green: "#30d158", purple: "#bf5af2", yellow: "#ffd60a" }};
     {{
       const speedColor = (s) => s < 130 ? "#ff453a" : s <= 210 ? "#ffb340" : s <= 275 ? "#30d158" : "#2997ff";
       const allPts = samples.map((p) => `${{p.x}},${{p.y}}`).join(" ");
@@ -2046,9 +2260,43 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }}
       trailPath = el("polyline", {{ points: "", fill: "none", stroke: "#ffffff", "stroke-width": 4.2, "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0.92 }}, stageSvg);
 
+      // FIA Sector Timing Beams & Clickable S1 / S2 Outward Badges on Track Map
+      sectors.forEach((sec) => {{
+        const col = FIA_HEX[sec.status] || "#ffffff";
+        const g = el("g", {{ style: "cursor:pointer" }}, stageSvg);
+        g.addEventListener("click", () => seekTo(Math.max(0, sec.tEnd - 1.8)));
+        // Perpendicular timing beam across asphalt
+        const beamGlow = el("line", {{
+          x1: sec.bx1, y1: sec.by1, x2: sec.bx2, y2: sec.by2,
+          stroke: col, "stroke-width": 7, "stroke-linecap": "round", opacity: 0.0,
+        }}, g);
+        const beam = el("line", {{
+          x1: sec.bx1, y1: sec.by1, x2: sec.bx2, y2: sec.by2,
+          stroke: "#f5f5f7", "stroke-width": 2.4, "stroke-linecap": "round", opacity: 0.9,
+        }}, g);
+        if (sec.num < 3) {{
+          el("line", {{
+            x1: sec.bx2, y1: sec.by2, x2: sec.lx, y2: sec.ly,
+            stroke: "rgba(255,255,255,0.28)", "stroke-width": 1, "stroke-dasharray": "2 2",
+          }}, g);
+          const pillBg = el("rect", {{
+            x: sec.lx - 15, y: sec.ly - 10, width: 30, height: 20, rx: 10,
+            fill: "#111115", stroke: col, "stroke-width": 1.6,
+          }}, g);
+          const pillTxt = el("text", {{
+            x: sec.lx, y: sec.ly + 3.5, "text-anchor": "middle",
+            "font-size": 9.5, "font-weight": 800, fill: col,
+          }}, g);
+          pillTxt.textContent = sec.label;
+          sectorNodes[sec.num] = {{ beam, beamGlow, pillBg, col }};
+        }} else {{
+          sectorNodes[sec.num] = {{ beam, beamGlow, pillBg: null, col }};
+        }}
+      }});
+
       el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 7, fill: "#09090b", stroke: "#ffffff", "stroke-width": 2.5 }}, stageSvg);
       const sfLbl = el("text", {{ x: samples[0].x + 12, y: samples[0].y + 4, "font-size": 11, "font-weight": 800, fill: "#f5f5f7" }}, stageSvg);
-      sfLbl.textContent = "S/F";
+      sfLbl.textContent = "S/F · S3";
 
       const regColor = {{ slow: "#ff453a", medium: "#ffb340", fast: "#30d158" }};
       corners.forEach((c) => {{
@@ -2066,6 +2314,20 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       carCore = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 7, fill: "#e8002d", stroke: "#ffffff", "stroke-width": 2.5 }}, stageSvg);
     }}
 
+    // Build Top-Right Live FIA Sector Timing Pills (Click any sector to preview crossing)
+    const secStripDiv = document.getElementById("sector-strip");
+    const secPillEls = {{}};
+    sectors.forEach((sec) => {{
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sec-pill";
+      btn.title = `Jump to end of Sector ${{sec.num}} (${{sec.duration.toFixed(3)}}s)`;
+      btn.innerHTML = `<span class="sec-tag">${{sec.label}}</span><span class="sec-val">--.---</span>`;
+      btn.addEventListener("click", () => seekTo(sec.num < 3 ? Math.max(0, sec.tEnd - 1.5) : Math.max(0, LAP_DUR - 1.8)));
+      secStripDiv.appendChild(btn);
+      secPillEls[sec.num] = {{ btn, val: btn.querySelector(".sec-val") }};
+    }});
+
     // Build Full-Width Time-Series Traces SVG Underneath Track Map (960 x 258)
     const traceSvg = document.getElementById("trace-stack");
     const TW = 960, TP = {{ l: 78, r: 14 }};
@@ -2081,6 +2343,15 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         el("line", {{ x1: gx, y1: 14, x2: gx, y2: 240, stroke: "rgba(255,255,255,0.05)", "stroke-width": 1 }}, traceSvg);
         el("text", {{ x: gx, y: 254, "text-anchor": "middle", "font-size": 10, "font-weight": 600, fill: "#8e8e93" }}, traceSvg).textContent = ts + "s";
       }}
+
+      // FIA Sector 1 & Sector 2 boundary lines across all 3 traces
+      sectors.filter((sec) => sec.num < 3).forEach((sec) => {{
+        const sx = tx(sec.tEnd);
+        const col = FIA_HEX[sec.status] || "#ffffff";
+        el("line", {{ x1: sx, y1: 14, x2: sx, y2: 240, stroke: col, "stroke-width": 1.2, "stroke-dasharray": "4 3", opacity: 0.55 }}, traceSvg);
+        const sl = el("text", {{ x: sx + 4, y: 234, "font-size": 8.5, "font-weight": 800, fill: col, opacity: 0.88 }}, traceSvg);
+        sl.textContent = `${{sec.label}} (${{sec.duration.toFixed(2)}}s)`;
+      }});
 
       // --- PANEL 1: SPEED (y: 16..84) ---
       el("text", {{ x: 4, y: 54, "font-size": 9.5, fill: "#2997ff", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "KM/H";
@@ -2216,6 +2487,12 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     const cStat = document.getElementById("c-stat");
     const stageDetail = document.getElementById("stage-corner-detail");
     const synthPill = document.getElementById("synth-status-pill");
+    const sectorPopup = document.getElementById("sector-popup");
+    const spEyebrow = document.getElementById("sp-eyebrow");
+    const spStatus = document.getElementById("sp-status");
+    const spTime = document.getElementById("sp-time");
+    const spDelta = document.getElementById("sp-delta");
+    let lapWrappedFinishUntil = 0;
     const scrubber = document.getElementById("scrubber");
     const timeLbl = document.getElementById("time-lbl");
     const playBtn = document.getElementById("play-btn");
@@ -2398,6 +2675,48 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         stageDetail.textContent = `${{Math.round(s.spd)}} km/h · Gear ${{s.gear}} · ${{Math.round(s.rpm).toLocaleString()}} rpm · ${{s.brk ? 'BRAKE ON' : Math.round(s.thr) + '% Throttle'}}`;
       }}
 
+      // Update FIA Live Sector Timing Strip + Map Beam Pulse + Broadcast Sector-Cross Pop-Up
+      let popupSec = null;
+      const nowPerf = performance.now();
+      sectors.forEach((sec) => {{
+        const pill = secPillEls[sec.num];
+        const node = sectorNodes[sec.num];
+        const completed = sec.num < 3 ? (s.t >= sec.tEnd) : (s.t >= LAP_DUR - 0.15);
+        const inSec = s.t >= sec.tStart && !completed;
+        if (pill) {{
+          if (completed) {{
+            pill.btn.className = `sec-pill done-${{sec.status}}`;
+            pill.val.textContent = sec.duration.toFixed(3);
+          }} else if (inSec) {{
+            pill.btn.className = "sec-pill active";
+            pill.val.textContent = Math.max(0, s.t - sec.tStart).toFixed(2);
+          }} else {{
+            pill.btn.className = "sec-pill";
+            pill.val.textContent = "--.---";
+          }}
+        }}
+        if (node) {{
+          const nearCross = Math.abs(s.t - sec.tEnd) < 1.35 || (sec.num === 3 && nowPerf < lapWrappedFinishUntil);
+          node.beamGlow.setAttribute("opacity", nearCross ? "0.75" : completed ? "0.28" : "0.0");
+          node.beam.setAttribute("stroke", (nearCross || completed) ? node.col : "#f5f5f7");
+        }}
+        // Trigger Broadcast Pop-Up for 4.5s immediately after crossing S1 or S2, or at S3 finish/wrap
+        if (sec.num < 3 && s.t >= sec.tEnd && s.t <= sec.tEnd + 4.5) {{
+          popupSec = sec;
+        }} else if (sec.num === 3 && (s.t >= LAP_DUR - 0.35 || nowPerf < lapWrappedFinishUntil)) {{
+          popupSec = sec;
+        }}
+      }});
+      if (popupSec && activeMode === "theatre") {{
+        sectorPopup.className = `sector-popup ${{popupSec.status}} show`;
+        spEyebrow.textContent = popupSec.num === 3 ? `SECTOR 3 · POLE LAP ({meta['lapTime']})` : `SECTOR ${{popupSec.num}} COMPLETE`;
+        spStatus.textContent = popupSec.statusLabel;
+        spTime.textContent = popupSec.duration.toFixed(3);
+        spDelta.textContent = popupSec.deltaToBest <= 0.0005 ? "BEST 0.000s" : `+${{popupSec.deltaToBest.toFixed(3)}}s vs best`;
+      }} else {{
+        sectorPopup.className = "sector-popup";
+      }}
+
       // Drive real-time V6 audio synth
       const synthActive = activeMode === "theatre" && playing && audioEnabled;
       synth.update(s, synthActive, playbackRate, isGearStep);
@@ -2454,7 +2773,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     }});
 
     // Stage mode switching (Telemetry Theatre vs Local Video)
-    const stageOverlayIds = ["stage-map", "stage-overlay-tl", "stage-overlay-tr", "stage-legend"];
+    const stageOverlayIds = ["stage-map", "stage-overlay-tl", "stage-overlay-tr", "stage-legend", "sector-popup"];
     const syncRow = document.getElementById("sync-row");
     function setStageMode(m) {{
       activeMode = m;
@@ -2510,7 +2829,10 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       if (activeMode === "theatre") {{
         if (playing) {{
           lapTime += dt * playbackRate;
-          if (lapTime >= LAP_DUR) lapTime = 0;
+          if (lapTime >= LAP_DUR) {{
+            lapTime = 0;
+            lapWrappedFinishUntil = performance.now() + 3800;
+          }}
         }}
         renderFrame(lapTime);
       }} else {{
