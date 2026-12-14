@@ -833,14 +833,19 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     }}
     .lap-clock-sep {{
       width: 1px;
-      height: 14px;
+      height: 12px;
       background: var(--hairline);
       margin: 0 3px;
     }}
+    .lap-dist-wrap {{
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--muted-2);
+    }}
     .lap-dist-now {{
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--ink);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
     }}
 
     .sector-row {{
@@ -985,34 +990,6 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       cursor: pointer;
       user-select: none;
     }}
-    .jump-bar {{
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 5px;
-      padding-top: 4px;
-    }}
-    .jump-lbl {{
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-right: 4px;
-    }}
-    .chip {{
-      border: 1px solid var(--hairline);
-      background: var(--elevated);
-      color: var(--ink);
-      font-size: 10.5px;
-      font-weight: 700;
-      padding: 3px 8px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
-    }}
-    .chip:hover {{ border-color: var(--blue); color: var(--blue); background: rgba(41, 151, 255, 0.1); }}
-    .chip.heavy {{ border-color: rgba(255, 69, 58, 0.38); }}
 
     /* Bottom of Main Panel: Integrated Playback Transport Bar */
     .transport-bar {{
@@ -1216,7 +1193,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
               <span class="lap-clock-now" id="lap-clock-now">0:00.00</span>
               <span class="lap-clock-ref">/ {meta['lapTime']}</span>
               <span class="lap-clock-sep"></span>
-              <span class="lap-dist-wrap"><span class="lap-dist-now" id="lap-dist-now">0</span> <span class="lap-clock-ref">/ {meta['trackLengthM']:,.0f} m</span></span>
+              <span class="lap-dist-wrap"><span class="lap-dist-now" id="lap-dist-now">0</span> / {meta['trackLengthM']:,.0f} m</span>
             </div>
             <div class="sector-row" id="sector-row"></div>
           </div>
@@ -1245,11 +1222,6 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           </div>
 
           <svg id="trace-stack" class="trace" viewBox="0 0 960 222" role="img" aria-label="Speed, throttle, brake, and resultant 2D G-force traces"></svg>
-
-          <div class="jump-bar">
-            <span class="jump-lbl">Braking Zones</span>
-            <div id="jump-chips" style="display:flex;flex-wrap:wrap;gap:5px"></div>
-          </div>
         </section>
 
         <!-- Bottom of Main Panel: Integrated Play Controls & Scrubber -->
@@ -2069,17 +2041,6 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         seekTo(frac * LAP_DUR);
       }});
     }}
-
-    // Heavy-braking jump chips
-    const chipsDiv = document.getElementById("jump-chips");
-    corners.filter((c) => c.isHeavyBraking || c.id === "10" || c.id === "15").forEach((c) => {{
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "chip" + (c.isHeavyBraking ? " heavy" : "");
-      b.textContent = `T${{c.id}}${{c.brakeDecelG ? ' · ' + c.brakeDecelG.toFixed(1) + 'g' : ''}}`;
-      b.addEventListener("click", () => seekTo(Math.max(0, c.tTrigger - 1.0)));
-      chipsDiv.appendChild(b);
-    }});
 
     // DOM refs
     const lapClockNow = document.getElementById("lap-clock-now");
