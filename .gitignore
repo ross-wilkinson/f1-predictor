@@ -10,3 +10,5 @@ build/
 web/node_modules/
 web/dist/
 web/.visual_checks/
+*.m4a
+*.webm
