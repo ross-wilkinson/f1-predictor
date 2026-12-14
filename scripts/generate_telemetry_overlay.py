@@ -1,4 +1,4 @@
-"""Generate a time-synced video + left-hand F1 telemetry overlay cockpit (Leclerc 2022 Bahrain Q Pole Lap)."""
+"""Generate Leclerc 2022 Bahrain Pole Lap Telemetry Theatre with Web Audio F1 V6-Hybrid Synth & Local Video Sync."""
 
 from __future__ import annotations
 
@@ -44,7 +44,6 @@ def build_overlay_html(
     lap_time_s = float(pd.to_timedelta(lap["LapTime"]).total_seconds())
     compound = str(lap.get("Compound", "SOFT"))
 
-    # Use merged telemetry (Speed, Throttle, Brake, nGear, RPM, Distance, X, Y, Time)
     tel = lap.get_telemetry().copy()
     tel["t_sec"] = pd.to_timedelta(tel["Time"]).dt.total_seconds()
     tel["t_sec"] = tel["t_sec"] - float(tel["t_sec"].iloc[0])
@@ -58,7 +57,7 @@ def build_overlay_html(
     tel["Y"] = pd.to_numeric(tel["Y"], errors="coerce")
     tel = tel.dropna(subset=["Distance", "Speed", "t_sec", "X", "Y"]).reset_index(drop=True)
 
-    # Normalize track XY into 320 x 200 SVG box preserving aspect ratio
+    # Normalize track XY into large 920 x 490 stage SVG box preserving aspect ratio
     xs = tel["X"].to_numpy(dtype=float)
     ys = tel["Y"].to_numpy(dtype=float)
     c_xs = corners_df["X"].dropna().to_numpy(dtype=float) if "X" in corners_df.columns else xs
@@ -67,8 +66,8 @@ def build_overlay_html(
     min_y, max_y = float(min(ys.min(), c_ys.min())), float(max(ys.max(), c_ys.max()))
     span_x = max(max_x - min_x, 1.0)
     span_y = max(max_y - min_y, 1.0)
-    pad = 18.0
-    mw, mh = 320.0, 200.0
+    pad = 44.0
+    mw, mh = 920.0, 490.0
     scale = min((mw - 2 * pad) / span_x, (mh - 2 * pad) / span_y)
     off_x = pad + ((mw - 2 * pad) - span_x * scale) / 2.0
     off_y = pad + ((mh - 2 * pad) - span_y * scale) / 2.0
@@ -78,14 +77,12 @@ def build_overlay_html(
         sy = mh - (off_y + (yv - min_y) * scale)
         return round(sx, 1), round(sy, 1)
 
-    # Compute longitudinal acceleration in g
     v_mps = tel["Speed"].to_numpy(dtype=float) / 3.6
     t_arr = tel["t_sec"].to_numpy(dtype=float)
     d_arr = tel["Distance"].to_numpy(dtype=float)
     thr_arr = tel["Throttle"].to_numpy(dtype=float)
     brk_arr = tel["BrakeNum"].to_numpy(dtype=int)
 
-    # Resample/deduplicate identical timestamps for clean gradient
     dt_grad = np.gradient(t_arr)
     dt_grad = np.where(np.abs(dt_grad) < 1e-3, np.nan, dt_grad)
     ax_raw_g = np.gradient(v_mps) / dt_grad / G_ACCEL
@@ -93,7 +90,6 @@ def build_overlay_html(
     kernel = np.ones(7) / 7.0
     ax_smooth_g = np.convolve(ax_raw_g, kernel, mode="same")
 
-    # Bounded corners + Brake ON entry detection + kinematic g-loads
     drv_tel = {drv_code: [tel[["Distance", "Speed", "Throttle", "Brake"]]]}
     bounded = compute_corner_bounds(corners_df, drv_tel, track_len)
 
@@ -136,7 +132,6 @@ def build_overlay_html(
             else None
         )
 
-        # Exit traction window
         ex_idx = np.where((d_arr >= d_min) & (d_arr <= min(ext_m, d_min + 150.0)))[0]
         if len(ex_idx) > 2:
             re_brk = np.where(brk_arr[ex_idx[1:]] == 1)[0]
@@ -157,7 +152,11 @@ def build_overlay_html(
             t_ex = float(t_arr[z_idx[-1]])
             a_exit_g = None
 
-        sx, sy = to_svg(float(crow["X"]), float(crow["Y"])) if pd.notna(crow.get("X")) else to_svg(float(tel["X"].iloc[min_idx]), float(tel["Y"].iloc[min_idx]))
+        sx, sy = (
+            to_svg(float(crow["X"]), float(crow["Y"]))
+            if pd.notna(crow.get("X"))
+            else to_svg(float(tel["X"].iloc[min_idx]), float(tel["Y"].iloc[min_idx]))
+        )
         corners_list.append(
             {
                 "id": cid,
@@ -178,8 +177,7 @@ def build_overlay_html(
             }
         )
 
-    # Downsample merged telemetry slightly (~360 points across 90s -> ~4 Hz crisp, tiny JSON, interpolated at 60fps in JS!)
-    step = max(1, len(tel) // 360)
+    step = max(1, len(tel) // 450)
     samples = []
     for i in range(0, len(tel), step):
         sx, sy = to_svg(float(tel["X"].iloc[i]), float(tel["Y"].iloc[i]))
@@ -197,7 +195,6 @@ def build_overlay_html(
                 "y": sy,
             }
         )
-    # Guarantee final sample included
     if samples[-1]["t"] < round(float(t_arr[-1]), 3):
         sx, sy = to_svg(float(tel["X"].iloc[-1]), float(tel["Y"].iloc[-1]))
         samples.append(
@@ -232,18 +229,16 @@ def build_overlay_html(
             "compound": compound,
             "trackLengthM": round(float(d_arr[-1]), 1),
             "youtubeId": youtube_id,
-            "defaultOffsetSec": 7.0,
         },
         "samples": samples,
         "corners": corners_list,
     }
 
-    html = _render_overlay_html(payload)
+    html = _render_theatre_html(payload)
     out = output_path or (PATHS.root / "artifacts" / "leclerc_bahrain_overlay.html")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
 
-    # Also publish into web/public so it is served on http://127.0.0.1:5174/leclerc_bahrain_overlay.html
     pub = PATHS.root / "web" / "public" / "leclerc_bahrain_overlay.html"
     pub.parent.mkdir(parents=True, exist_ok=True)
     pub.write_text(html, encoding="utf-8")
@@ -251,7 +246,7 @@ def build_overlay_html(
     return out
 
 
-def _render_overlay_html(payload: dict[str, Any]) -> str:
+def _render_theatre_html(payload: dict[str, Any]) -> str:
     data_json = json.dumps(payload)
     meta = payload["meta"]
     return f"""<!doctype html>
@@ -264,7 +259,7 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
     type="image/svg+xml"
     href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231D1D1F'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23E8002D'/%3E%3C/svg%3E"
   />
-  <title>Onboard Telemetry Overlay — {meta['driver']} {meta['year']} {meta['eventName']} Pole Lap</title>
+  <title>F1 V6-Hybrid Synth &amp; Telemetry Theatre — {meta['driver']} {meta['year']} {meta['eventName']}</title>
   <style>
     :root {{
       --bg: #000000;
@@ -291,7 +286,8 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
       -webkit-font-smoothing: antialiased;
     }}
     .tabular {{ font-variant-numeric: tabular-nums; }}
-    /* Top broadcast header */
+
+    /* Top header */
     .topbar {{
       display: flex;
       flex-wrap: wrap;
@@ -316,12 +312,7 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
     }}
     .brand-bar {{ width: 4px; height: 22px; border-radius: 3px; background: var(--ferrari); }}
     .brand-sub {{ font-size: 12px; font-weight: 500; color: var(--muted); }}
-    .controls {{
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }}
+    .controls {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }}
     .seg {{
       display: inline-flex;
       background: var(--subtle);
@@ -335,40 +326,36 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
       color: var(--muted);
       font-size: 12px;
       font-weight: 600;
-      padding: 5px 11px;
+      padding: 5px 12px;
       border-radius: 999px;
       cursor: pointer;
     }}
-    .seg button.active {{
-      background: #0071e3;
-      color: #ffffff;
-    }}
+    .seg button.active {{ background: #0071e3; color: #fff; }}
     .btn {{
       border: 1px solid var(--border);
       background: var(--subtle);
       color: var(--ink);
       font-size: 12px;
       font-weight: 600;
-      padding: 5px 10px;
+      padding: 6px 11px;
       border-radius: 9px;
       cursor: pointer;
     }}
     .btn:hover {{ border-color: var(--accent); }}
     .btn.primary {{ background: #0071e3; border-color: #0071e3; color: #fff; }}
     .btn.primary:hover {{ background: #0077ed; }}
-    .btn.danger {{ background: rgba(232, 0, 45, 0.16); border-color: rgba(232, 0, 45, 0.5); color: #ff6961; }}
+    .btn.audio-on {{ background: rgba(48, 209, 88, 0.16); border-color: var(--fast); color: var(--fast); }}
 
-    /* Main split cockpit: Left Telemetry Rail + Right Video Stage */
+    /* Cockpit layout: Left Telemetry Rail + Right 16:9 Stage */
     .cockpit {{
       display: grid;
-      grid-template-columns: 380px minmax(0, 1fr);
+      grid-template-columns: 376px minmax(0, 1fr);
       min-height: calc(100vh - 53px);
     }}
     @media (max-width: 1040px) {{
       .cockpit {{ grid-template-columns: 1fr; }}
     }}
 
-    /* Left Telemetry Sidebar */
     .rail {{
       background: var(--rail);
       border-right: 1px solid var(--border);
@@ -384,7 +371,7 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 11px 13px;
+      padding: 12px 13px;
     }}
     .panel-title {{
       display: flex;
@@ -398,23 +385,34 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
       margin-bottom: 8px;
     }}
 
-    /* Live Speed + Gear + Pedals HUD */
+    /* F1 Steering-Wheel Shift LEDs */
+    .leds {{
+      display: grid;
+      grid-template-columns: repeat(15, 1fr);
+      gap: 4px;
+      margin-bottom: 10px;
+    }}
+    .led {{
+      height: 7px;
+      border-radius: 999px;
+      background: #232327;
+      transition: background 35ms linear, box-shadow 35ms linear;
+    }}
+    .led.g {{ background: #30d158; box-shadow: 0 0 8px rgba(48, 209, 88, 0.7); }}
+    .led.r {{ background: #ff453a; box-shadow: 0 0 8px rgba(255, 69, 58, 0.75); }}
+    .led.b {{ background: #2997ff; box-shadow: 0 0 10px rgba(41, 151, 255, 0.9); }}
+
     .hud-top {{
       display: grid;
       grid-template-columns: 1fr auto;
       align-items: center;
       gap: 10px;
     }}
-    .speed-val {{
-      font-size: 44px;
-      font-weight: 800;
-      line-height: 1;
-      letter-spacing: -0.04em;
-    }}
+    .speed-val {{ font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; }}
     .speed-unit {{ font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 4px; }}
     .gear-box {{
-      width: 58px;
-      height: 58px;
+      width: 60px;
+      height: 60px;
       border-radius: 13px;
       background: var(--subtle);
       border: 1px solid var(--border);
@@ -424,25 +422,14 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
       justify-content: center;
     }}
     .gear-lbl {{ font-size: 9px; font-weight: 700; color: var(--muted); letter-spacing: 0.08em; }}
-    .gear-num {{ font-size: 26px; font-weight: 800; line-height: 1.05; color: var(--accent); }}
+    .gear-num {{ font-size: 28px; font-weight: 800; line-height: 1.05; color: var(--accent); }}
 
     .rpm-row {{ margin-top: 8px; }}
     .rpm-meta {{ display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }}
-    .bar-track {{
-      height: 7px;
-      width: 100%;
-      border-radius: 999px;
-      background: var(--subtle);
-      overflow: hidden;
-    }}
-    .bar-fill {{ height: 100%; border-radius: 999px; transition: width 40ms linear; }}
+    .bar-track {{ height: 7px; width: 100%; border-radius: 999px; background: var(--subtle); overflow: hidden; }}
+    .bar-fill {{ height: 100%; border-radius: 999px; }}
 
-    .pedal-grid {{
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 10px;
-    }}
+    .pedal-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }}
     .pedal-lbl {{ display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; margin-bottom: 4px; }}
     .brake-pill {{
       height: 22px;
@@ -458,71 +445,37 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
       color: var(--muted);
     }}
     .brake-pill.on {{
-      background: rgba(255, 69, 58, 0.25);
+      background: rgba(255, 69, 58, 0.28);
       border-color: var(--slow);
       color: #ff6961;
-      box-shadow: 0 0 12px rgba(255, 69, 58, 0.35);
+      box-shadow: 0 0 14px rgba(255, 69, 58, 0.45);
     }}
 
-    /* Bi-directional Longitudinal G bar */
     .g-wrap {{ margin-top: 10px; }}
-    .g-track {{
-      position: relative;
-      height: 10px;
-      border-radius: 999px;
-      background: var(--subtle);
-      overflow: hidden;
-    }}
-    .g-zero {{
-      position: absolute;
-      left: 72%;
-      top: 0;
-      bottom: 0;
-      width: 1.5px;
-      background: var(--muted);
-    }}
-    .g-fill-neg {{
-      position: absolute;
-      right: 28%;
-      top: 0;
-      bottom: 0;
-      background: var(--slow);
-    }}
-    .g-fill-pos {{
-      position: absolute;
-      left: 72%;
-      top: 0;
-      bottom: 0;
-      background: var(--fast);
-    }}
+    .g-track {{ position: relative; height: 10px; border-radius: 999px; background: var(--subtle); overflow: hidden; }}
+    .g-zero {{ position: absolute; left: 72%; top: 0; bottom: 0; width: 1.5px; background: var(--muted); }}
+    .g-fill-neg {{ position: absolute; right: 28%; top: 0; bottom: 0; background: var(--slow); }}
+    .g-fill-pos {{ position: absolute; left: 72%; top: 0; bottom: 0; background: var(--fast); }}
 
-    /* Active Corner Callout */
     .corner-banner {{
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      padding: 9px 11px;
+      padding: 10px 12px;
       border-radius: 12px;
       background: var(--subtle);
       border: 1px solid var(--border);
     }}
-    .corner-banner.slow {{ border-color: rgba(255, 69, 58, 0.55); background: rgba(255, 69, 58, 0.10); }}
-    .corner-banner.medium {{ border-color: rgba(255, 179, 64, 0.55); background: rgba(255, 179, 64, 0.10); }}
-    .corner-banner.fast {{ border-color: rgba(48, 209, 88, 0.55); background: rgba(48, 209, 88, 0.10); }}
+    .corner-banner.slow {{ border-color: rgba(255, 69, 58, 0.55); background: rgba(255, 69, 58, 0.11); }}
+    .corner-banner.medium {{ border-color: rgba(255, 179, 64, 0.55); background: rgba(255, 179, 64, 0.11); }}
+    .corner-banner.fast {{ border-color: rgba(48, 209, 88, 0.55); background: rgba(48, 209, 88, 0.11); }}
     .corner-title {{ font-size: 13px; font-weight: 800; }}
     .corner-sub {{ font-size: 11px; color: var(--muted); margin-top: 2px; }}
     .corner-stat {{ text-align: right; font-size: 11.5px; font-weight: 700; white-space: nowrap; }}
 
-    /* Mini Track Map & Stacked Time-Series Traces */
-    svg.mini-map {{ width: 100%; height: auto; display: block; }}
     svg.trace {{ width: 100%; height: auto; display: block; cursor: pointer; user-select: none; }}
-    .jump-chips {{
-      display: flex;
-      flex-wrap: wrap;
-      gap: 5px;
-      margin-top: 7px;
-    }}
+    .jump-chips {{ display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }}
     .chip {{
       border: 1px solid var(--border);
       background: var(--subtle);
@@ -536,96 +489,135 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
     .chip:hover {{ border-color: var(--accent); color: var(--accent); }}
     .chip.heavy {{ border-color: rgba(255, 69, 58, 0.45); }}
 
-    /* Right Video Stage */
+    /* Right Main Stage */
     .stage-col {{
       display: flex;
       flex-direction: column;
-      padding: 16px 20px;
+      padding: 14px 18px;
       gap: 12px;
-      background: radial-gradient(circle at top right, rgba(232, 0, 45, 0.08), transparent 45%);
+      background: radial-gradient(circle at 75% 15%, rgba(232, 0, 45, 0.08), transparent 46%);
     }}
-    .video-shell {{
+    .theatre-box {{
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 9;
-      background: #0a0a0c;
+      background: #09090b;
       border: 1px solid var(--border);
       border-radius: 16px;
       overflow: hidden;
       box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
     }}
-    .video-shell iframe, .video-shell video {{
-      width: 100%;
-      height: 100%;
-      border: 0;
-      display: block;
-      background: #000;
-    }}
-    .fallback-overlay {{
-      position: absolute;
-      inset: 0;
-      background: #0b0b0e;
-      display: none;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 28px;
-      gap: 12px;
-    }}
-    .fallback-overlay.show {{ display: flex; }}
-    .fallback-overlay h3 {{ margin: 0; font-size: 18px; }}
-    .fallback-overlay p {{ margin: 0; font-size: 13px; color: var(--muted); max-width: 54ch; line-height: 1.5; }}
-    .fallback-actions {{ display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px; }}
+    .theatre-box svg {{ width: 100%; height: 100%; display: block; }}
+    .theatre-box video {{ width: 100%; height: 100%; display: none; background: #000; }}
 
-    /* Sync Bar beneath video */
-    .sync-bar {{
+    .stage-overlay-tl {{
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }}
+    .stage-eyebrow {{ font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }}
+    .stage-heading {{ font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }}
+    .stage-sub {{ font-size: 12px; color: var(--muted); }}
+
+    .stage-overlay-tr {{
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }}
+    .synth-pill {{
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(22, 22, 24, 0.85);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }}
+    .synth-pill.live {{ border-color: rgba(48, 209, 88, 0.55); color: var(--fast); }}
+
+    .stage-legend {{
+      position: absolute;
+      bottom: 12px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      pointer-events: none;
+    }}
+    .dot {{ display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 5px; vertical-align: middle; }}
+
+    /* Transport + Audio Synth Mixer Bar */
+    .transport-card {{
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }}
+    .transport-row {{
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 12px 14px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      font-size: 12.5px;
     }}
-    .sync-group {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }}
+    .group {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }}
+    .scrubber {{ width: 100%; accent-color: #0071e3; cursor: pointer; }}
+
+    .mixer-grid {{
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }}
+    @media (max-width: 720px) {{
+      .mixer-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+    }}
+    .mix-item label {{
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }}
+    .mix-item input[type="range"] {{ width: 100%; accent-color: #2997ff; cursor: pointer; }}
+    .sync-row {{
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+    }}
+    .sync-row.show {{ display: flex; }}
     .sync-input {{
-      width: 72px;
+      width: 68px;
       background: var(--subtle);
       color: var(--ink);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 4px 8px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12.5px;
+      padding: 4px 7px;
+      font-family: ui-monospace, Menlo, monospace;
       font-weight: 700;
       text-align: right;
     }}
-    .scrubber {{ width: 100%; accent-color: #0071e3; cursor: pointer; }}
-    .sim-bar {{
-      display: none;
-      flex-direction: column;
-      gap: 8px;
-      padding: 12px 14px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-    }}
-    .sim-bar.show {{ display: flex; }}
-    .hint-box {{
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.5;
-      padding: 10px 14px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: rgba(22, 22, 24, 0.7);
-    }}
-    a.yt-link {{ color: var(--accent); text-decoration: none; font-weight: 600; }}
-    a.yt-link:hover {{ text-decoration: underline; }}
   </style>
 </head>
 <body>
@@ -634,28 +626,33 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
       <span class="brand-bar"></span>
       <div>
         <div>{meta['driver']} · {meta['year']} {meta['eventName']} Pole Lap ({meta['lapTime']})</div>
-        <div class="brand-sub">{meta['team']} · {meta['compound']} · Time-Synced Raw &amp; Derived Telemetry Cockpit</div>
+        <div class="brand-sub">{meta['team']} · {meta['compound']} · Real Telemetry + Web Audio 1.6L V6-Hybrid Synth</div>
       </div>
     </div>
     <div class="controls">
-      <div class="seg" role="radiogroup" aria-label="Playback source">
-        <button type="button" id="mode-yt" class="active">YouTube Onboard</button>
-        <button type="button" id="mode-local">Local Video</button>
-        <button type="button" id="mode-sim">Telemetry Replay</button>
+      <div class="seg" role="radiogroup" aria-label="Visual stage mode">
+        <button type="button" id="mode-theatre" class="active">Telemetry Theatre + V6 Synth</button>
+        <button type="button" id="mode-local">Local Video Sync</button>
       </div>
+      <a class="btn" href="https://www.youtube.com/watch?v={meta['youtubeId']}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+        Compare Real Clip on YouTube ↗
+      </a>
       <a class="btn" href="http://127.0.0.1:5174/" style="text-decoration:none">← Main App</a>
     </div>
   </header>
 
   <main class="cockpit">
-    <!-- LEFT-HAND TIME-SYNCED TELEMETRY PANEL -->
-    <aside class="rail" aria-label="Time-synced telemetry overlay">
-      <!-- 1. Live HUD -->
+    <!-- LEFT-HAND LIVE TELEMETRY PANEL -->
+    <aside class="rail" aria-label="Time-synced telemetry panel">
       <section class="panel">
         <div class="panel-title">
           <span>Live Car Telemetry</span>
           <span class="tabular" id="hud-clock">t = 0:00.00 / {meta['lapTime']}</span>
         </div>
+
+        <!-- 15 F1 Steering-Wheel RPM Shift LEDs -->
+        <div class="leds" id="rpm-leds" aria-label="RPM shift lights"></div>
+
         <div class="hud-top">
           <div>
             <span class="speed-val tabular" id="hud-speed">0</span>
@@ -672,7 +669,7 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
 
         <div class="rpm-row">
           <div class="rpm-meta tabular">
-            <span>Engine RPM</span>
+            <span>Engine RPM <span id="hud-freq" style="color:var(--accent)"></span></span>
             <strong id="hud-rpm" style="color:var(--ink)">0 rpm</strong>
           </div>
           <div class="bar-track"><div id="bar-rpm" class="bar-fill" style="width:0%;background:#30d158"></div></div>
@@ -713,121 +710,115 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
         </div>
       </section>
 
-      <!-- 2. Active Corner Callout -->
+      <!-- Active Corner Callout -->
       <section id="corner-banner" class="corner-banner">
         <div>
           <div class="corner-title" id="c-title">Start / Finish Straight</div>
-          <div class="corner-sub" id="c-sub">Press Play or click any turn trace below</div>
+          <div class="corner-sub" id="c-sub">Press Play (or Spacebar) to hear the V6 synth</div>
         </div>
         <div class="corner-stat tabular" id="c-stat"></div>
       </section>
 
-      <!-- 3. Live Mini Bahrain Track Map -->
-      <section class="panel" style="padding:10px">
-        <div class="panel-title">
-          <span>Bahrain Track Position</span>
-          <span>15 Turns · Live GPS</span>
+      <!-- Stacked Live Traces (Click to Seek) -->
+      <section class="panel" style="padding:11px 12px;flex:1;display:flex;flex-direction:column;justify-content:space-between">
+        <div>
+          <div class="panel-title">
+            <span>Traces (Click to Seek)</span>
+            <span>Speed · Pedals · g</span>
+          </div>
+          <svg id="trace-stack" class="trace" viewBox="0 0 350 235"></svg>
         </div>
-        <svg id="mini-map" class="mini-map" viewBox="0 0 320 200"></svg>
-      </section>
-
-      <!-- 4. Stacked Live Traces (Click to Seek!) -->
-      <section class="panel" style="padding:10px 12px">
-        <div class="panel-title">
-          <span>Traces (Click to Seek)</span>
-          <span>Speed · Pedals · g</span>
+        <div>
+          <div style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-top:8px">
+            Jump to Heavy Braking Zones
+          </div>
+          <div class="jump-chips" id="jump-chips"></div>
         </div>
-        <svg id="trace-stack" class="trace" viewBox="0 0 350 225"></svg>
-        <div class="jump-chips" id="jump-chips"></div>
       </section>
     </aside>
 
-    <!-- RIGHT-HAND VIDEO STAGE + SYNC CONTROLS -->
+    <!-- RIGHT-HAND 16:9 LIVE TELEMETRY THEATRE + V6 SYNTH MIXER -->
     <section class="stage-col">
-      <div class="video-shell" id="video-shell">
-        <div id="yt-player"></div>
-        <video id="local-video" controls playsinline style="display:none"></video>
+      <div class="theatre-box" id="theatre-box">
+        <svg id="stage-map" viewBox="0 0 920 490" role="img" aria-label="Bahrain International Circuit live telemetry replay"></svg>
+        <video id="local-video" controls playsinline></video>
 
-        <!-- Standalone / Fallback Overlay -->
-        <div id="fallback-overlay" class="fallback-overlay">
-          <h3 id="fb-title">YouTube Embedding Restricted by Formula 1</h3>
-          <p id="fb-desc">
-            The official FORMULA 1 YouTube channel blocks third-party iframe playback on some onboard
-            clips (YouTube Error 150/101). You can still run the exact 60 fps time-synced telemetry
-            overlay by loading a local video file or using Telemetry Replay mode alongside the YouTube clip.
-          </p>
-          <div class="fallback-actions">
-            <button type="button" class="btn primary" id="fb-sim-btn">Launch 60fps Telemetry Replay</button>
-            <button type="button" class="btn" id="fb-local-btn">Drop / Load Local MP4</button>
-            <a
-              class="btn"
-              href="https://www.youtube.com/watch?v={meta['youtubeId']}"
-              target="_blank"
-              rel="noopener noreferrer"
-              style="text-decoration:none"
-            >
-              Open on YouTube ↗
-            </a>
+        <div class="stage-overlay-tl" id="stage-overlay-tl">
+          <span class="stage-eyebrow">Bahrain International Circuit · 5.412 km · 15 Turns</span>
+          <span class="stage-heading">Charles Leclerc — 2022 Pole Lap Replay</span>
+          <span class="stage-sub" id="stage-corner-detail">Click Play (or Spacebar) to launch live track replay + telemetry-driven Ferrari 066/7 V6 synth</span>
+        </div>
+
+        <div class="stage-overlay-tr" id="stage-overlay-tr">
+          <span class="synth-pill tabular" id="synth-status-pill">V6 Synth · Standby</span>
+        </div>
+
+        <div class="stage-legend" id="stage-legend">
+          <div>
+            <span style="margin-right:12px"><span class="dot" style="background:#ff453a"></span>Slow &lt;130</span>
+            <span style="margin-right:12px"><span class="dot" style="background:#ffb340"></span>Med 130–210</span>
+            <span style="margin-right:12px"><span class="dot" style="background:#30d158"></span>Fast &gt;210</span>
+            <span><span class="dot" style="background:#2997ff"></span>Straight &gt;275 km/h</span>
           </div>
-          <div style="display:flex;gap:6px;align-items:center;margin-top:8px;max-width:440px;width:100%">
-            <input
-              type="text"
-              id="custom-yt-input"
-              placeholder="Or paste any embeddable YouTube URL / ID…"
-              style="flex:1;background:var(--subtle);color:var(--ink);border:1px solid var(--border);border-radius:9px;padding:6px 10px;font-size:12px"
-            />
-            <button type="button" class="btn" id="custom-yt-load">Load YT</button>
-          </div>
+          <span>Click any turn badge on the circuit to jump directly into that corner</span>
         </div>
       </div>
 
-      <!-- Hidden local file input -->
       <input type="file" id="file-input" accept="video/*" style="display:none" />
 
-      <!-- Sync Calibration Bar -->
-      <div class="sync-bar">
-        <div class="sync-group">
-          <strong style="font-size:12px">Video Sync Offset:</strong>
-          <button type="button" class="btn" id="nudge-m05">-0.5s</button>
-          <button type="button" class="btn" id="nudge-m01">-0.1s</button>
-          <input type="number" step="0.1" id="offset-input" class="sync-input" value="{meta['defaultOffsetSec']}" aria-label="Lap start offset in seconds" />
-          <span style="color:var(--muted)">s</span>
-          <button type="button" class="btn" id="nudge-p01">+0.1s</button>
-          <button type="button" class="btn" id="nudge-p05">+0.5s</button>
-        </div>
-        <div class="sync-group">
-          <button type="button" class="btn primary" id="mark-sf-btn" title="Set current video timestamp as Lap Start (t = 0.00s)">
-            Mark S/F Line Now (t = 0.0s)
-          </button>
-          <button type="button" class="btn" id="pick-file-btn">Load Local Video…</button>
-        </div>
-      </div>
-
-      <!-- Built-in Telemetry Replay Transport (shown in Telemetry Replay mode) -->
-      <div class="sim-bar" id="sim-bar">
-        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
-          <div class="sync-group">
-            <button type="button" class="btn primary" id="sim-play">▶ Play Lap</button>
-            <button type="button" class="btn" id="sim-reset">↺ Reset</button>
-            <span style="color:var(--muted);font-size:12px;margin-left:6px">Speed:</span>
-            <button type="button" class="btn sim-rate" data-rate="0.25">0.25×</button>
-            <button type="button" class="btn sim-rate" data-rate="0.5">0.5×</button>
-            <button type="button" class="btn sim-rate primary" data-rate="1">1×</button>
+      <!-- Transport + Web Audio V6-Hybrid Engine Synth Controls -->
+      <div class="transport-card">
+        <div class="transport-row">
+          <div class="group">
+            <button type="button" class="btn primary" id="play-btn">▶ Play with V6 Synth</button>
+            <button type="button" class="btn" id="reset-btn">↺ Reset</button>
+            <button type="button" class="btn audio-on" id="audio-toggle">🔊 Synth Audio: ON</button>
+            <span style="color:var(--muted);font-size:12px;margin-left:6px">Rate:</span>
+            <button type="button" class="btn rate-btn" data-rate="0.25">0.25×</button>
+            <button type="button" class="btn rate-btn" data-rate="0.5">0.5×</button>
+            <button type="button" class="btn rate-btn primary" data-rate="1">1×</button>
           </div>
-          <span class="tabular" id="sim-time-lbl" style="font-size:12px;color:var(--muted)">0:00.00 / {meta['lapTime']}</span>
+          <span class="tabular" id="time-lbl" style="font-size:12.5px;font-weight:600;color:var(--muted)">0:00.00 / {meta['lapTime']}</span>
         </div>
-        <input type="range" id="sim-scrub" class="scrubber" min="0" max="{meta['lapDurationSec']}" step="0.05" value="0" />
-      </div>
 
-      <div class="hint-box">
-        <strong>How to nail exact frame sync:</strong> Pause the onboard video right as Leclerc crosses the
-        <strong>Start/Finish gantry</strong> at the beginning of the flying lap and click
-        <strong>Mark S/F Line Now</strong> (or fine-tune with <code>±0.1s</code>). Click anywhere on the
-        left-hand telemetry traces—or any heavy-braking corner chip—to jump straight to that braking zone.
-        Source clip:
-        <a class="yt-link" href="https://www.youtube.com/watch?v={meta['youtubeId']}" target="_blank" rel="noopener noreferrer">
-          youtube.com/watch?v={meta['youtubeId']}
-        </a>.
+        <input type="range" id="scrubber" class="scrubber" min="0" max="{meta['lapDurationSec']}" step="0.05" value="0" aria-label="Lap timeline scrubber" />
+
+        <!-- Real-Time Acoustic Layer Mixer -->
+        <div class="mixer-grid">
+          <div class="mix-item">
+            <label><span>Master Volume</span><span class="tabular" id="val-master">60%</span></label>
+            <input type="range" id="mix-master" min="0" max="1" step="0.02" value="0.60" />
+          </div>
+          <div class="mix-item">
+            <label><span>V6 Exhaust Bark (3×RPM/60)</span><span class="tabular" id="val-exhaust">85%</span></label>
+            <input type="range" id="mix-exhaust" min="0" max="1" step="0.02" value="0.85" />
+          </div>
+          <div class="mix-item">
+            <label><span>Turbo / Gearbox Whine</span><span class="tabular" id="val-turbo">45%</span></label>
+            <input type="range" id="mix-turbo" min="0" max="1" step="0.02" value="0.45" />
+          </div>
+          <div class="mix-item">
+            <label><span>Aero Wind Rush (∝ v²)</span><span class="tabular" id="val-wind">35%</span></label>
+            <input type="range" id="mix-wind" min="0" max="1" step="0.02" value="0.35" />
+          </div>
+        </div>
+
+        <!-- Optional Local Video Sync Row (shown in Local Video mode) -->
+        <div class="sync-row" id="sync-row">
+          <div class="group">
+            <strong>Local Video Sync Offset:</strong>
+            <button type="button" class="btn" id="nudge-m05">-0.5s</button>
+            <button type="button" class="btn" id="nudge-m01">-0.1s</button>
+            <input type="number" step="0.1" id="offset-input" class="sync-input" value="7.0" />
+            <span style="color:var(--muted)">s</span>
+            <button type="button" class="btn" id="nudge-p01">+0.1s</button>
+            <button type="button" class="btn" id="nudge-p05">+0.5s</button>
+          </div>
+          <div class="group">
+            <button type="button" class="btn primary" id="mark-sf-btn">Mark S/F Line Now</button>
+            <button type="button" class="btn" id="pick-file-btn">Choose Local Video…</button>
+          </div>
+        </div>
       </div>
     </section>
   </main>
@@ -837,17 +828,222 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
     const samples = DATA.samples;
     const corners = DATA.corners;
     const LAP_DUR = DATA.meta.lapDurationSec;
-    const YT_ID = DATA.meta.youtubeId;
 
-    let activeMode = "yt"; // "yt" | "local" | "sim"
-    let lapOffsetSec = DATA.meta.defaultOffsetSec;
-    let ytPlayer = null;
-    let ytReady = false;
-    let simPlaying = false;
-    let simLapTime = 0;
-    let simRate = 1.0;
-    let lastRafTs = performance.now();
+    let activeMode = "theatre"; // "theatre" | "local"
+    let playing = false;
+    let lapTime = 0;
+    let playbackRate = 1.0;
+    let lapOffsetSec = 7.0;
+    let audioEnabled = true;
+    let lastGear = 0;
+    let lastRaf = performance.now();
 
+    const mix = {{ master: 0.60, exhaust: 0.85, turbo: 0.45, wind: 0.35 }};
+
+    // =========================================================================
+    // WEB AUDIO API: 1.6L V6 TURBO-HYBRID F1 ENGINE SYNTHESIZER
+    // Driven directly by real RPM, Throttle (0-100%), Gear (1-8), Brake, Speed
+    // =========================================================================
+    class F1V6Synth {{
+      constructor() {{
+        this.ctx = null;
+        this.running = false;
+        this.shiftDipUntil = 0;
+        this.blipUntil = 0;
+      }}
+
+      init() {{
+        if (this.ctx) return;
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        this.ctx = ctx;
+
+        // Master output chain with dynamics compressor to prevent clipping
+        this.compressor = ctx.createDynamicsCompressor();
+        this.compressor.threshold.value = -10;
+        this.compressor.knee.value = 18;
+        this.compressor.ratio.value = 6;
+        this.masterGain = ctx.createGain();
+        this.masterGain.gain.value = 0.0001;
+        this.masterGain.connect(this.compressor);
+        this.compressor.connect(ctx.destination);
+
+        // Soft-saturation waveshaper for metallic exhaust bark
+        this.shaper = ctx.createWaveShaper();
+        const curve = new Float32Array(1024);
+        for (let i = 0; i < 1024; i++) {{
+          const x = (i * 2) / 1024 - 1;
+          curve[i] = Math.tanh(2.8 * x);
+        }}
+        this.shaper.curve = curve;
+        this.shaper.oversample = "2x";
+
+        // Exhaust dynamic formant filters (open up dramatically with throttle!)
+        this.exhaustLP = ctx.createBiquadFilter();
+        this.exhaustLP.type = "lowpass";
+        this.exhaustLP.frequency.value = 1800;
+        this.exhaustLP.Q.value = 2.4;
+
+        this.exhaustPeak = ctx.createBiquadFilter();
+        this.exhaustPeak.type = "peaking";
+        this.exhaustPeak.frequency.value = 950;
+        this.exhaustPeak.Q.value = 1.8;
+        this.exhaustPeak.gain.value = 5.5;
+
+        this.exhaustGain = ctx.createGain();
+        this.exhaustGain.gain.value = 0.35;
+
+        // 4-stroke V6 firing orders:
+        // oscSub  = 1/3 firing order (crankshaft revolution thrum = RPM/60)
+        // oscFund = 1x firing order (3 * RPM/60 — core V6 scream)
+        // osc2nd  = 2x firing order (upper harmonic snarl)
+        // osc3rd  = 3x firing order (raspy metallic top end)
+        this.oscSub = ctx.createOscillator();
+        this.oscSub.type = "triangle";
+        this.gainSub = ctx.createGain();
+        this.gainSub.gain.value = 0.32;
+
+        this.oscFund = ctx.createOscillator();
+        this.oscFund.type = "sawtooth";
+        this.gainFund = ctx.createGain();
+        this.gainFund.gain.value = 0.55;
+
+        this.osc2nd = ctx.createOscillator();
+        this.osc2nd.type = "sawtooth";
+        this.gain2nd = ctx.createGain();
+        this.gain2nd.gain.value = 0.28;
+
+        this.osc3rd = ctx.createOscillator();
+        this.osc3rd.type = "square";
+        this.gain3rd = ctx.createGain();
+        this.gain3rd.gain.value = 0.09;
+
+        // Slight detune between banks (90° V6 bank asymmetry!)
+        this.osc2nd.detune.value = 7;
+        this.osc3rd.detune.value = -9;
+
+        this.oscSub.connect(this.gainSub).connect(this.shaper);
+        this.oscFund.connect(this.gainFund).connect(this.shaper);
+        this.osc2nd.connect(this.gain2nd).connect(this.shaper);
+        this.osc3rd.connect(this.gain3rd).connect(this.shaper);
+        this.shaper.connect(this.exhaustPeak).connect(this.exhaustLP).connect(this.exhaustGain).connect(this.masterGain);
+
+        // Layer 2: Turbocharger / Straight-Cut Gearbox Whine
+        this.oscTurbo = ctx.createOscillator();
+        this.oscTurbo.type = "sine";
+        this.oscGearWhine = ctx.createOscillator();
+        this.oscGearWhine.type = "triangle";
+        this.turboFilter = ctx.createBiquadFilter();
+        this.turboFilter.type = "bandpass";
+        this.turboFilter.frequency.value = 3400;
+        this.turboFilter.Q.value = 3.0;
+        this.turboGain = ctx.createGain();
+        this.turboGain.gain.value = 0.0;
+        this.oscTurbo.connect(this.turboFilter);
+        this.oscGearWhine.connect(this.turboFilter);
+        this.turboFilter.connect(this.turboGain).connect(this.masterGain);
+
+        // Layer 3: Cockpit Aero Wind Rush + Exhaust Overrun Roughness (filtered noise)
+        const bufSize = ctx.sampleRate * 2;
+        const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+        const out = noiseBuf.getChannelData(0);
+        let b0 = 0, b1 = 0, b2 = 0;
+        for (let i = 0; i < bufSize; i++) {{
+          const w = Math.random() * 2 - 1;
+          b0 = 0.997 * b0 + w * 0.029;
+          b1 = 0.985 * b1 + w * 0.032;
+          b2 = 0.950 * b2 + w * 0.048;
+          out[i] = (b0 + b1 + b2 + w * 0.18) * 0.6;
+        }}
+        this.noiseSrc = ctx.createBufferSource();
+        this.noiseSrc.buffer = noiseBuf;
+        this.noiseSrc.loop = true;
+
+        this.windFilter = ctx.createBiquadFilter();
+        this.windFilter.type = "bandpass";
+        this.windFilter.frequency.value = 750;
+        this.windFilter.Q.value = 0.9;
+        this.windGain = ctx.createGain();
+        this.windGain.gain.value = 0.0;
+        this.noiseSrc.connect(this.windFilter).connect(this.windGain).connect(this.masterGain);
+
+        // Start all oscillators
+        const now = ctx.currentTime;
+        this.oscSub.start(now);
+        this.oscFund.start(now);
+        this.osc2nd.start(now);
+        this.osc3rd.start(now);
+        this.oscTurbo.start(now);
+        this.oscGearWhine.start(now);
+        this.noiseSrc.start(now);
+        this.running = true;
+      }}
+
+      triggerUpshift() {{
+        if (!this.ctx) return;
+        this.shiftDipUntil = this.ctx.currentTime + 0.042;
+      }}
+
+      triggerDownshiftBlip() {{
+        if (!this.ctx) return;
+        this.blipUntil = this.ctx.currentTime + 0.075;
+      }}
+
+      update(sample, isActive, rate) {{
+        if (!this.ctx || !this.running) return;
+        const now = this.ctx.currentTime;
+        if (this.ctx.state === "suspended" && isActive) {{
+          this.ctx.resume().catch(() => {{}});
+        }}
+
+        const targetMaster = isActive && audioEnabled ? mix.master * 0.45 : 0.0001;
+        this.masterGain.gain.setTargetAtTime(targetMaster, now, 0.035);
+        if (!isActive || !audioEnabled) return;
+
+        // Real 4-stroke V6 firing frequency: 3 combustion events per rev
+        const rpm = Math.max(4200, Math.min(13200, sample.rpm || 7000));
+        // Scale pitch gently with slow-motion rate so 0.5x feels natural, or 1.0x exact pitch
+        const pitchScale = rate < 0.99 ? 0.65 + 0.35 * rate : 1.0;
+        const blipBoost = now < this.blipUntil ? 1.08 : 1.0;
+        const f0 = ((rpm / 60.0) * 3.0) * pitchScale * blipBoost;
+
+        this.oscSub.frequency.setTargetAtTime(f0 / 3.0, now, 0.018);
+        this.oscFund.frequency.setTargetAtTime(f0, now, 0.018);
+        this.osc2nd.frequency.setTargetAtTime(f0 * 2.0, now, 0.018);
+        this.osc3rd.frequency.setTargetAtTime(f0 * 3.0, now, 0.018);
+
+        // Throttle controls exhaust brightness & body; upshift applies snappy 42ms ignition cut
+        const thr = Math.max(0, Math.min(1, sample.thr / 100.0));
+        const isCut = now < this.shiftDipUntil;
+        const load = isCut ? 0.14 : (0.28 + 0.72 * Math.pow(thr, 0.75) + (now < this.blipUntil ? 0.25 : 0));
+
+        const lpCutoff = 650 + thr * 2800 + (rpm - 5000) * 0.24;
+        this.exhaustLP.frequency.setTargetAtTime(Math.min(6200, lpCutoff), now, 0.025);
+        this.exhaustPeak.frequency.setTargetAtTime(f0 * 1.85, now, 0.025);
+        this.exhaustGain.gain.setTargetAtTime(mix.exhaust * load * 0.55, now, 0.018);
+
+        // Turbo / straight-cut gearbox whine tracks RPM & gear speed
+        const gearFactor = 1.0 + (Math.max(1, sample.gear) * 0.055);
+        const turboFreq = (1800 + (rpm / 12500) * 2800) * pitchScale;
+        this.oscTurbo.frequency.setTargetAtTime(turboFreq, now, 0.04);
+        this.oscGearWhine.frequency.setTargetAtTime(f0 * 4.2 * gearFactor, now, 0.025);
+        this.turboFilter.frequency.setTargetAtTime(turboFreq, now, 0.04);
+        const turboLvl = mix.turbo * (0.04 + 0.14 * thr + 0.06 * (sample.spd / 320));
+        this.turboGain.gain.setTargetAtTime(turboLvl, now, 0.03);
+
+        // Aero wind rush scales with speed^2
+        const vNorm = Math.max(0, Math.min(1.1, sample.spd / 320.0));
+        const windLvl = mix.wind * (vNorm * vNorm) * 0.42;
+        this.windFilter.frequency.setTargetAtTime(350 + vNorm * 1450, now, 0.04);
+        this.windGain.gain.setTargetAtTime(windLvl, now, 0.04);
+      }}
+    }}
+
+    const synth = new F1V6Synth();
+
+    // =========================================================================
+    // TELEMETRY INTERPOLATION & SVG BUILDERS
+    // =========================================================================
     const svgNS = "http://www.w3.org/2000/svg";
     function el(tag, attrs, parent) {{
       const n = document.createElementNS(svgNS, tag);
@@ -856,7 +1052,6 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
       return n;
     }}
 
-    // Interpolate telemetry smoothly at any lapTime t in [0, LAP_DUR]
     function sampleAt(t) {{
       const tc = Math.max(0, Math.min(LAP_DUR, t));
       let lo = 0, hi = samples.length - 1;
@@ -868,6 +1063,7 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
       const span = Math.max(b.t - a.t, 1e-4);
       const f = Math.max(0, Math.min(1, (tc - a.t) / span));
       return {{
+        idx: lo,
         t: tc,
         d: a.d + (b.d - a.d) * f,
         spd: a.spd + (b.spd - a.spd) * f,
@@ -888,95 +1084,115 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
       return `${{m}}:${{rem}}`;
     }}
 
-    // 1. Build Mini Bahrain Track Map SVG
-    const mapSvg = document.getElementById("mini-map");
-    let carDotHalo, carDot;
+    // Build 15 steering-wheel RPM LEDs
+    const ledsWrap = document.getElementById("rpm-leds");
+    const ledEls = [];
+    for (let i = 0; i < 15; i++) {{
+      const d = document.createElement("div");
+      d.className = "led";
+      ledsWrap.appendChild(d);
+      ledEls.push(d);
+    }}
+
+    // Build Large 16:9 Bahrain Circuit Stage SVG
+    const stageSvg = document.getElementById("stage-map");
+    let trailPath, carPulse, carGlow, carCore, cornerNodes = {{}};
     {{
       const speedColor = (s) => s < 130 ? "#ff453a" : s <= 210 ? "#ffb340" : s <= 275 ? "#30d158" : "#2997ff";
       const allPts = samples.map((p) => `${{p.x}},${{p.y}}`).join(" ");
-      el("polyline", {{ points: allPts, fill: "none", stroke: "#2c2c30", "stroke-width": 8, "stroke-linecap": "round", "stroke-linejoin": "round" }}, mapSvg);
+      // Asphalt base
+      el("polyline", {{ points: allPts, fill: "none", stroke: "#1f1f24", "stroke-width": 16, "stroke-linecap": "round", "stroke-linejoin": "round" }}, stageSvg);
+      // Speed-colored racing line
       for (let i = 0; i < samples.length - 1; i++) {{
         const p = samples[i], q = samples[i + 1];
-        el("line", {{ x1: p.x, y1: p.y, x2: q.x, y2: q.y, stroke: speedColor(p.spd), "stroke-width": 4, "stroke-linecap": "round" }}, mapSvg);
+        el("line", {{ x1: p.x, y1: p.y, x2: q.x, y2: q.y, stroke: speedColor(p.spd), "stroke-width": 5.5, opacity: 0.42, "stroke-linecap": "round" }}, stageSvg);
       }}
-      // Turn dots
+      // Glowing live traversed trail
+      trailPath = el("polyline", {{ points: "", fill: "none", stroke: "#ffffff", "stroke-width": 4.2, "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0.92 }}, stageSvg);
+
+      // Start / Finish marker
+      el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 7, fill: "#09090b", stroke: "#ffffff", "stroke-width": 2.5 }}, stageSvg);
+      const sfLbl = el("text", {{ x: samples[0].x + 12, y: samples[0].y + 4, "font-size": 11, "font-weight": 800, fill: "#f5f5f7" }}, stageSvg);
+      sfLbl.textContent = "S/F";
+
+      // Interactive numbered corner badges
+      const regColor = {{ slow: "#ff453a", medium: "#ffb340", fast: "#30d158" }};
       corners.forEach((c) => {{
-        const g = el("g", {{ style: "cursor:pointer" }}, mapSvg);
-        g.addEventListener("click", () => seekToLapTime(Math.max(0, c.tStart - 0.5)));
-        el("circle", {{ cx: c.x, cy: c.y, r: 4.5, fill: "#161618", stroke: "#98989d", "stroke-width": 1.2 }}, g);
-        const txt = el("text", {{ x: c.x, y: c.y + 2.5, "text-anchor": "middle", "font-size": 6.5, "font-weight": 700, fill: "#f5f5f7" }}, g);
+        const g = el("g", {{ style: "cursor:pointer" }}, stageSvg);
+        g.addEventListener("click", () => seekTo(Math.max(0, c.tTrigger - 0.8)));
+        const ring = el("circle", {{ cx: c.x, cy: c.y, r: 16, fill: regColor[c.regime], opacity: 0 }}, g);
+        const dot = el("circle", {{ cx: c.x, cy: c.y, r: 10, fill: "#161618", stroke: regColor[c.regime], "stroke-width": 2 }}, g);
+        const txt = el("text", {{ x: c.x, y: c.y + 3.5, "text-anchor": "middle", "font-size": 9.5, "font-weight": 800, fill: "#f5f5f7" }}, g);
         txt.textContent = c.id;
+        cornerNodes[c.id] = {{ ring, dot }};
       }});
-      carDotHalo = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 10, fill: "#e8002d", opacity: 0.32 }}, mapSvg);
-      carDot = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 5.5, fill: "#e8002d", stroke: "#ffffff", "stroke-width": 2 }}, mapSvg);
+
+      // Animated Ferrari car marker
+      carPulse = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 22, fill: "#e8002d", opacity: 0.18 }}, stageSvg);
+      carGlow = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 12, fill: "#e8002d", opacity: 0.45 }}, stageSvg);
+      carCore = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 7, fill: "#e8002d", stroke: "#ffffff", "stroke-width": 2.5 }}, stageSvg);
     }}
 
-    // 2. Build Stacked Mini Time-Series SVG (Speed + Pedals + Longitudinal g)
+    // Build Left-Hand Stacked Traces SVG
     const traceSvg = document.getElementById("trace-stack");
     const TW = 350, TP = {{ l: 28, r: 8 }};
     const tx = (t) => TP.l + (t / LAP_DUR) * (TW - TP.l - TP.r);
     let playheadLine;
     {{
-      // Band 1: Speed (y: 8..72)
-      const sy = (v) => 72 - (v / 340) * 62;
+      const sy = (v) => 74 - (v / 340) * 64;
       el("text", {{ x: 2, y: 16, "font-size": 8.5, fill: "#98989d", "font-weight": 700 }}, traceSvg).textContent = "KM/H";
-      el("line", {{ x1: TP.l, y1: 72, x2: TW - TP.r, y2: 72, stroke: "#2c2c30" }}, traceSvg);
+      el("line", {{ x1: TP.l, y1: 74, x2: TW - TP.r, y2: 74, stroke: "#2c2c30" }}, traceSvg);
       corners.forEach((c) => {{
         if (c.isHeavyBraking) {{
-          el("rect", {{ x: tx(c.tTrigger), y: 8, width: Math.max(2, tx(c.tMin) - tx(c.tTrigger)), height: 64, fill: "rgba(255,69,58,0.16)" }}, traceSvg);
+          el("rect", {{ x: tx(c.tTrigger), y: 8, width: Math.max(2, tx(c.tMin) - tx(c.tTrigger)), height: 66, fill: "rgba(255,69,58,0.16)" }}, traceSvg);
         }}
       }});
       el("polyline", {{ points: samples.map((s) => `${{tx(s.t).toFixed(1)}},${{sy(s.spd).toFixed(1)}}`).join(" "), fill: "none", stroke: "#2997ff", "stroke-width": 1.8 }}, traceSvg);
 
-      // Band 2: Throttle & Brake (y: 86..136)
-      const py = (v) => 136 - (v / 105) * 48;
-      el("text", {{ x: 2, y: 94, "font-size": 8.5, fill: "#98989d", "font-weight": 700 }}, traceSvg).textContent = "PED";
-      el("line", {{ x1: TP.l, y1: 136, x2: TW - TP.r, y2: 136, stroke: "#2c2c30" }}, traceSvg);
+      const py = (v) => 140 - (v / 105) * 50;
+      el("text", {{ x: 2, y: 96, "font-size": 8.5, fill: "#98989d", "font-weight": 700 }}, traceSvg).textContent = "PED";
+      el("line", {{ x1: TP.l, y1: 140, x2: TW - TP.r, y2: 140, stroke: "#2c2c30" }}, traceSvg);
       el("polyline", {{ points: samples.map((s) => `${{tx(s.t).toFixed(1)}},${{py(s.thr).toFixed(1)}}`).join(" "), fill: "none", stroke: "#30d158", "stroke-width": 1.5 }}, traceSvg);
       el("polyline", {{ points: samples.map((s) => `${{tx(s.t).toFixed(1)}},${{py(s.brk * 100).toFixed(1)}}`).join(" "), fill: "none", stroke: "#ff453a", "stroke-width": 1.3 }}, traceSvg);
 
-      // Band 3: Longitudinal a_x (g) (y: 150..212, range -5.5..+2.2)
-      const ay = (v) => 212 - ((Math.max(-5.5, Math.min(2.2, v)) + 5.5) / 7.7) * 60;
+      const ay = (v) => 218 - ((Math.max(-5.5, Math.min(2.2, v)) + 5.5) / 7.7) * 62;
       const ay0 = ay(0);
-      el("text", {{ x: 2, y: 158, "font-size": 8.5, fill: "#98989d", "font-weight": 700 }}, traceSvg).textContent = "G";
+      el("text", {{ x: 2, y: 162, "font-size": 8.5, fill: "#98989d", "font-weight": 700 }}, traceSvg).textContent = "G";
       el("line", {{ x1: TP.l, y1: ay0, x2: TW - TP.r, y2: ay0, stroke: "#52525b", "stroke-dasharray": "2 2" }}, traceSvg);
-      el("line", {{ x1: TP.l, y1: 212, x2: TW - TP.r, y2: 212, stroke: "#2c2c30" }}, traceSvg);
+      el("line", {{ x1: TP.l, y1: 218, x2: TW - TP.r, y2: 218, stroke: "#2c2c30" }}, traceSvg);
       el("polyline", {{ points: samples.map((s) => `${{tx(s.t).toFixed(1)}},${{ay(s.ax).toFixed(1)}}`).join(" "), fill: "none", stroke: "#ffb340", "stroke-width": 1.6 }}, traceSvg);
 
-      // Time axis labels
       [0, 30, 60, 90].forEach((ts) => {{
-        const t = el("text", {{ x: tx(ts), y: 223, "text-anchor": "middle", "font-size": 8.5, fill: "#98989d" }}, traceSvg);
-        t.textContent = ts + "s";
+        el("text", {{ x: tx(ts), y: 231, "text-anchor": "middle", "font-size": 8.5, fill: "#98989d" }}, traceSvg).textContent = ts + "s";
       }});
-
-      playheadLine = el("line", {{ x1: TP.l, y1: 6, x2: TP.l, y2: 214, stroke: "#ffffff", "stroke-width": 1.8 }}, traceSvg);
+      playheadLine = el("line", {{ x1: TP.l, y1: 6, x2: TP.l, y2: 220, stroke: "#ffffff", "stroke-width": 1.8 }}, traceSvg);
 
       traceSvg.addEventListener("click", (e) => {{
         const r = traceSvg.getBoundingClientRect();
         const sx = ((e.clientX - r.left) / r.width) * TW;
         const frac = Math.max(0, Math.min(1, (sx - TP.l) / (TW - TP.l - TP.r)));
-        seekToLapTime(frac * LAP_DUR);
+        seekTo(frac * LAP_DUR);
       }});
     }}
 
-    // Quick Heavy-Braking Corner Jump Chips
+    // Corner jump chips
     const chipsDiv = document.getElementById("jump-chips");
     corners.filter((c) => c.isHeavyBraking || c.id === "10" || c.id === "15").forEach((c) => {{
       const b = document.createElement("button");
       b.type = "button";
       b.className = "chip" + (c.isHeavyBraking ? " heavy" : "");
       b.textContent = `T${{c.id}}${{c.brakeDecelG ? ' ' + c.brakeDecelG.toFixed(1) + 'g' : ''}}`;
-      b.title = `Jump to Turn ${{c.id}} (${{c.entryTrigger}}, min ${{c.minSpeedKmh}} km/h)`;
-      b.addEventListener("click", () => seekToLapTime(Math.max(0, c.tTrigger - 1.0)));
+      b.addEventListener("click", () => seekTo(Math.max(0, c.tTrigger - 1.0)));
       chipsDiv.appendChild(b);
     }});
 
-    // Render HUD from a lap time t
+    // DOM refs
     const hudClock = document.getElementById("hud-clock");
     const hudSpeed = document.getElementById("hud-speed");
     const hudDist = document.getElementById("hud-dist");
     const hudGear = document.getElementById("hud-gear");
     const hudRpm = document.getElementById("hud-rpm");
+    const hudFreq = document.getElementById("hud-freq");
     const barRpm = document.getElementById("bar-rpm");
     const hudThr = document.getElementById("hud-thr");
     const barThr = document.getElementById("bar-thr");
@@ -989,22 +1205,44 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
     const cTitle = document.getElementById("c-title");
     const cSub = document.getElementById("c-sub");
     const cStat = document.getElementById("c-stat");
+    const stageDetail = document.getElementById("stage-corner-detail");
+    const synthPill = document.getElementById("synth-status-pill");
+    const scrubber = document.getElementById("scrubber");
+    const timeLbl = document.getElementById("time-lbl");
+    const playBtn = document.getElementById("play-btn");
+    const audioBtn = document.getElementById("audio-toggle");
+    const localVideo = document.getElementById("local-video");
 
-    function renderTelemetry(lapT) {{
-      const s = sampleAt(lapT);
+    function renderFrame(t) {{
+      const s = sampleAt(t);
+
+      // Gear shift acoustic triggers
+      if (lastGear > 0 && s.gear !== lastGear && playing && activeMode === "theatre") {{
+        if (s.gear > lastGear) synth.triggerUpshift();
+        else synth.triggerDownshiftBlip();
+      }}
+      lastGear = s.gear;
+
+      // Update F1 shift LEDs (9,500 -> 12,100 rpm)
+      const litCount = Math.max(0, Math.min(15, Math.round(((s.rpm - 9500) / 2600) * 15)));
+      for (let i = 0; i < 15; i++) {{
+        ledEls[i].className = i < litCount ? (i < 5 ? "led g" : i < 10 ? "led r" : "led b") : "led";
+      }}
+
+      const f0 = Math.round((s.rpm / 60) * 3);
       hudClock.textContent = `t = ${{fmtClock(s.t)}} / {meta['lapTime']}`;
       hudSpeed.textContent = Math.round(s.spd);
       hudDist.textContent = `${{Math.round(s.d)}} m`;
       hudGear.textContent = s.gear > 0 ? s.gear : "-";
       hudRpm.textContent = `${{Math.round(s.rpm).toLocaleString()}} rpm`;
+      hudFreq.textContent = `(${{f0}} Hz V6)`;
 
-      const rpmPct = Math.max(0, Math.min(100, ((s.rpm - 4000) / 9000) * 100));
+      const rpmPct = Math.max(0, Math.min(100, ((s.rpm - 4500) / 8200) * 100));
       barRpm.style.width = `${{rpmPct}}%`;
-      barRpm.style.background = s.rpm > 11800 ? "#ff453a" : s.rpm > 10500 ? "#ffb340" : "#30d158";
+      barRpm.style.background = s.rpm > 11700 ? "#ff453a" : s.rpm > 10500 ? "#ffb340" : "#30d158";
 
-      const thrPct = Math.round(s.thr);
-      hudThr.textContent = `${{thrPct}}%`;
-      barThr.style.width = `${{thrPct}}%`;
+      hudThr.textContent = `${{Math.round(s.thr)}}%`;
+      barThr.style.width = `${{Math.round(s.thr)}}%`;
 
       hudBrkTxt.textContent = s.brk ? "1" : "0";
       hudBrk.textContent = s.brk ? "BRAKE ON" : "OFF";
@@ -1020,17 +1258,28 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
         gNeg.style.width = "0%";
       }}
 
-      // Move live car dot & vertical playhead
-      carDot.setAttribute("cx", s.x);
-      carDot.setAttribute("cy", s.y);
-      carDotHalo.setAttribute("cx", s.x);
-      carDotHalo.setAttribute("cy", s.y);
-      const px = tx(s.t);
-      playheadLine.setAttribute("x1", px);
-      playheadLine.setAttribute("x2", px);
+      // Stage animated car + 18-sample glowing comet trail
+      carCore.setAttribute("cx", s.x); carCore.setAttribute("cy", s.y);
+      carGlow.setAttribute("cx", s.x); carGlow.setAttribute("cy", s.y);
+      carPulse.setAttribute("cx", s.x); carPulse.setAttribute("cy", s.y);
+      const trailStart = Math.max(0, s.idx - 16);
+      const tPts = samples.slice(trailStart, s.idx + 1).map((p) => `${{p.x}},${{p.y}}`);
+      tPts.push(`${{s.x.toFixed(1)}},${{s.y.toFixed(1)}}`);
+      trailPath.setAttribute("points", tPts.join(" "));
 
-      // Active corner banner
+      // Playhead
+      const px = tx(s.t);
+      playheadLine.setAttribute("x1", px); playheadLine.setAttribute("x2", px);
+      scrubber.value = s.t.toFixed(2);
+      timeLbl.textContent = `${{fmtClock(s.t)}} / {meta['lapTime']}`;
+
+      // Active corner callout + stage ring highlight
       const activeC = corners.find((c) => s.t >= c.tStart && s.t <= c.tEnd);
+      Object.entries(cornerNodes).forEach(([cid, nodes]) => {{
+        const on = activeC && activeC.id === cid;
+        nodes.ring.setAttribute("opacity", on ? "0.35" : "0");
+        nodes.dot.setAttribute("r", on ? "12" : "10");
+      }});
       if (activeC) {{
         cBanner.className = `corner-banner ${{activeC.regime}}`;
         cTitle.textContent = `Turn ${{activeC.id}} · ${{activeC.regime.toUpperCase()}} (${{activeC.entryTrigger}})`;
@@ -1038,194 +1287,145 @@ def _render_overlay_html(payload: dict[str, Any]) -> str:
         const bStr = activeC.brakeDecelG !== null ? `${{activeC.brakeDecelG.toFixed(2)}}g brk` : "";
         const eStr = activeC.exitAccelG !== null ? `+${{activeC.exitAccelG.toFixed(2)}}g exit` : "";
         cStat.innerHTML = `<div style="color:var(--slow)">${{bStr}}</div><div style="color:var(--fast)">${{eStr}}</div>`;
+        stageDetail.textContent = `Turn ${{activeC.id}} (${{activeC.entryTrigger}}) · Min ${{activeC.minSpeedKmh}} km/h ${{bStr ? '· ' + bStr : ''}} ${{eStr ? '· ' + eStr : ''}}`;
       }} else {{
         cBanner.className = "corner-banner";
         cTitle.textContent = s.spd > 275 ? "Full-Throttle Straight" : "Transition / Approach";
         cSub.textContent = `Lap progress ${{(s.t / LAP_DUR * 100).toFixed(0)}}%`;
         cStat.innerHTML = "";
+        stageDetail.textContent = `${{Math.round(s.spd)}} km/h · Gear ${{s.gear}} · ${{Math.round(s.rpm).toLocaleString()}} rpm · ${{s.brk ? 'BRAKE ON' : Math.round(s.thr) + '% Throttle'}}`;
       }}
+
+      // Drive real-time V6 audio synth
+      const synthActive = activeMode === "theatre" && playing && audioEnabled;
+      synth.update(s, synthActive, playbackRate);
+      synthPill.textContent = synthActive
+        ? `V6 Synth LIVE · ${{f0}} Hz`
+        : audioEnabled ? "V6 Synth · Ready" : "V6 Synth · Muted";
+      synthPill.className = synthActive ? "synth-pill live tabular" : "synth-pill tabular";
     }}
 
-    // Playback source switching & seeking
-    const localVideo = document.getElementById("local-video");
-    const fallbackOverlay = document.getElementById("fallback-overlay");
-    const simBar = document.getElementById("sim-bar");
-    const simScrub = document.getElementById("sim-scrub");
-    const simTimeLbl = document.getElementById("sim-time-lbl");
-    const simPlayBtn = document.getElementById("sim-play");
-    const offsetInput = document.getElementById("offset-input");
-
-    function setMode(next) {{
-      activeMode = next;
-      ["yt", "local", "sim"].forEach((m) => {{
-        document.getElementById("mode-" + m).classList.toggle("active", m === next);
-      }});
-      const ytEl = document.getElementById("yt-player");
-      ytEl.style.display = next === "yt" ? "block" : "none";
-      localVideo.style.display = next === "local" ? "block" : "none";
-      simBar.classList.toggle("show", next === "sim");
-      if (next === "sim") {{
-        fallbackOverlay.classList.add("show");
-        document.getElementById("fb-title").textContent = "Standalone 60fps Telemetry Replay Active";
-        document.getElementById("fb-desc").textContent =
-          "Use Play/Pause, slow-motion speed controls (0.25× / 0.5× / 1×), or click any corner on the left-hand traces to inspect Leclerc's pole lap frame-by-frame.";
-      }} else if (next === "local") {{
-        fallbackOverlay.classList.remove("show");
-        if (!localVideo.src) document.getElementById("file-input").click();
-      }} else {{
-        fallbackOverlay.classList.remove("show");
+    function togglePlay() {{
+      if (activeMode === "local") {{
+        if (localVideo.paused) localVideo.play().catch(() => {{}});
+        else localVideo.pause();
+        return;
       }}
+      synth.init();
+      playing = !playing;
+      playBtn.textContent = playing ? "❚❚ Pause" : "▶ Play with V6 Synth";
+      if (!playing) synth.update(sampleAt(lapTime), false, playbackRate);
     }}
 
-    function getCurrentVideoTime() {{
-      if (activeMode === "yt" && ytPlayer && ytReady && typeof ytPlayer.getCurrentTime === "function") {{
-        return ytPlayer.getCurrentTime();
-      }}
-      if (activeMode === "local") return localVideo.currentTime || 0;
-      return simLapTime + lapOffsetSec;
-    }}
-
-    function seekToLapTime(lapT) {{
-      const clamped = Math.max(0, Math.min(LAP_DUR, lapT));
-      if (activeMode === "yt" && ytPlayer && ytReady && typeof ytPlayer.seekTo === "function") {{
-        ytPlayer.seekTo(Math.max(0, clamped + lapOffsetSec), true);
-      }} else if (activeMode === "local" && localVideo.src) {{
+    function seekTo(t) {{
+      const clamped = Math.max(0, Math.min(LAP_DUR, t));
+      if (activeMode === "local" && localVideo.src) {{
         localVideo.currentTime = Math.max(0, clamped + lapOffsetSec);
       }} else {{
-        simLapTime = clamped;
-        simScrub.value = clamped;
+        lapTime = clamped;
       }}
-      renderTelemetry(clamped);
+      renderFrame(clamped);
     }}
 
-    function setOffset(val) {{
-      lapOffsetSec = Math.round(val * 100) / 100;
-      offsetInput.value = lapOffsetSec.toFixed(1);
-    }}
+    // Controls wiring
+    playBtn.addEventListener("click", togglePlay);
+    document.getElementById("reset-btn").addEventListener("click", () => {{
+      lapTime = 0;
+      seekTo(0);
+    }});
+    audioBtn.addEventListener("click", () => {{
+      synth.init();
+      audioEnabled = !audioEnabled;
+      audioBtn.textContent = audioEnabled ? "🔊 Synth Audio: ON" : "🔇 Synth Audio: OFF";
+      audioBtn.className = audioEnabled ? "btn audio-on" : "btn";
+      if (!audioEnabled) synth.update(sampleAt(lapTime), false, playbackRate);
+    }});
+    scrubber.addEventListener("input", () => seekTo(parseFloat(scrubber.value) || 0));
 
-    document.getElementById("mode-yt").addEventListener("click", () => setMode("yt"));
-    document.getElementById("mode-local").addEventListener("click", () => setMode("local"));
-    document.getElementById("mode-sim").addEventListener("click", () => setMode("sim"));
-    document.getElementById("fb-sim-btn").addEventListener("click", () => {{ setMode("sim"); simPlaying = true; simPlayBtn.textContent = "❚❚ Pause"; }});
-    document.getElementById("fb-local-btn").addEventListener("click", () => {{ setMode("local"); document.getElementById("file-input").click(); }});
+    document.querySelectorAll(".rate-btn").forEach((b) => {{
+      b.addEventListener("click", () => {{
+        playbackRate = parseFloat(b.dataset.rate) || 1;
+        localVideo.playbackRate = playbackRate;
+        document.querySelectorAll(".rate-btn").forEach((x) => x.classList.remove("primary"));
+        b.classList.add("primary");
+      }});
+    }});
+
+    // Mixer sliders
+    ["master", "exhaust", "turbo", "wind"].forEach((k) => {{
+      const inp = document.getElementById("mix-" + k);
+      const lbl = document.getElementById("val-" + k);
+      inp.addEventListener("input", () => {{
+        mix[k] = parseFloat(inp.value);
+        lbl.textContent = Math.round(mix[k] * 100) + "%";
+      }});
+    }});
+
+    // Stage mode switching (Telemetry Theatre vs Local Video)
+    const stageOverlayIds = ["stage-map", "stage-overlay-tl", "stage-overlay-tr", "stage-legend"];
+    const syncRow = document.getElementById("sync-row");
+    function setStageMode(m) {{
+      activeMode = m;
+      document.getElementById("mode-theatre").classList.toggle("active", m === "theatre");
+      document.getElementById("mode-local").classList.toggle("active", m === "local");
+      stageOverlayIds.forEach((id) => {{
+        document.getElementById(id).style.display = m === "theatre" ? "" : "none";
+      }});
+      localVideo.style.display = m === "local" ? "block" : "none";
+      syncRow.classList.toggle("show", m === "local");
+      if (m === "local") {{
+        playing = false;
+        playBtn.textContent = "▶ Play / Pause Video";
+        synth.update(sampleAt(lapTime), false, playbackRate);
+        if (!localVideo.src) document.getElementById("file-input").click();
+      }} else {{
+        playBtn.textContent = playing ? "❚❚ Pause" : "▶ Play with V6 Synth";
+      }}
+    }}
+    document.getElementById("mode-theatre").addEventListener("click", () => setStageMode("theatre"));
+    document.getElementById("mode-local").addEventListener("click", () => setStageMode("local"));
     document.getElementById("pick-file-btn").addEventListener("click", () => document.getElementById("file-input").click());
-
-    // Drag-and-drop local video directly onto the 16:9 stage
-    const shell = document.getElementById("video-shell");
-    shell.addEventListener("dragover", (e) => {{ e.preventDefault(); shell.style.borderColor = "#2997ff"; }});
-    shell.addEventListener("dragleave", () => {{ shell.style.borderColor = "var(--border)"; }});
-    shell.addEventListener("drop", (e) => {{
-      e.preventDefault();
-      shell.style.borderColor = "var(--border)";
-      const file = e.dataTransfer?.files?.[0];
-      if (!file) return;
-      localVideo.src = URL.createObjectURL(file);
-      setMode("local");
-      localVideo.play().catch(() => {{}});
-    }});
-
-    // Allow pasting any embeddable YouTube URL or 11-char ID
-    document.getElementById("custom-yt-load").addEventListener("click", () => {{
-      const raw = (document.getElementById("custom-yt-input").value || "").trim();
-      const match = raw.match(/(?:v=|youtu\\.be\\/|embed\\/)([A-Za-z0-9_-]{{11}})/) || raw.match(/^([A-Za-z0-9_-]{{11}})$/);
-      if (!match) return;
-      fallbackOverlay.classList.remove("show");
-      setMode("yt");
-      if (ytPlayer && ytReady && typeof ytPlayer.loadVideoById === "function") {{
-        ytPlayer.loadVideoById(match[1]);
-      }}
-    }});
-
     document.getElementById("file-input").addEventListener("change", (e) => {{
       const file = e.target.files?.[0];
       if (!file) return;
       localVideo.src = URL.createObjectURL(file);
-      setMode("local");
+      setStageMode("local");
       localVideo.play().catch(() => {{}});
     }});
 
+    const offsetInp = document.getElementById("offset-input");
+    const setOffset = (v) => {{ lapOffsetSec = Math.round(v * 100) / 100; offsetInp.value = lapOffsetSec.toFixed(1); }};
     document.getElementById("nudge-m05").addEventListener("click", () => setOffset(lapOffsetSec - 0.5));
     document.getElementById("nudge-m01").addEventListener("click", () => setOffset(lapOffsetSec - 0.1));
     document.getElementById("nudge-p01").addEventListener("click", () => setOffset(lapOffsetSec + 0.1));
     document.getElementById("nudge-p05").addEventListener("click", () => setOffset(lapOffsetSec + 0.5));
-    offsetInput.addEventListener("change", () => setOffset(parseFloat(offsetInput.value) || 0));
-    document.getElementById("mark-sf-btn").addEventListener("click", () => {{
-      const vt = getCurrentVideoTime();
-      setOffset(vt);
-      renderTelemetry(0);
-    }});
+    offsetInp.addEventListener("change", () => setOffset(parseFloat(offsetInp.value) || 0));
+    document.getElementById("mark-sf-btn").addEventListener("click", () => setOffset(localVideo.currentTime || 0));
 
-    // Standalone Replay controls
-    simPlayBtn.addEventListener("click", () => {{
-      simPlaying = !simPlaying;
-      simPlayBtn.textContent = simPlaying ? "❚❚ Pause" : "▶ Play Lap";
-    }});
-    document.getElementById("sim-reset").addEventListener("click", () => {{
-      simLapTime = 0;
-      simScrub.value = 0;
-      renderTelemetry(0);
-    }});
-    simScrub.addEventListener("input", () => {{
-      simLapTime = parseFloat(simScrub.value) || 0;
-      renderTelemetry(simLapTime);
-    }});
-    document.querySelectorAll(".sim-rate").forEach((btn) => {{
-      btn.addEventListener("click", () => {{
-        simRate = parseFloat(btn.dataset.rate) || 1;
-        document.querySelectorAll(".sim-rate").forEach((b) => b.classList.remove("primary"));
-        btn.classList.add("primary");
-      }});
-    }});
-
-    // YouTube IFrame Player API bootstrap
-    window.onYouTubeIframeAPIReady = function () {{
-      const playerVars = {{ rel: 0, modestbranding: 1, playsinline: 1 }};
-      if (window.location.protocol.startsWith("http")) {{
-        playerVars.origin = window.location.origin;
+    // Spacebar Play/Pause shortcut
+    window.addEventListener("keydown", (e) => {{
+      if (e.code === "Space" && e.target.tagName !== "INPUT" && e.target.tagName !== "BUTTON") {{
+        e.preventDefault();
+        togglePlay();
       }}
-      ytPlayer = new YT.Player("yt-player", {{
-        videoId: YT_ID,
-        width: "100%",
-        height: "100%",
-        playerVars,
-        events: {{
-          onReady: () => {{ ytReady = true; }},
-          onError: (evt) => {{
-            // 101 / 150 = owner disabled third-party embedding (common on F1 official channel)
-            if (evt.data === 101 || evt.data === 150 || evt.data === 153) {{
-              fallbackOverlay.classList.add("show");
-            }}
-          }},
-        }},
-      }});
-    }};
-    (function loadYT() {{
-      const tag = document.createElement("script");
-      tag.src = "https://www.youtube.com/iframe_api";
-      document.head.appendChild(tag);
-    }})();
+    }});
 
-    // 60fps Sync Loop
+    // 60fps loop
     function tick(now) {{
-      const dt = Math.min(0.1, (now - lastRafTs) / 1000);
-      lastRafTs = now;
-      if (activeMode === "yt" && ytPlayer && ytReady && typeof ytPlayer.getCurrentTime === "function") {{
-        const vt = ytPlayer.getCurrentTime();
-        renderTelemetry(vt - lapOffsetSec);
-      }} else if (activeMode === "local") {{
-        renderTelemetry((localVideo.currentTime || 0) - lapOffsetSec);
-      }} else if (activeMode === "sim") {{
-        if (simPlaying) {{
-          simLapTime += dt * simRate;
-          if (simLapTime >= LAP_DUR) {{ simLapTime = 0; }}
-          simScrub.value = simLapTime.toFixed(2);
+      const dt = Math.min(0.1, (now - lastRaf) / 1000);
+      lastRaf = now;
+      if (activeMode === "theatre") {{
+        if (playing) {{
+          lapTime += dt * playbackRate;
+          if (lapTime >= LAP_DUR) lapTime = 0;
         }}
-        simTimeLbl.textContent = `${{fmtClock(simLapTime)}} / {meta['lapTime']}`;
-        renderTelemetry(simLapTime);
+        renderFrame(lapTime);
+      }} else {{
+        renderFrame((localVideo.currentTime || 0) - lapOffsetSec);
       }}
       requestAnimationFrame(tick);
     }}
-    renderTelemetry(0);
+    renderFrame(0);
     requestAnimationFrame(tick);
   </script>
 </body>
