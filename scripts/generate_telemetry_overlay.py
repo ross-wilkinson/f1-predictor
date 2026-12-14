@@ -368,13 +368,17 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
   <style>
     :root {{
       --bg: #000000;
-      --rail: #0d0d0f;
-      --card: #161618;
-      --subtle: #1f1f23;
-      --border: #2c2c30;
+      --rail: #0b0b0e;
+      --card: #141417;
+      --elevated: #1c1c21;
+      --subtle: #202026;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
       --ink: #f5f5f7;
       --muted: #98989d;
+      --muted-2: #6e6e73;
       --accent: #2997ff;
+      --apple-blue: #0071e3;
       --ferrari: #e8002d;
       --slow: #ff453a;
       --med: #ffb340;
@@ -389,38 +393,40 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       color: var(--ink);
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
     }}
     .tabular {{ font-variant-numeric: tabular-nums; }}
 
-    /* Top header */
+    /* Top Navigation Bar (Apple HIG Frosted Bar) */
     .topbar {{
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 10px 18px;
-      background: rgba(13, 13, 15, 0.92);
+      padding: 10px 20px;
+      background: rgba(11, 11, 14, 0.88);
       border-bottom: 1px solid var(--border);
       position: sticky;
       top: 0;
       z-index: 30;
-      backdrop-filter: blur(14px);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
     }}
     .brand {{
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 11px;
       font-size: 14px;
       font-weight: 700;
       letter-spacing: -0.015em;
     }}
-    .brand-bar {{ width: 4px; height: 22px; border-radius: 3px; background: var(--ferrari); }}
-    .brand-sub {{ font-size: 12px; font-weight: 500; color: var(--muted); }}
+    .brand-bar {{ width: 4px; height: 24px; border-radius: 99px; background: var(--ferrari); box-shadow: 0 0 10px rgba(232, 0, 45, 0.55); }}
+    .brand-sub {{ font-size: 11.5px; font-weight: 500; color: var(--muted); margin-top: 1px; }}
     .controls {{ display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }}
     .seg {{
       display: inline-flex;
-      background: var(--subtle);
+      background: var(--elevated);
       border: 1px solid var(--border);
       border-radius: 999px;
       padding: 2px;
@@ -434,49 +440,59 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       padding: 5px 12px;
       border-radius: 999px;
       cursor: pointer;
+      transition: background 140ms ease, color 140ms ease;
     }}
-    .seg button.active {{ background: #0071e3; color: #fff; }}
+    .seg button.active {{ background: var(--apple-blue); color: #fff; }}
     .btn {{
       border: 1px solid var(--border);
-      background: var(--subtle);
+      background: var(--elevated);
       color: var(--ink);
       font-size: 12px;
       font-weight: 600;
-      padding: 6px 11px;
-      border-radius: 9px;
+      padding: 6px 12px;
+      border-radius: 999px;
       cursor: pointer;
+      transition: border-color 140ms ease, background 140ms ease, transform 80ms ease;
     }}
-    .btn:hover {{ border-color: var(--accent); }}
-    .btn.primary {{ background: #0071e3; border-color: #0071e3; color: #fff; }}
-    .btn.primary:hover {{ background: #0077ed; }}
-    .btn.audio-on {{ background: rgba(48, 209, 88, 0.16); border-color: var(--fast); color: var(--fast); }}
+    .btn:hover {{ border-color: var(--border-strong); background: #26262d; }}
+    .btn:active {{ transform: scale(0.98); }}
+    .btn.primary {{ background: var(--apple-blue); border-color: var(--apple-blue); color: #fff; }}
+    .btn.primary:hover {{ background: #0077ed; border-color: #0077ed; }}
+    .btn.sound-on {{
+      background: rgba(48, 209, 88, 0.14);
+      border-color: rgba(48, 209, 88, 0.45);
+      color: var(--fast);
+    }}
+    .btn.sound-on:hover {{ background: rgba(48, 209, 88, 0.22); }}
 
-    /* Cockpit layout: Left Telemetry Rail + Right 16:9 Stage */
+    /* Cockpit Layout: Left Halo Dashboard Rail + Right Circuit & Full-Width Traces */
     .cockpit {{
       display: grid;
-      grid-template-columns: 376px minmax(0, 1fr);
-      min-height: calc(100vh - 53px);
+      grid-template-columns: 396px minmax(0, 1fr);
+      min-height: calc(100vh - 55px);
     }}
-    @media (max-width: 1040px) {{
+    @media (max-width: 1080px) {{
       .cockpit {{ grid-template-columns: 1fr; }}
     }}
 
+    /* LEFT RAIL — F1 HALO BROADCAST COCKPIT (APPLE HIG) */
     .rail {{
       background: var(--rail);
       border-right: 1px solid var(--border);
-      padding: 12px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 12px;
     }}
-    @media (max-width: 1040px) {{
+    @media (max-width: 1080px) {{
       .rail {{ border-right: 0; border-top: 1px solid var(--border); order: 2; }}
     }}
     .panel {{
-      background: var(--card);
+      background: linear-gradient(180deg, rgba(28, 28, 33, 0.85) 0%, rgba(19, 19, 23, 0.96) 100%);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 13px;
+      border-radius: 18px;
+      padding: 14px 15px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.04);
     }}
     .panel-title {{
       display: flex;
@@ -484,133 +500,318 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       align-items: center;
       font-size: 10px;
       font-weight: 700;
-      letter-spacing: 0.11em;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--muted);
-      margin-bottom: 8px;
+      margin-bottom: 10px;
     }}
 
-    /* F1 Steering-Wheel Shift LEDs */
+    /* 15 F1 Steering-Wheel RPM Shift LEDs */
     .leds {{
       display: grid;
       grid-template-columns: repeat(15, 1fr);
       gap: 4px;
-      margin-bottom: 10px;
+      margin-bottom: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.36);
+      border: 1px solid rgba(255, 255, 255, 0.05);
     }}
     .led {{
-      height: 7px;
+      height: 6px;
       border-radius: 999px;
-      background: #232327;
-      transition: background 35ms linear, box-shadow 35ms linear;
+      background: #25252b;
+      transition: background 30ms linear, box-shadow 30ms linear;
     }}
-    .led.g {{ background: #30d158; box-shadow: 0 0 8px rgba(48, 209, 88, 0.7); }}
-    .led.r {{ background: #ff453a; box-shadow: 0 0 8px rgba(255, 69, 58, 0.75); }}
-    .led.b {{ background: #2997ff; box-shadow: 0 0 10px rgba(41, 151, 255, 0.9); }}
+    .led.g {{ background: #30d158; box-shadow: 0 0 8px rgba(48, 209, 88, 0.8); }}
+    .led.r {{ background: #ff453a; box-shadow: 0 0 9px rgba(255, 69, 58, 0.85); }}
+    .led.b {{ background: #2997ff; box-shadow: 0 0 11px rgba(41, 151, 255, 0.95); }}
 
-    .hud-top {{
-      display: grid;
-      grid-template-columns: 1fr auto;
-      align-items: center;
-      gap: 10px;
+    /* Hero 240° F1 Halo Arc Gauge */
+    .halo-wrap {{
+      position: relative;
+      width: 100%;
+      margin: 2px auto 6px;
     }}
-    .speed-val {{ font-size: 46px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; }}
-    .speed-unit {{ font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 4px; }}
-    .gear-box {{
-      width: 60px;
-      height: 60px;
-      border-radius: 13px;
-      background: var(--subtle);
-      border: 1px solid var(--border);
+    .halo-svg {{
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+    }}
+
+    /* Sequential 1-8 Gear Ladder */
+    .gear-ladder-wrap {{
+      margin-top: 4px;
+    }}
+    .gear-ladder-meta {{
       display: flex;
-      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }}
+    .gear-ladder {{
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 5px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+    }}
+    .gear-cell {{
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
       align-items: center;
       justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted-2);
+      background: transparent;
+      transition: background 55ms ease, color 55ms ease, box-shadow 55ms ease, transform 55ms ease;
     }}
-    .gear-lbl {{ font-size: 9px; font-weight: 700; color: var(--muted); letter-spacing: 0.08em; }}
-    .gear-num {{ font-size: 28px; font-weight: 800; line-height: 1.05; color: var(--accent); }}
+    .gear-cell.active {{
+      background: var(--ferrari);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 800;
+      box-shadow: 0 0 14px rgba(232, 0, 45, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }}
 
-    .rpm-row {{ margin-top: 8px; }}
-    .rpm-meta {{ display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }}
-    .bar-track {{ height: 7px; width: 100%; border-radius: 999px; background: var(--subtle); overflow: hidden; }}
-    .bar-fill {{ height: 100%; border-radius: 999px; }}
-
-    .pedal-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }}
-    .pedal-lbl {{ display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; margin-bottom: 4px; }}
-    .brake-pill {{
+    /* Side-by-Side Throttle & Brake Readout Tiles */
+    .pedal-tiles {{
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }}
+    .pedal-tile {{
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 11px;
+    }}
+    .pedal-head {{
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }}
+    .pedal-val {{
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }}
+    .bar-track {{
+      height: 7px;
+      width: 100%;
+      border-radius: 999px;
+      background: #25252b;
+      overflow: hidden;
+    }}
+    .bar-fill {{
+      height: 100%;
+      border-radius: 999px;
+      transition: width 35ms linear;
+    }}
+    .brake-status {{
       height: 22px;
       border-radius: 7px;
-      background: var(--subtle);
+      background: #202026;
       border: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 800;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      transition: all 45ms ease;
+    }}
+    .brake-status.on {{
+      background: rgba(255, 69, 58, 0.24);
+      border-color: rgba(255, 69, 58, 0.78);
+      color: #ff6961;
+      box-shadow: 0 0 14px rgba(255, 69, 58, 0.4);
+    }}
+
+    /* Centered Symmetrical Longitudinal G-Force Card (-5.5g <- 0g -> +5.5g) */
+    .g-hero-row {{
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }}
+    .g-big {{
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }}
+    .g-state {{
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
       color: var(--muted);
     }}
-    .brake-pill.on {{
-      background: rgba(255, 69, 58, 0.28);
-      border-color: var(--slow);
+    .g-state.braking {{
+      border-color: rgba(255, 69, 58, 0.55);
+      background: rgba(255, 69, 58, 0.16);
       color: #ff6961;
-      box-shadow: 0 0 14px rgba(255, 69, 58, 0.45);
+    }}
+    .g-state.accel {{
+      border-color: rgba(48, 209, 88, 0.5);
+      background: rgba(48, 209, 88, 0.14);
+      color: var(--fast);
+    }}
+    .g-meter-track {{
+      position: relative;
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.48);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }}
+    /* Subtle symmetrical quarter guide ticks at -2.75g (25%) and +2.75g (75%) */
+    .g-tick-q1, .g-tick-q3 {{
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.1);
+      pointer-events: none;
+    }}
+    .g-tick-q1 {{ left: 25%; }}
+    .g-tick-q3 {{ left: 75%; }}
+    /* Exact 50% centered 0g zero-axis hairline */
+    .g-zero {{
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      transform: translateX(-1px);
+      background: rgba(245, 245, 247, 0.85);
+      z-index: 3;
+    }}
+    .g-fill-neg {{
+      position: absolute;
+      right: 50%;
+      top: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, #ff453a 0%, #ff6961 100%);
+      border-radius: 999px 0 0 999px;
+      box-shadow: 0 0 12px rgba(255, 69, 58, 0.45);
+      z-index: 2;
+    }}
+    .g-fill-pos {{
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, #30d158 0%, #5ee07c 100%);
+      border-radius: 0 999px 999px 0;
+      box-shadow: 0 0 12px rgba(48, 209, 88, 0.4);
+      z-index: 2;
+    }}
+    .g-axis-labels {{
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-top: 6px;
+    }}
+    .g-axis-labels span:nth-child(2) {{
+      color: var(--ink);
+      font-weight: 800;
+      text-align: center;
+    }}
+    .g-axis-labels span:nth-child(3) {{
+      text-align: right;
+    }}
+    .g-peaks {{
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
     }}
 
-    .g-wrap {{ margin-top: 10px; }}
-    .g-track {{ position: relative; height: 10px; border-radius: 999px; background: var(--subtle); overflow: hidden; }}
-    .g-zero {{ position: absolute; left: 72%; top: 0; bottom: 0; width: 1.5px; background: var(--muted); }}
-    .g-fill-neg {{ position: absolute; right: 28%; top: 0; bottom: 0; background: var(--slow); }}
-    .g-fill-pos {{ position: absolute; left: 72%; top: 0; bottom: 0; background: var(--fast); }}
-
+    /* Active Corner Telemetry + Lap Distance Card */
     .corner-banner {{
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--subtle);
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 13px;
+      background: rgba(0, 0, 0, 0.3);
       border: 1px solid var(--border);
+      transition: border-color 120ms ease, background 120ms ease;
     }}
-    .corner-banner.slow {{ border-color: rgba(255, 69, 58, 0.55); background: rgba(255, 69, 58, 0.11); }}
-    .corner-banner.medium {{ border-color: rgba(255, 179, 64, 0.55); background: rgba(255, 179, 64, 0.11); }}
-    .corner-banner.fast {{ border-color: rgba(48, 209, 88, 0.55); background: rgba(48, 209, 88, 0.11); }}
-    .corner-title {{ font-size: 13px; font-weight: 800; }}
-    .corner-sub {{ font-size: 11px; color: var(--muted); margin-top: 2px; }}
-    .corner-stat {{ text-align: right; font-size: 11.5px; font-weight: 700; white-space: nowrap; }}
+    .corner-banner.slow {{ border-color: rgba(255, 69, 58, 0.55); background: rgba(255, 69, 58, 0.12); }}
+    .corner-banner.medium {{ border-color: rgba(255, 179, 64, 0.55); background: rgba(255, 179, 64, 0.12); }}
+    .corner-banner.fast {{ border-color: rgba(48, 209, 88, 0.55); background: rgba(48, 209, 88, 0.12); }}
+    .corner-title {{ font-size: 13.5px; font-weight: 800; letter-spacing: -0.01em; }}
+    .corner-sub {{ font-size: 11.5px; color: var(--muted); margin-top: 2px; }}
+    .corner-stat {{ text-align: right; font-size: 11.5px; font-weight: 700; white-space: nowrap; line-height: 1.35; }}
 
-    svg.trace {{ width: 100%; height: auto; display: block; cursor: pointer; user-select: none; }}
-    .jump-chips {{ display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }}
-    .chip {{
-      border: 1px solid var(--border);
-      background: var(--subtle);
-      color: var(--ink);
-      font-size: 10.5px;
-      font-weight: 700;
-      padding: 3px 7px;
-      border-radius: 7px;
-      cursor: pointer;
+    .lap-progress {{
+      margin-top: 11px;
     }}
-    .chip:hover {{ border-color: var(--accent); color: var(--accent); }}
-    .chip.heavy {{ border-color: rgba(255, 69, 58, 0.45); }}
+    .lap-progress-meta {{
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }}
 
-    /* Right Main Stage */
+    /* RIGHT MAIN COLUMN: CIRCUIT THEATRE + SLIM TRANSPORT + WIDE TRACES */
     .stage-col {{
       display: flex;
       flex-direction: column;
-      padding: 14px 18px;
+      padding: 14px 18px 18px;
       gap: 12px;
-      background: radial-gradient(circle at 75% 15%, rgba(232, 0, 45, 0.08), transparent 46%);
+      background: radial-gradient(circle at 78% 12%, rgba(232, 0, 45, 0.08), transparent 44%);
+      min-width: 0;
     }}
     .theatre-box {{
       position: relative;
       width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #09090b;
+      aspect-ratio: 16 / 6.7;
+      max-height: 368px;
+      background: #08080a;
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 18px;
       overflow: hidden;
       box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    }}
+    .theatre-box.video-mode {{
+      aspect-ratio: 16 / 9;
+      max-height: 520px;
     }}
     .theatre-box svg {{ width: 100%; height: 100%; display: block; }}
     .theatre-box video {{ width: 100%; height: 100%; display: none; background: #000; }}
@@ -622,11 +823,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       pointer-events: none;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }}
     .stage-eyebrow {{ font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }}
-    .stage-heading {{ font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }}
-    .stage-sub {{ font-size: 12px; color: var(--muted); }}
+    .stage-heading {{ font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }}
+    .stage-sub {{ font-size: 12px; color: var(--muted); max-width: 560px; }}
 
     .stage-overlay-tr {{
       position: absolute;
@@ -639,17 +840,18 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     .synth-pill {{
       font-size: 11px;
       font-weight: 700;
-      padding: 4px 10px;
+      padding: 4px 11px;
       border-radius: 999px;
-      background: rgba(22, 22, 24, 0.85);
+      background: rgba(20, 20, 24, 0.85);
       border: 1px solid var(--border);
       color: var(--muted);
+      backdrop-filter: blur(8px);
     }}
     .synth-pill.live {{ border-color: rgba(48, 209, 88, 0.55); color: var(--fast); }}
 
     .stage-legend {{
       position: absolute;
-      bottom: 12px;
+      bottom: 11px;
       left: 16px;
       right: 16px;
       display: flex;
@@ -662,15 +864,15 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     }}
     .dot {{ display: inline-block; width: 8px; height: 8px; border-radius: 999px; margin-right: 5px; vertical-align: middle; }}
 
-    /* Transport + Audio Synth Mixer Bar */
+    /* Slim Transport Bar (NO Audio Tuning Mixer UI) */
     .transport-card {{
-      background: var(--card);
+      background: linear-gradient(180deg, rgba(26, 26, 31, 0.88) 0%, rgba(19, 19, 23, 0.96) 100%);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
+      border-radius: 16px;
+      padding: 11px 15px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 9px;
     }}
     .transport-row {{
       display: flex;
@@ -679,28 +881,9 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       justify-content: space-between;
       gap: 10px;
     }}
-    .group {{ display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }}
-    .scrubber {{ width: 100%; accent-color: #0071e3; cursor: pointer; }}
+    .group {{ display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }}
+    .scrubber {{ width: 100%; accent-color: var(--apple-blue); cursor: pointer; margin: 0; }}
 
-    .mixer-grid {{
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
-    }}
-    @media (max-width: 720px) {{
-      .mixer-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
-    }}
-    .mix-item label {{
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }}
-    .mix-item input[type="range"] {{ width: 100%; accent-color: #2997ff; cursor: pointer; }}
     .sync-row {{
       display: none;
       flex-wrap: wrap;
@@ -723,6 +906,89 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       font-weight: 700;
       text-align: right;
     }}
+
+    /* Full-Width Time-Series Traces Panel Under Circuit Map */
+    .traces-card {{
+      background: linear-gradient(180deg, rgba(24, 24, 29, 0.9) 0%, rgba(16, 16, 20, 0.98) 100%);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 13px 16px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }}
+    .traces-header {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }}
+    .traces-title {{
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }}
+    .traces-legend {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      font-size: 11px;
+      color: var(--muted);
+    }}
+    svg.trace {{
+      width: 100%;
+      height: auto;
+      display: block;
+      cursor: pointer;
+      user-select: none;
+    }}
+    .jump-bar {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }}
+    .jump-lbl {{
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-right: 4px;
+    }}
+    .chip {{
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--ink);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+    }}
+    .chip:hover {{ border-color: var(--accent); color: var(--accent); background: rgba(41, 151, 255, 0.1); }}
+    .chip.heavy {{ border-color: rgba(255, 69, 58, 0.42); }}
+
+    @media (max-width: 640px) {{
+      .topbar {{ padding: 10px 14px; }}
+      .rail {{ padding: 12px; }}
+      .stage-col {{ padding: 12px; }}
+      .theatre-box {{ aspect-ratio: 16 / 12.2; max-height: none; }}
+      .theatre-box svg {{ padding: 48px 4px 32px; }}
+      .stage-overlay-tl {{ max-width: calc(100% - 135px); }}
+      .stage-eyebrow {{ font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
+      .stage-heading {{ font-size: 13.5px; }}
+      .stage-sub {{ display: none; }}
+      .stage-legend {{ font-size: 10px; bottom: 8px; }}
+      .stage-legend > span:last-child {{ display: none; }}
+    }}
   </style>
 </head>
 <body>
@@ -731,118 +997,172 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       <span class="brand-bar"></span>
       <div>
         <div>{meta['driver']} · {meta['year']} {meta['eventName']} Pole Lap ({meta['lapTime']})</div>
-        <div class="brand-sub">{meta['team']} · {meta['compound']} · Real Telemetry + Web Audio 1.6L V6-Hybrid Synth</div>
+        <div class="brand-sub">{meta['team']} · {meta['compound']} · Halo Telemetry + Ferrari 066/7 V6-Hybrid Synth</div>
       </div>
     </div>
     <div class="controls">
       <div class="seg" role="radiogroup" aria-label="Visual stage mode">
-        <button type="button" id="mode-theatre" class="active">Telemetry Theatre + V6 Synth</button>
+        <button type="button" id="mode-theatre" class="active">Telemetry Theatre</button>
         <button type="button" id="mode-local">Local Video Sync</button>
       </div>
       <a class="btn" href="https://www.youtube.com/watch?v={meta['youtubeId']}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
-        Compare Real Clip on YouTube ↗
+        Compare on YouTube ↗
       </a>
       <a class="btn" href="http://127.0.0.1:5174/" style="text-decoration:none">← Main App</a>
     </div>
   </header>
 
   <main class="cockpit">
-    <!-- LEFT-HAND LIVE TELEMETRY PANEL -->
-    <aside class="rail" aria-label="Time-synced telemetry panel">
+    <!-- LEFT-HAND F1 HALO BROADCAST TELEMETRY COCKPIT -->
+    <aside class="rail" aria-label="F1 Halo live telemetry cockpit">
       <section class="panel">
         <div class="panel-title">
-          <span>Live Car Telemetry</span>
-          <span class="tabular" id="hud-clock">t = 0:00.00 / {meta['lapTime']}</span>
+          <span>F1 Halo Telemetry</span>
+          <span class="tabular" id="hud-clock">0:00.00 / {meta['lapTime']}</span>
         </div>
 
-        <!-- 15 F1 Steering-Wheel RPM Shift LEDs -->
+        <!-- 15 Steering-Wheel RPM Shift LEDs -->
         <div class="leds" id="rpm-leds" aria-label="RPM shift lights"></div>
 
-        <div class="hud-top">
-          <div>
-            <span class="speed-val tabular" id="hud-speed">0</span>
-            <span class="speed-unit">km/h</span>
-            <div style="font-size:11px;color:var(--muted);margin-top:3px" class="tabular">
-              Dist: <strong style="color:var(--ink)" id="hud-dist">0 m</strong> / {meta['trackLengthM']:.0f} m
-            </div>
-          </div>
-          <div class="gear-box">
-            <span class="gear-lbl">GEAR</span>
-            <span class="gear-num tabular" id="hud-gear">-</span>
-          </div>
+        <!-- 240° Halo Arc Gauge: Outer RPM + Inner Left Throttle + Inner Right Brake -->
+        <div class="halo-wrap">
+          <svg id="halo-gauge" class="halo-svg" viewBox="0 0 348 240" role="img" aria-label="F1 Halo speedometer, RPM, throttle and brake arc gauge">
+            <defs>
+              <linearGradient id="rpmGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#30d158" />
+                <stop offset="55%" stop-color="#ffb340" />
+                <stop offset="82%" stop-color="#ff453a" />
+                <stop offset="100%" stop-color="#2997ff" />
+              </linearGradient>
+              <filter id="glowGreen" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="3.2" result="blur" />
+                <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+              <filter id="glowRed" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="3.8" result="blur" />
+                <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+            </defs>
+
+            <!-- Dynamic ticks & labels layer populated via JS -->
+            <g id="halo-ticks"></g>
+
+            <!-- Outer RPM Halo Track + Active Sweep (center 174,154 r=118, 150°->390°) -->
+            <path id="halo-rpm-bg" fill="none" stroke="#222229" stroke-width="14" stroke-linecap="round" />
+            <path id="halo-rpm-fill" fill="none" stroke="url(#rpmGrad)" stroke-width="14" stroke-linecap="round" />
+
+            <!-- Inner Left Throttle Arc (r=96, 150°->262° clockwise upward) -->
+            <path id="halo-thr-bg" fill="none" stroke="#1e2420" stroke-width="8.5" stroke-linecap="round" />
+            <path id="halo-thr-fill" fill="none" stroke="#30d158" stroke-width="8.5" stroke-linecap="round" filter="url(#glowGreen)" />
+
+            <!-- Inner Right Brake Arc (r=96, 30°->278° counter-clockwise upward) -->
+            <path id="halo-brk-bg" fill="none" stroke="#281d1e" stroke-width="8.5" stroke-linecap="round" />
+            <path id="halo-brk-fill" fill="none" stroke="#ff453a" stroke-width="8.5" stroke-linecap="round" filter="url(#glowRed)" />
+
+            <!-- Subtle inner halo hairline ring -->
+            <circle cx="174" cy="154" r="80" fill="rgba(0,0,0,0.28)" stroke="rgba(255,255,255,0.06)" stroke-width="1" />
+
+            <!-- Center Digital Speedometer & RPM Readout -->
+            <text id="hud-speed" x="174" y="150" text-anchor="middle" fill="#f5f5f7" font-size="56" font-weight="800" letter-spacing="-2.2" class="tabular">0</text>
+            <text x="174" y="171" text-anchor="middle" fill="#98989d" font-size="10.5" font-weight="700" letter-spacing="2.4">KM/H</text>
+            <text id="hud-rpm-pill" x="174" y="194" text-anchor="middle" fill="#2997ff" font-size="11.5" font-weight="700" class="tabular">0 RPM · 0 Hz</text>
+
+            <!-- Inner Arc Anchor Labels (cleanly tucked inward away from 5k & 13k outer ticks) -->
+            <text x="116" y="232" text-anchor="middle" fill="#30d158" font-size="9.5" font-weight="800" letter-spacing="1.2">THROTTLE</text>
+            <text x="232" y="232" text-anchor="middle" fill="#ff453a" font-size="9.5" font-weight="800" letter-spacing="1.2">BRAKE</text>
+          </svg>
         </div>
 
-        <div class="rpm-row">
-          <div class="rpm-meta tabular">
-            <span>Engine RPM <span id="hud-freq" style="color:var(--accent)"></span></span>
-            <strong id="hud-rpm" style="color:var(--ink)">0 rpm</strong>
+        <!-- Sequential 1-8 Gear Ladder -->
+        <div class="gear-ladder-wrap">
+          <div class="gear-ladder-meta">
+            <span>Sequential Gearbox</span>
+            <span class="tabular" id="hud-gear-txt" style="color:var(--ink)">GEAR -</span>
           </div>
-          <div class="bar-track"><div id="bar-rpm" class="bar-fill" style="width:0%;background:#30d158"></div></div>
+          <div class="gear-ladder" id="gear-ladder" aria-label="Sequential gear indicator 1 through 8"></div>
         </div>
 
-        <div class="pedal-grid">
-          <div>
-            <div class="pedal-lbl tabular">
+        <!-- Throttle / Brake Precision Readout Tiles -->
+        <div class="pedal-tiles">
+          <div class="pedal-tile">
+            <div class="pedal-head">
               <span style="color:var(--fast)">Throttle</span>
-              <span id="hud-thr">0%</span>
+              <span class="pedal-val tabular" id="hud-thr">0%</span>
             </div>
-            <div class="bar-track" style="height:22px;border-radius:7px;border:1px solid var(--border)">
-              <div id="bar-thr" class="bar-fill" style="width:0%;background:#30d158;border-radius:6px"></div>
+            <div class="bar-track">
+              <div id="bar-thr" class="bar-fill" style="width:0%;background:#30d158"></div>
             </div>
           </div>
+          <div class="pedal-tile">
+            <div class="pedal-head">
+              <span style="color:var(--slow)">Brake</span>
+              <span class="pedal-val tabular" id="hud-brk-txt" style="color:var(--muted)">0</span>
+            </div>
+            <div id="hud-brk" class="brake-status">OFF</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Centered Symmetrical Longitudinal G-Force Card -->
+      <section class="panel">
+        <div class="panel-title">
+          <span>Longitudinal G-Force (Centered 0 g)</span>
+          <span id="g-state-badge" class="g-state">COASTING</span>
+        </div>
+
+        <div class="g-hero-row">
+          <div class="g-big tabular" id="hud-ax">0.00 g</div>
+          <div style="font-size:11px;color:var(--muted)" class="tabular">Derived dv/dt</div>
+        </div>
+
+        <div class="g-meter-track" aria-label="Symmetrical longitudinal G-force bar centered at 0 g">
+          <div class="g-tick-q1"></div>
+          <div class="g-tick-q3"></div>
+          <div class="g-zero"></div>
+          <div id="g-neg" class="g-fill-neg" style="width:0%"></div>
+          <div id="g-pos" class="g-fill-pos" style="width:0%"></div>
+        </div>
+
+        <div class="g-axis-labels tabular">
+          <span>-5.5 g Braking</span>
+          <span>0 g</span>
+          <span>+5.5 g Accel</span>
+        </div>
+
+        <div class="g-peaks tabular">
+          <span>Lap Peak Brake: <strong id="peak-brk" style="color:var(--slow)">--</strong></span>
+          <span>Lap Peak Accel: <strong id="peak-acc" style="color:var(--fast)">--</strong></span>
+        </div>
+      </section>
+
+      <!-- Active Corner Callout & Lap Progress -->
+      <section class="panel">
+        <div class="panel-title">
+          <span>Active Corner &amp; Track Position</span>
+          <span class="tabular" id="hud-pct">0%</span>
+        </div>
+
+        <div id="corner-banner" class="corner-banner">
           <div>
-            <div class="pedal-lbl">
-              <span style="color:var(--slow)">Brake Switch</span>
-              <span id="hud-brk-txt" class="tabular">0</span>
-            </div>
-            <div id="hud-brk" class="brake-pill">OFF</div>
+            <div class="corner-title" id="c-title">Start / Finish Straight</div>
+            <div class="corner-sub" id="c-sub">Press Play (or Spacebar) to launch replay</div>
           </div>
+          <div class="corner-stat tabular" id="c-stat"></div>
         </div>
 
-        <div class="g-wrap">
-          <div class="pedal-lbl tabular">
-            <span>Longitudinal aₓ (Derived)</span>
-            <strong id="hud-ax">0.00 g</strong>
+        <div class="lap-progress">
+          <div class="lap-progress-meta tabular">
+            <span>Lap Distance</span>
+            <span><strong style="color:var(--ink)" id="hud-dist">0 m</strong> / {meta['trackLengthM']:.0f} m</span>
           </div>
-          <div class="g-track">
-            <div class="g-zero"></div>
-            <div id="g-neg" class="g-fill-neg" style="width:0%"></div>
-            <div id="g-pos" class="g-fill-pos" style="width:0%"></div>
+          <div class="bar-track">
+            <div id="bar-dist" class="bar-fill" style="width:0%;background:var(--accent)"></div>
           </div>
-          <div style="display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);margin-top:2px" class="tabular">
-            <span>-5.0g Braking</span><span>0g</span><span>+2.0g Accel</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- Active Corner Callout -->
-      <section id="corner-banner" class="corner-banner">
-        <div>
-          <div class="corner-title" id="c-title">Start / Finish Straight</div>
-          <div class="corner-sub" id="c-sub">Press Play (or Spacebar) to hear the V6 synth</div>
-        </div>
-        <div class="corner-stat tabular" id="c-stat"></div>
-      </section>
-
-      <!-- Stacked Live Traces (Click to Seek) -->
-      <section class="panel" style="padding:11px 12px;flex:1;display:flex;flex-direction:column;justify-content:space-between">
-        <div>
-          <div class="panel-title">
-            <span>Traces (Click to Seek)</span>
-            <span>Speed · Pedals · g</span>
-          </div>
-          <svg id="trace-stack" class="trace" viewBox="0 0 350 235"></svg>
-        </div>
-        <div>
-          <div style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-top:8px">
-            Jump to Heavy Braking Zones
-          </div>
-          <div class="jump-chips" id="jump-chips"></div>
         </div>
       </section>
     </aside>
 
-    <!-- RIGHT-HAND 16:9 LIVE TELEMETRY THEATRE + V6 SYNTH MIXER -->
+    <!-- RIGHT-HAND MAIN COLUMN: CIRCUIT THEATRE + SLIM TRANSPORT + FULL-WIDTH TRACES -->
     <section class="stage-col">
       <div class="theatre-box" id="theatre-box">
         <svg id="stage-map" viewBox="0 0 920 490" role="img" aria-label="Bahrain International Circuit live telemetry replay"></svg>
@@ -851,11 +1171,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         <div class="stage-overlay-tl" id="stage-overlay-tl">
           <span class="stage-eyebrow">Bahrain International Circuit · 5.412 km · 15 Turns</span>
           <span class="stage-heading">Charles Leclerc — 2022 Pole Lap Replay</span>
-          <span class="stage-sub" id="stage-corner-detail">Click Play (or Spacebar) to launch live track replay + telemetry-driven Ferrari 066/7 V6 synth</span>
+          <span class="stage-sub" id="stage-corner-detail">Press Play (or Spacebar) for live circuit replay + Ferrari 066/7 V6-hybrid audio</span>
         </div>
 
         <div class="stage-overlay-tr" id="stage-overlay-tr">
-          <span class="synth-pill tabular" id="synth-status-pill">V6 Synth · Standby</span>
+          <span class="synth-pill tabular" id="synth-status-pill">V6 Audio · Ready</span>
         </div>
 
         <div class="stage-legend" id="stage-legend">
@@ -865,50 +1185,30 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <span style="margin-right:12px"><span class="dot" style="background:#30d158"></span>Fast &gt;210</span>
             <span><span class="dot" style="background:#2997ff"></span>Straight &gt;275 km/h</span>
           </div>
-          <span>Click any turn badge on the circuit to jump directly into that corner</span>
+          <span>Click any turn badge on the map to jump directly into that corner</span>
         </div>
       </div>
 
       <input type="file" id="file-input" accept="video/*" style="display:none" />
 
-      <!-- Transport + Web Audio V6-Hybrid Engine Synth Controls -->
+      <!-- Slim Transport Bar (Clean Sound ON/OFF Toggle — No Audio Mixer UI) -->
       <div class="transport-card">
         <div class="transport-row">
           <div class="group">
-            <button type="button" class="btn primary" id="play-btn">▶ Play with V6 Synth</button>
+            <button type="button" class="btn primary" id="play-btn">▶ Play</button>
             <button type="button" class="btn" id="reset-btn">↺ Reset</button>
-            <button type="button" class="btn audio-on" id="audio-toggle">🔊 Synth Audio: ON</button>
-            <span style="color:var(--muted);font-size:12px;margin-left:6px">Rate:</span>
+            <button type="button" class="btn sound-on" id="audio-toggle">🔊 Sound: ON</button>
+            <span style="color:var(--muted);font-size:11.5px;margin-left:6px">Speed:</span>
             <button type="button" class="btn rate-btn" data-rate="0.25">0.25×</button>
             <button type="button" class="btn rate-btn" data-rate="0.5">0.5×</button>
             <button type="button" class="btn rate-btn primary" data-rate="1">1×</button>
           </div>
-          <span class="tabular" id="time-lbl" style="font-size:12.5px;font-weight:600;color:var(--muted)">0:00.00 / {meta['lapTime']}</span>
+          <span class="tabular" id="time-lbl" style="font-size:12.5px;font-weight:700;color:var(--ink)">0:00.00 / {meta['lapTime']}</span>
         </div>
 
         <input type="range" id="scrubber" class="scrubber" min="0" max="{meta['lapDurationSec']}" step="0.05" value="0" aria-label="Lap timeline scrubber" />
 
-        <!-- Real-Time Acoustic Layer Mixer -->
-        <div class="mixer-grid">
-          <div class="mix-item">
-            <label><span>Master Volume</span><span class="tabular" id="val-master">65%</span></label>
-            <input type="range" id="mix-master" min="0" max="1" step="0.02" value="0.65" />
-          </div>
-          <div class="mix-item">
-            <label><span>Low-Mid V6 Grunt</span><span class="tabular" id="val-exhaust">92%</span></label>
-            <input type="range" id="mix-exhaust" min="0" max="1" step="0.02" value="0.92" />
-          </div>
-          <div class="mix-item">
-            <label><span>Mechanical / MGU-K Grit</span><span class="tabular" id="val-grit">78%</span></label>
-            <input type="range" id="mix-grit" min="0" max="1" step="0.02" value="0.78" />
-          </div>
-          <div class="mix-item">
-            <label><span>Turbo &amp; Aero Wind</span><span class="tabular" id="val-wind">30%</span></label>
-            <input type="range" id="mix-wind" min="0" max="1" step="0.02" value="0.30" />
-          </div>
-        </div>
-
-        <!-- Optional Local Video Sync Row (shown in Local Video mode) -->
+        <!-- Optional Local Video Sync Row (shown only in Local Video mode) -->
         <div class="sync-row" id="sync-row">
           <div class="group">
             <strong>Local Video Sync Offset:</strong>
@@ -925,6 +1225,26 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           </div>
         </div>
       </div>
+
+      <!-- Full-Width Click-to-Seek Time-Series Traces Under Track Map -->
+      <section class="traces-card" aria-label="Full-width telemetry time-series traces">
+        <div class="traces-header">
+          <span class="traces-title">Time-Series Telemetry (Click Anywhere to Seek)</span>
+          <div class="traces-legend">
+            <span><span class="dot" style="background:#2997ff"></span>Speed (km/h)</span>
+            <span><span class="dot" style="background:#30d158"></span>Throttle (%)</span>
+            <span><span class="dot" style="background:#ff453a"></span>Brake Switch</span>
+            <span><span class="dot" style="background:#ffb340"></span>Longitudinal aₓ (±5.5 g · 0 g centered)</span>
+          </div>
+        </div>
+
+        <svg id="trace-stack" class="trace" viewBox="0 0 960 258" role="img" aria-label="Speed, throttle, brake, and centered longitudinal G-force traces"></svg>
+
+        <div class="jump-bar">
+          <span class="jump-lbl">Jump to Braking Zones</span>
+          <div id="jump-chips" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+        </div>
+      </section>
     </section>
   </main>
 
@@ -1420,28 +1740,114 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       ledEls.push(d);
     }}
 
-    // Build Large 16:9 Bahrain Circuit Stage SVG
+    // Build 1-8 Sequential Gear Ladder
+    const gearLadderWrap = document.getElementById("gear-ladder");
+    const gearCells = [];
+    for (let g = 1; g <= 8; g++) {{
+      const cell = document.createElement("div");
+      cell.className = "gear-cell tabular";
+      cell.textContent = String(g);
+      gearLadderWrap.appendChild(cell);
+      gearCells.push(cell);
+    }}
+
+    // Build 240° F1 Halo Arc Gauge Geometry
+    const HALO_CX = 174, HALO_CY = 154;
+    const HALO_R_RPM = 118, HALO_R_PED = 96;
+    function polarToXY(cx, cy, r, deg) {{
+      const rad = (deg * Math.PI) / 180;
+      return {{ x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) }};
+    }}
+    function describeArc(cx, cy, r, startDeg, endDeg, sweepFlag) {{
+      const s = polarToXY(cx, cy, r, startDeg);
+      const e = polarToXY(cx, cy, r, endDeg);
+      const span = Math.abs(endDeg - startDeg);
+      const largeArc = span > 180 ? 1 : 0;
+      return `M ${{s.x.toFixed(2)}} ${{s.y.toFixed(2)}} A ${{r}} ${{r}} 0 ${{largeArc}} ${{sweepFlag}} ${{e.x.toFixed(2)}} ${{e.y.toFixed(2)}}`;
+    }}
+
+    const haloRpmD = describeArc(HALO_CX, HALO_CY, HALO_R_RPM, 150, 390, 1);
+    const haloRpmLen = HALO_R_RPM * ((240 * Math.PI) / 180);
+    const haloRpmBg = document.getElementById("halo-rpm-bg");
+    const haloRpmFill = document.getElementById("halo-rpm-fill");
+    haloRpmBg.setAttribute("d", haloRpmD);
+    haloRpmFill.setAttribute("d", haloRpmD);
+    haloRpmFill.setAttribute("stroke-dasharray", haloRpmLen.toFixed(2));
+    haloRpmFill.setAttribute("stroke-dashoffset", haloRpmLen.toFixed(2));
+
+    // Inner Left Throttle Arc: 150° -> 262° clockwise (112° sweep)
+    const haloThrD = describeArc(HALO_CX, HALO_CY, HALO_R_PED, 150, 262, 1);
+    const haloPedLen = HALO_R_PED * ((112 * Math.PI) / 180);
+    const haloThrBg = document.getElementById("halo-thr-bg");
+    const haloThrFill = document.getElementById("halo-thr-fill");
+    haloThrBg.setAttribute("d", haloThrD);
+    haloThrFill.setAttribute("d", haloThrD);
+    haloThrFill.setAttribute("stroke-dasharray", haloPedLen.toFixed(2));
+    haloThrFill.setAttribute("stroke-dashoffset", haloPedLen.toFixed(2));
+
+    // Inner Right Brake Arc: 390° (30°) -> 278° counter-clockwise (112° sweep)
+    const haloBrkD = describeArc(HALO_CX, HALO_CY, HALO_R_PED, 390, 278, 0);
+    const haloBrkBg = document.getElementById("halo-brk-bg");
+    const haloBrkFill = document.getElementById("halo-brk-fill");
+    haloBrkBg.setAttribute("d", haloBrkD);
+    haloBrkFill.setAttribute("d", haloBrkD);
+    haloBrkFill.setAttribute("stroke-dasharray", haloPedLen.toFixed(2));
+    haloBrkFill.setAttribute("stroke-dashoffset", haloPedLen.toFixed(2));
+
+    // RPM scale tick marks (5k -> 13k) outside the Halo arc
+    const haloTicks = document.getElementById("halo-ticks");
+    for (let k = 5; k <= 13; k++) {{
+      const frac = (k - 5) / 8;
+      const deg = 150 + frac * 240;
+      const isMajor = k % 2 === 1;
+      const p1 = polarToXY(HALO_CX, HALO_CY, HALO_R_RPM + 9, deg);
+      const p2 = polarToXY(HALO_CX, HALO_CY, HALO_R_RPM + (isMajor ? 15 : 12), deg);
+      el("line", {{
+        x1: p1.x.toFixed(1), y1: p1.y.toFixed(1),
+        x2: p2.x.toFixed(1), y2: p2.y.toFixed(1),
+        stroke: k >= 12 ? "#ff453a" : "rgba(255,255,255,0.28)",
+        "stroke-width": isMajor ? 1.6 : 1,
+      }}, haloTicks);
+      if (isMajor) {{
+        const pl = polarToXY(HALO_CX, HALO_CY, HALO_R_RPM + 24, deg);
+        const lbl = el("text", {{
+          x: pl.x.toFixed(1),
+          y: (pl.y + 3.5).toFixed(1),
+          "text-anchor": "middle",
+          "font-size": 10,
+          "font-weight": 700,
+          fill: k >= 12 ? "#ff453a" : "#8e8e93",
+        }}, haloTicks);
+        lbl.textContent = `${{k}}k`;
+      }}
+    }}
+
+    // Compute lap peak G-forces from samples for the centered G-force card
+    let lapMinAx = 0, lapMaxAx = 0;
+    for (const s of samples) {{
+      if (s.ax < lapMinAx) lapMinAx = s.ax;
+      if (s.ax > lapMaxAx) lapMaxAx = s.ax;
+    }}
+    document.getElementById("peak-brk").textContent = `${{lapMinAx.toFixed(2)}} g`;
+    document.getElementById("peak-acc").textContent = `+${{lapMaxAx.toFixed(2)}} g`;
+
+    // Build Wide Bahrain Circuit Stage SVG
     const stageSvg = document.getElementById("stage-map");
     let trailPath, carPulse, carGlow, carCore, cornerNodes = {{}};
     {{
       const speedColor = (s) => s < 130 ? "#ff453a" : s <= 210 ? "#ffb340" : s <= 275 ? "#30d158" : "#2997ff";
       const allPts = samples.map((p) => `${{p.x}},${{p.y}}`).join(" ");
-      // Asphalt base
       el("polyline", {{ points: allPts, fill: "none", stroke: "#1f1f24", "stroke-width": 16, "stroke-linecap": "round", "stroke-linejoin": "round" }}, stageSvg);
-      // Speed-colored racing line
       for (let i = 0; i < samples.length - 1; i++) {{
         const p = samples[i], q = samples[i + 1];
-        el("line", {{ x1: p.x, y1: p.y, x2: q.x, y2: q.y, stroke: speedColor(p.spd), "stroke-width": 5.5, opacity: 0.42, "stroke-linecap": "round" }}, stageSvg);
+        el("line", {{ x1: p.x, y1: p.y, x2: q.x, y2: q.y, stroke: speedColor(p.spd), "stroke-width": 5.5, opacity: 0.45, "stroke-linecap": "round" }}, stageSvg);
       }}
-      // Glowing live traversed trail
       trailPath = el("polyline", {{ points: "", fill: "none", stroke: "#ffffff", "stroke-width": 4.2, "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0.92 }}, stageSvg);
 
-      // Start / Finish marker
       el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 7, fill: "#09090b", stroke: "#ffffff", "stroke-width": 2.5 }}, stageSvg);
       const sfLbl = el("text", {{ x: samples[0].x + 12, y: samples[0].y + 4, "font-size": 11, "font-weight": 800, fill: "#f5f5f7" }}, stageSvg);
       sfLbl.textContent = "S/F";
 
-      // Interactive numbered corner badges
       const regColor = {{ slow: "#ff453a", medium: "#ffb340", fast: "#30d158" }};
       corners.forEach((c) => {{
         const g = el("g", {{ style: "cursor:pointer" }}, stageSvg);
@@ -1453,45 +1859,105 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         cornerNodes[c.id] = {{ ring, dot }};
       }});
 
-      // Animated Ferrari car marker
-      carPulse = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 22, fill: "#e8002d", opacity: 0.18 }}, stageSvg);
-      carGlow = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 12, fill: "#e8002d", opacity: 0.45 }}, stageSvg);
+      carPulse = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 22, fill: "#e8002d", opacity: 0.2 }}, stageSvg);
+      carGlow = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 12, fill: "#e8002d", opacity: 0.48 }}, stageSvg);
       carCore = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 7, fill: "#e8002d", stroke: "#ffffff", "stroke-width": 2.5 }}, stageSvg);
     }}
 
-    // Build Left-Hand Stacked Traces SVG
+    // Build Full-Width Time-Series Traces SVG Underneath Track Map (960 x 258)
     const traceSvg = document.getElementById("trace-stack");
-    const TW = 350, TP = {{ l: 28, r: 8 }};
+    const TW = 960, TP = {{ l: 78, r: 14 }};
+    const G_LIMIT = 5.5; // Symmetrical -5.5g to +5.5g with 0g dead-center!
     const tx = (t) => TP.l + (t / LAP_DUR) * (TW - TP.l - TP.r);
-    let playheadLine;
+    let playheadLine, phDotSpd, phDotThr, phDotAx;
+    const sy = (v) => 84 - (Math.max(0, Math.min(340, v)) / 340) * 68;
+    const py = (v) => 144 - (Math.max(0, Math.min(100, v)) / 100) * 44;
+    const ay = (v) => 200 - (Math.max(-G_LIMIT, Math.min(G_LIMIT, v)) / G_LIMIT) * 38; // 162 (+5.5g) .. 200 (0g) .. 238 (-5.5g)
     {{
-      const sy = (v) => 74 - (v / 340) * 64;
-      el("text", {{ x: 2, y: 16, "font-size": 8.5, fill: "#98989d", "font-weight": 700 }}, traceSvg).textContent = "KM/H";
-      el("line", {{ x1: TP.l, y1: 74, x2: TW - TP.r, y2: 74, stroke: "#2c2c30" }}, traceSvg);
+      // Vertical time gridlines every 15s
+      for (let ts = 0; ts <= 90; ts += 15) {{
+        const gx = tx(ts);
+        el("line", {{ x1: gx, y1: 14, x2: gx, y2: 240, stroke: "rgba(255,255,255,0.05)", "stroke-width": 1 }}, traceSvg);
+        el("text", {{ x: gx, y: 254, "text-anchor": "middle", "font-size": 10, "font-weight": 600, fill: "#8e8e93" }}, traceSvg).textContent = ts + "s";
+      }}
+
+      // --- PANEL 1: SPEED (y: 16..84) ---
+      el("text", {{ x: 4, y: 54, "font-size": 9.5, fill: "#2997ff", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "KM/H";
+      [300, 210, 130].forEach((spdRef) => {{
+        const ry = sy(spdRef);
+        el("line", {{ x1: TP.l, y1: ry, x2: TW - TP.r, y2: ry, stroke: "rgba(255,255,255,0.07)", "stroke-dasharray": "3 4" }}, traceSvg);
+        el("text", {{ x: TP.l - 8, y: ry + 3, "text-anchor": "end", "font-size": 9, fill: "#8e8e93" }}, traceSvg).textContent = spdRef;
+      }});
+      el("line", {{ x1: TP.l, y1: 84, x2: TW - TP.r, y2: 84, stroke: "rgba(255,255,255,0.14)" }}, traceSvg);
+
+      // Heavy-braking shaded bands + Turn labels
       corners.forEach((c) => {{
         if (c.isHeavyBraking) {{
-          el("rect", {{ x: tx(c.tTrigger), y: 8, width: Math.max(2, tx(c.tMin) - tx(c.tTrigger)), height: 66, fill: "rgba(255,69,58,0.16)" }}, traceSvg);
+          const bx = tx(c.tTrigger);
+          const bw = Math.max(4, tx(c.tMin) - bx);
+          el("rect", {{ x: bx, y: 16, width: bw, height: 68, fill: "rgba(255,69,58,0.15)", rx: 2 }}, traceSvg);
+          const tLbl = el("text", {{ x: bx + bw / 2, y: 12, "text-anchor": "middle", "font-size": 9, "font-weight": 800, fill: "#ff6961" }}, traceSvg);
+          tLbl.textContent = "T" + c.id;
         }}
       }});
-      el("polyline", {{ points: samples.map((s) => `${{tx(s.t).toFixed(1)}},${{sy(s.spd).toFixed(1)}}`).join(" "), fill: "none", stroke: "#2997ff", "stroke-width": 1.8 }}, traceSvg);
 
-      const py = (v) => 140 - (v / 105) * 50;
-      el("text", {{ x: 2, y: 96, "font-size": 8.5, fill: "#98989d", "font-weight": 700 }}, traceSvg).textContent = "PED";
-      el("line", {{ x1: TP.l, y1: 140, x2: TW - TP.r, y2: 140, stroke: "#2c2c30" }}, traceSvg);
-      el("polyline", {{ points: samples.map((s) => `${{tx(s.t).toFixed(1)}},${{py(s.thr).toFixed(1)}}`).join(" "), fill: "none", stroke: "#30d158", "stroke-width": 1.5 }}, traceSvg);
-      el("polyline", {{ points: samples.map((s) => `${{tx(s.t).toFixed(1)}},${{py(s.brk * 100).toFixed(1)}}`).join(" "), fill: "none", stroke: "#ff453a", "stroke-width": 1.3 }}, traceSvg);
+      const spdPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{sy(s.spd).toFixed(1)}}`).join(" ");
+      const spdArea = `${{tx(samples[0].t).toFixed(1)}},84 ${{spdPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},84`;
+      el("polygon", {{ points: spdArea, fill: "rgba(41,151,255,0.11)" }}, traceSvg);
+      el("polyline", {{ points: spdPts, fill: "none", stroke: "#2997ff", "stroke-width": 2, "stroke-linejoin": "round" }}, traceSvg);
 
-      const ay = (v) => 218 - ((Math.max(-5.5, Math.min(2.2, v)) + 5.5) / 7.7) * 62;
+      // --- PANEL 2: PEDALS (y: 100..144) ---
+      el("text", {{ x: 4, y: 126, "font-size": 9.5, fill: "#30d158", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "PEDAL";
+      el("text", {{ x: TP.l - 8, y: 103, "text-anchor": "end", "font-size": 9, fill: "#8e8e93" }}, traceSvg).textContent = "100";
+      el("text", {{ x: TP.l - 8, y: 146, "text-anchor": "end", "font-size": 9, fill: "#8e8e93" }}, traceSvg).textContent = "0";
+      el("line", {{ x1: TP.l, y1: 100, x2: TW - TP.r, y2: 100, stroke: "rgba(255,255,255,0.06)", "stroke-dasharray": "3 4" }}, traceSvg);
+      el("line", {{ x1: TP.l, y1: 144, x2: TW - TP.r, y2: 144, stroke: "rgba(255,255,255,0.14)" }}, traceSvg);
+
+      const thrPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{py(s.thr).toFixed(1)}}`).join(" ");
+      const thrArea = `${{tx(samples[0].t).toFixed(1)}},144 ${{thrPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},144`;
+      el("polygon", {{ points: thrArea, fill: "rgba(48,209,88,0.10)" }}, traceSvg);
+      el("polyline", {{ points: thrPts, fill: "none", stroke: "#30d158", "stroke-width": 1.7 }}, traceSvg);
+
+      const brkPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{py(s.brk * 100).toFixed(1)}}`).join(" ");
+      const brkArea = `${{tx(samples[0].t).toFixed(1)}},144 ${{brkPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},144`;
+      el("polygon", {{ points: brkArea, fill: "rgba(255,69,58,0.18)" }}, traceSvg);
+      el("polyline", {{ points: brkPts, fill: "none", stroke: "#ff453a", "stroke-width": 1.6 }}, traceSvg);
+
+      // --- PANEL 3: CENTERED SYMMETRICAL LONGITUDINAL G-FORCE (y: 162..238, 0g at exact y=200) ---
       const ay0 = ay(0);
-      el("text", {{ x: 2, y: 162, "font-size": 8.5, fill: "#98989d", "font-weight": 700 }}, traceSvg).textContent = "G";
-      el("line", {{ x1: TP.l, y1: ay0, x2: TW - TP.r, y2: ay0, stroke: "#52525b", "stroke-dasharray": "2 2" }}, traceSvg);
-      el("line", {{ x1: TP.l, y1: 218, x2: TW - TP.r, y2: 218, stroke: "#2c2c30" }}, traceSvg);
-      el("polyline", {{ points: samples.map((s) => `${{tx(s.t).toFixed(1)}},${{ay(s.ax).toFixed(1)}}`).join(" "), fill: "none", stroke: "#ffb340", "stroke-width": 1.6 }}, traceSvg);
-
-      [0, 30, 60, 90].forEach((ts) => {{
-        el("text", {{ x: tx(ts), y: 231, "text-anchor": "middle", "font-size": 8.5, fill: "#98989d" }}, traceSvg).textContent = ts + "s";
+      el("text", {{ x: 4, y: 203, "font-size": 9.5, fill: "#ffb340", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "G-AX";
+      el("rect", {{ x: TP.l, y: 162, width: TW - TP.l - TP.r, height: 38, fill: "rgba(48,209,88,0.035)" }}, traceSvg);
+      el("rect", {{ x: TP.l, y: 200, width: TW - TP.l - TP.r, height: 38, fill: "rgba(255,69,58,0.035)" }}, traceSvg);
+      [5, 2.5, -2.5, -5].forEach((gRef) => {{
+        const gy = ay(gRef);
+        el("line", {{ x1: TP.l, y1: gy, x2: TW - TP.r, y2: gy, stroke: "rgba(255,255,255,0.07)", "stroke-dasharray": "3 4" }}, traceSvg);
+        if (Math.abs(gRef) === 5) {{
+          el("text", {{ x: TP.l - 8, y: gy + 3, "text-anchor": "end", "font-size": 9, fill: gRef > 0 ? "#30d158" : "#ff453a", "font-weight": 700 }}, traceSvg).textContent = (gRef > 0 ? "+" : "") + gRef + "g";
+        }}
       }});
-      playheadLine = el("line", {{ x1: TP.l, y1: 6, x2: TP.l, y2: 220, stroke: "#ffffff", "stroke-width": 1.8 }}, traceSvg);
+      // Centered 0 g bold axis line right at exact vertical midpoint
+      el("line", {{ x1: TP.l, y1: ay0, x2: TW - TP.r, y2: ay0, stroke: "rgba(245,245,247,0.58)", "stroke-width": 1.2, "stroke-dasharray": "4 3" }}, traceSvg);
+      el("text", {{ x: TP.l - 8, y: ay0 + 3.5, "text-anchor": "end", "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800 }}, traceSvg).textContent = "0g";
+      el("line", {{ x1: TP.l, y1: 238, x2: TW - TP.r, y2: 238, stroke: "rgba(255,255,255,0.14)" }}, traceSvg);
+
+      // Clipped emerald fill above 0g and crimson fill below 0g
+      const axPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{ay(s.ax).toFixed(1)}}`).join(" ");
+      const axPolyPts = `${{tx(samples[0].t).toFixed(1)}},${{ay0}} ${{axPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},${{ay0}}`;
+      const defs = el("defs", {{}}, traceSvg);
+      const cpPos = el("clipPath", {{ id: "gPosClip" }}, defs);
+      el("rect", {{ x: TP.l, y: 158, width: TW - TP.l - TP.r, height: ay0 - 158 }}, cpPos);
+      const cpNeg = el("clipPath", {{ id: "gNegClip" }}, defs);
+      el("rect", {{ x: TP.l, y: ay0, width: TW - TP.l - TP.r, height: 242 - ay0 }}, cpNeg);
+
+      el("polygon", {{ points: axPolyPts, fill: "rgba(48,209,88,0.28)", "clip-path": "url(#gPosClip)" }}, traceSvg);
+      el("polygon", {{ points: axPolyPts, fill: "rgba(255,69,58,0.28)", "clip-path": "url(#gNegClip)" }}, traceSvg);
+      el("polyline", {{ points: axPts, fill: "none", stroke: "#ffb340", "stroke-width": 1.75, "stroke-linejoin": "round" }}, traceSvg);
+
+      // Luminous playhead + live sample tracking dots
+      playheadLine = el("line", {{ x1: TP.l, y1: 12, x2: TP.l, y2: 240, stroke: "#ffffff", "stroke-width": 1.8, opacity: 0.9 }}, traceSvg);
+      phDotSpd = el("circle", {{ cx: TP.l, cy: sy(samples[0].spd), r: 4, fill: "#2997ff", stroke: "#ffffff", "stroke-width": 1.5 }}, traceSvg);
+      phDotThr = el("circle", {{ cx: TP.l, cy: py(samples[0].thr), r: 3.5, fill: "#30d158", stroke: "#ffffff", "stroke-width": 1.2 }}, traceSvg);
+      phDotAx = el("circle", {{ cx: TP.l, cy: ay(samples[0].ax), r: 4, fill: "#ffb340", stroke: "#ffffff", "stroke-width": 1.5 }}, traceSvg);
 
       traceSvg.addEventListener("click", (e) => {{
         const r = traceSvg.getBoundingClientRect();
@@ -1507,24 +1973,26 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       const b = document.createElement("button");
       b.type = "button";
       b.className = "chip" + (c.isHeavyBraking ? " heavy" : "");
-      b.textContent = `T${{c.id}}${{c.brakeDecelG ? ' ' + c.brakeDecelG.toFixed(1) + 'g' : ''}}`;
+      b.textContent = `Turn ${{c.id}}${{c.brakeDecelG ? ' · ' + c.brakeDecelG.toFixed(1) + 'g' : ''}}`;
       b.addEventListener("click", () => seekTo(Math.max(0, c.tTrigger - 1.0)));
       chipsDiv.appendChild(b);
     }});
 
     // DOM refs
+    const theatreBox = document.getElementById("theatre-box");
     const hudClock = document.getElementById("hud-clock");
     const hudSpeed = document.getElementById("hud-speed");
+    const hudRpmPill = document.getElementById("hud-rpm-pill");
+    const hudGearTxt = document.getElementById("hud-gear-txt");
     const hudDist = document.getElementById("hud-dist");
-    const hudGear = document.getElementById("hud-gear");
-    const hudRpm = document.getElementById("hud-rpm");
-    const hudFreq = document.getElementById("hud-freq");
-    const barRpm = document.getElementById("bar-rpm");
+    const hudPct = document.getElementById("hud-pct");
+    const barDist = document.getElementById("bar-dist");
     const hudThr = document.getElementById("hud-thr");
     const barThr = document.getElementById("bar-thr");
     const hudBrk = document.getElementById("hud-brk");
     const hudBrkTxt = document.getElementById("hud-brk-txt");
     const hudAx = document.getElementById("hud-ax");
+    const gStateBadge = document.getElementById("g-state-badge");
     const gNeg = document.getElementById("g-neg");
     const gPos = document.getElementById("g-pos");
     const cBanner = document.getElementById("corner-banner");
@@ -1559,34 +2027,63 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         ledEls[i].className = i < litCount ? (i < 5 ? "led g" : i < 10 ? "led r" : "led b") : "led";
       }}
 
+      // Update 240° Halo Arc Gauge (RPM 5,000 -> 13,000, inner Throttle, inner Brake)
+      const rpmFrac = Math.max(0, Math.min(1, (s.rpm - 5000) / 8000));
+      haloRpmFill.setAttribute("stroke-dashoffset", (haloRpmLen * (1 - rpmFrac)).toFixed(2));
+
+      const thrFrac = Math.max(0, Math.min(1, s.thr / 100));
+      haloThrFill.setAttribute("stroke-dashoffset", (haloPedLen * (1 - thrFrac)).toFixed(2));
+      haloBrkFill.setAttribute("stroke-dashoffset", s.brk ? "0" : haloPedLen.toFixed(2));
+
       const f0 = Math.round((s.rpm / 60) * 3);
-      hudClock.textContent = `t = ${{fmtClock(s.t)}} / {meta['lapTime']}`;
+      hudClock.textContent = `${{fmtClock(s.t)}} / {meta['lapTime']}`;
       hudSpeed.textContent = Math.round(s.spd);
-      hudDist.textContent = `${{Math.round(s.d)}} m`;
-      hudGear.textContent = s.gear > 0 ? s.gear : "-";
-      hudRpm.textContent = `${{Math.round(s.rpm).toLocaleString()}} rpm`;
-      hudFreq.textContent = `(${{f0}} Hz V6)`;
+      hudRpmPill.textContent = `${{Math.round(s.rpm).toLocaleString()}} RPM · ${{f0}} Hz`;
+      hudRpmPill.setAttribute("fill", s.rpm > 11700 ? "#ff453a" : s.rpm > 10600 ? "#ffb340" : "#2997ff");
 
-      const rpmPct = Math.max(0, Math.min(100, ((s.rpm - 4500) / 8200) * 100));
-      barRpm.style.width = `${{rpmPct}}%`;
-      barRpm.style.background = s.rpm > 11700 ? "#ff453a" : s.rpm > 10500 ? "#ffb340" : "#30d158";
+      // Update Sequential 1-8 Gear Ladder
+      hudGearTxt.textContent = s.gear > 0 ? `GEAR ${{s.gear}}` : "NEUTRAL";
+      for (let i = 0; i < 8; i++) {{
+        gearCells[i].className = (i + 1 === s.gear) ? "gear-cell tabular active" : "gear-cell tabular";
+      }}
 
+      // Update Throttle & Brake readout tiles
       hudThr.textContent = `${{Math.round(s.thr)}}%`;
       barThr.style.width = `${{Math.round(s.thr)}}%`;
 
       hudBrkTxt.textContent = s.brk ? "1" : "0";
+      hudBrkTxt.style.color = s.brk ? "#ff6961" : "var(--muted)";
       hudBrk.textContent = s.brk ? "BRAKE ON" : "OFF";
-      hudBrk.className = s.brk ? "brake-pill on" : "brake-pill";
+      hudBrk.className = s.brk ? "brake-status on" : "brake-status";
 
+      // Update Centered Symmetrical G-Force Card (-5.5g <- 0g at 50% -> +5.5g)
       hudAx.textContent = `${{s.ax >= 0 ? "+" : ""}}${{s.ax.toFixed(2)}} g`;
-      hudAx.style.color = s.ax < -0.35 ? "var(--slow)" : s.ax > 0.25 ? "var(--fast)" : "var(--ink)";
+      if (s.ax < -0.35) {{
+        hudAx.style.color = "var(--slow)";
+        gStateBadge.textContent = "BRAKING";
+        gStateBadge.className = "g-state braking";
+      }} else if (s.ax > 0.25) {{
+        hudAx.style.color = "var(--fast)";
+        gStateBadge.textContent = "ACCELERATING";
+        gStateBadge.className = "g-state accel";
+      }} else {{
+        hudAx.style.color = "var(--ink)";
+        gStateBadge.textContent = "COASTING";
+        gStateBadge.className = "g-state";
+      }}
       if (s.ax < 0) {{
-        gNeg.style.width = `${{Math.min(72, (Math.abs(s.ax) / 5.0) * 72)}}%`;
+        gNeg.style.width = `${{Math.min(50, (Math.abs(s.ax) / G_LIMIT) * 50).toFixed(2)}}%`;
         gPos.style.width = "0%";
       }} else {{
-        gPos.style.width = `${{Math.min(28, (s.ax / 2.0) * 28)}}%`;
+        gPos.style.width = `${{Math.min(50, (s.ax / G_LIMIT) * 50).toFixed(2)}}%`;
         gNeg.style.width = "0%";
       }}
+
+      // Distance & Lap Progress
+      const lapPct = Math.max(0, Math.min(100, (s.t / LAP_DUR) * 100));
+      hudDist.textContent = `${{Math.round(s.d).toLocaleString()}} m`;
+      hudPct.textContent = `${{lapPct.toFixed(0)}}%`;
+      barDist.style.width = `${{lapPct.toFixed(1)}}%`;
 
       // Stage animated car + 18-sample glowing comet trail
       carCore.setAttribute("cx", s.x); carCore.setAttribute("cy", s.y);
@@ -1597,9 +2094,12 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       tPts.push(`${{s.x.toFixed(1)}},${{s.y.toFixed(1)}}`);
       trailPath.setAttribute("points", tPts.join(" "));
 
-      // Playhead
+      // Playhead + Live Dots on Wide Traces
       const px = tx(s.t);
       playheadLine.setAttribute("x1", px); playheadLine.setAttribute("x2", px);
+      phDotSpd.setAttribute("cx", px); phDotSpd.setAttribute("cy", sy(s.spd));
+      phDotThr.setAttribute("cx", px); phDotThr.setAttribute("cy", py(s.thr));
+      phDotAx.setAttribute("cx", px); phDotAx.setAttribute("cy", ay(s.ax));
       scrubber.value = s.t.toFixed(2);
       timeLbl.textContent = `${{fmtClock(s.t)}} / {meta['lapTime']}`;
 
@@ -1621,7 +2121,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }} else {{
         cBanner.className = "corner-banner";
         cTitle.textContent = s.spd > 275 ? "Full-Throttle Straight" : "Transition / Approach";
-        cSub.textContent = `Lap progress ${{(s.t / LAP_DUR * 100).toFixed(0)}}%`;
+        cSub.textContent = `${{Math.round(s.spd)}} km/h · Gear ${{s.gear}} · ${{s.brk ? 'Braking' : Math.round(s.thr) + '% Throttle'}}`;
         cStat.innerHTML = "";
         stageDetail.textContent = `${{Math.round(s.spd)}} km/h · Gear ${{s.gear}} · ${{Math.round(s.rpm).toLocaleString()}} rpm · ${{s.brk ? 'BRAKE ON' : Math.round(s.thr) + '% Throttle'}}`;
       }}
@@ -1630,8 +2130,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       const synthActive = activeMode === "theatre" && playing && audioEnabled;
       synth.update(s, synthActive, playbackRate, isGearStep);
       synthPill.textContent = synthActive
-        ? `V6 Synth LIVE · ${{f0}} Hz`
-        : audioEnabled ? "V6 Synth · Ready" : "V6 Synth · Muted";
+        ? `V6 Audio LIVE · ${{f0}} Hz`
+        : audioEnabled ? "V6 Audio · Ready" : "Sound Off";
       synthPill.className = synthActive ? "synth-pill live tabular" : "synth-pill tabular";
     }}
 
@@ -1643,7 +2143,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }}
       synth.init();
       playing = !playing;
-      playBtn.textContent = playing ? "❚❚ Pause" : "▶ Play with V6 Synth";
+      playBtn.textContent = playing ? "❚❚ Pause" : "▶ Play";
       if (!playing) synth.update(sampleAt(lapTime), false, playbackRate);
     }}
 
@@ -1666,8 +2166,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     audioBtn.addEventListener("click", () => {{
       synth.init();
       audioEnabled = !audioEnabled;
-      audioBtn.textContent = audioEnabled ? "🔊 Synth Audio: ON" : "🔇 Synth Audio: OFF";
-      audioBtn.className = audioEnabled ? "btn audio-on" : "btn";
+      audioBtn.textContent = audioEnabled ? "🔊 Sound: ON" : "🔇 Sound: OFF";
+      audioBtn.className = audioEnabled ? "btn sound-on" : "btn";
       if (!audioEnabled) synth.update(sampleAt(lapTime), false, playbackRate);
     }});
     scrubber.addEventListener("input", () => seekTo(parseFloat(scrubber.value) || 0));
@@ -1681,16 +2181,6 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }});
     }});
 
-    // Mixer sliders
-    ["master", "exhaust", "grit", "wind"].forEach((k) => {{
-      const inp = document.getElementById("mix-" + k);
-      const lbl = document.getElementById("val-" + k);
-      inp.addEventListener("input", () => {{
-        mix[k] = parseFloat(inp.value);
-        lbl.textContent = Math.round(mix[k] * 100) + "%";
-      }});
-    }});
-
     // Stage mode switching (Telemetry Theatre vs Local Video)
     const stageOverlayIds = ["stage-map", "stage-overlay-tl", "stage-overlay-tr", "stage-legend"];
     const syncRow = document.getElementById("sync-row");
@@ -1698,6 +2188,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       activeMode = m;
       document.getElementById("mode-theatre").classList.toggle("active", m === "theatre");
       document.getElementById("mode-local").classList.toggle("active", m === "local");
+      theatreBox.classList.toggle("video-mode", m === "local");
       stageOverlayIds.forEach((id) => {{
         document.getElementById(id).style.display = m === "theatre" ? "" : "none";
       }});
@@ -1709,7 +2200,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         synth.update(sampleAt(lapTime), false, playbackRate);
         if (!localVideo.src) document.getElementById("file-input").click();
       }} else {{
-        playBtn.textContent = playing ? "❚❚ Pause" : "▶ Play with V6 Synth";
+        playBtn.textContent = playing ? "❚❚ Pause" : "▶ Play";
       }}
     }}
     document.getElementById("mode-theatre").addEventListener("click", () => setStageMode("theatre"));
