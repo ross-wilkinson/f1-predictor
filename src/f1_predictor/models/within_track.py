@@ -13,10 +13,14 @@ from sklearn.linear_model import ElasticNetCV, RidgeCV
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from f1_predictor.config import BASE_QUALI_FEATURES, BASE_RACE_FEATURES
+from f1_predictor.config import (
+    BASE_QUALI_FEATURES,
+    BASE_RACE_FEATURES,
+    POST_QUALI_RACE_FEATURES,
+)
 
 RegularizerKind = Literal["ridge", "elasticnet"]
-TargetKind = Literal["quali", "race"]
+TargetKind = Literal["quali", "race", "race_post_quali"]
 
 
 def _make_pipeline(regularizer: RegularizerKind, random_state: int = 42) -> Pipeline:
@@ -61,11 +65,14 @@ class WithinTrackModel:
     ) -> None:
         self.target_kind = target_kind
         self.regularizer = regularizer
-        self.feature_cols = list(
-            feature_cols
-            if feature_cols is not None
-            else (BASE_QUALI_FEATURES if target_kind == "quali" else BASE_RACE_FEATURES)
-        )
+        if feature_cols is not None:
+            self.feature_cols = list(feature_cols)
+        elif target_kind == "quali":
+            self.feature_cols = list(BASE_QUALI_FEATURES)
+        elif target_kind == "race_post_quali":
+            self.feature_cols = list(POST_QUALI_RACE_FEATURES)
+        else:
+            self.feature_cols = list(BASE_RACE_FEATURES)
         self.target_col = "quali_time_delta" if target_kind == "quali" else "race_position"
         self.min_circuit_samples = min_circuit_samples
         self.random_state = random_state

@@ -26,15 +26,14 @@ export function MethodologyPage() {
           </h2>
         </div>
         <p className="editorial-measure text-[14px] leading-relaxed text-ink-secondary">
-          <strong className="text-ink-primary">FastF1</strong> serves as the primary engine,
-          providing ~10 Hz interpolated car telemetry (speed, distance, throttle, brake), sector
-          splits, speed traps, and exact corner distance coordinates via{' '}
-          <code className="font-mono text-[12px]">session.get_circuit_info()</code>. When live
-          sessions lag or unauthenticated FastF1 access is gated (2023+ without F1 credentials), the
-          pipeline automatically falls back to the authentication-free{' '}
-          <strong className="text-ink-primary">OpenF1 REST API</strong>, integrating{' '}
-          <code className="font-mono text-[12px]">car_data</code> speed over time to reconstruct
-          lap distance and slicing against cached CircuitInfo corner catalogs.
+          Because modern FastF1 (2023+) live timing requires a paid F1TV subscription, the pipeline
+          operates on the authentication-free{' '}
+          <strong className="text-ink-primary">OpenF1 REST API (free tier)</strong> with polite
+          request pacing, exponential 429 backoff, and persistent on-disk JSON caching (
+          <code className="font-mono text-[12px]">data/openf1_cache/</code>) so sessions are never
+          re-fetched. Cached pre-2023 <strong className="text-ink-primary">FastF1</strong>{' '}
+          <code className="font-mono text-[12px]">CircuitInfo</code> corner catalogs provide exact
+          corner coordinates across every circuit.
         </p>
       </section>
 
@@ -48,13 +47,13 @@ export function MethodologyPage() {
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-hairline bg-surface-subtle p-4">
-            <h3 className="text-[13px] font-bold text-ink-primary">Corner Regime Segmentation</h3>
+            <h3 className="text-[13px] font-bold text-ink-primary">Entry-to-Exit Corner Bounds</h3>
             <p className="mt-1.5 text-[13px] leading-relaxed text-ink-secondary">
-              Slices ±50m around each numbered apex and classifies corners into{' '}
-              <span className="font-semibold text-regime-slow">Slow (&lt;130 km/h)</span>,{' '}
-              <span className="font-semibold text-regime-medium">Medium (130–210)</span>, and{' '}
-              <span className="font-semibold text-regime-fast">Fast (&gt;210 km/h)</span> using
-              session-median minimum apex speeds.
+              Bounds each turn from braking entry to exit (non-overlapping Voronoi midpoints) and
+              takes each driver&apos;s minimum speed inside the corridor—capturing true corner speed
+              regardless of early vs. late apex lines. Empirical A/B testing eliminated 15 chicane
+              overlaps and lifted Silverstone corner-to-Q correlation from ρ=0.659 to{' '}
+              <strong className="text-ink-primary">0.842 (+0.184)</strong>.
             </p>
           </div>
           <div className="rounded-xl border border-hairline bg-surface-subtle p-4">

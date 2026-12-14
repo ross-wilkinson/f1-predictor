@@ -19,7 +19,11 @@ def get_project_root() -> Path:
 class CornerConfig:
     """Corner regime segmentation parameters."""
 
+    window_mode: str = "bounded"  # "bounded" (entry-to-exit bounds) or "fixed" (±window_meters)
     window_meters: float = 50.0
+    max_entry_lookback_m: float = 130.0
+    max_exit_lookahead_m: float = 110.0
+    min_half_width_m: float = 20.0
     slow_max_kmh: float = 130.0
     medium_max_kmh: float = 210.0
     min_samples_in_window: int = 3

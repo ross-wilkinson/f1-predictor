@@ -12,6 +12,11 @@ describe('Within-Track F1 Predictor Web App', () => {
     const monzaPreset = screen.getByRole('button', { name: /Monza \(Low Drag\)/i });
     fireEvent.click(monzaPreset);
     expect(screen.getByRole('button', { name: /What-If Sandbox Active/i })).toBeInTheDocument();
+
+    // Switch to Post-Qualifying Race mode and verify Grid column & Starting Grid slider appear
+    fireEvent.click(screen.getByRole('radio', { name: /Race \(Post-Quali\)/i }));
+    expect(screen.getByText(/Projected vs\. Actual Race Finish \(Post-Qualifying\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Starting Grid Weight \(Q\)/i)).toBeInTheDocument();
   });
 
   it('navigates across Circuit Lab, Backtest, and Under the Hood pages cleanly', () => {

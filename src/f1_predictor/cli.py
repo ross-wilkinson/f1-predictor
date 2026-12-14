@@ -44,11 +44,14 @@ def _cmd_train(args: argparse.Namespace) -> None:
     # 1. Leave-One-Year-Out cross-validation
     q_bt = evaluate_models_loyo(df, target_kind="quali", min_circuit_samples=args.min_circuit_samples)
     r_bt = evaluate_models_loyo(df, target_kind="race", min_circuit_samples=args.min_circuit_samples)
+    rpq_bt = evaluate_models_loyo(df, target_kind="race_post_quali", min_circuit_samples=args.min_circuit_samples)
 
     print("\n=== QUALIFYING LOYO BACKTEST ===")
     print(q_bt.summary_table.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
-    print("\n=== GRAND PRIX RACE LOYO BACKTEST ===")
+    print("\n=== GRAND PRIX RACE (PRE-QUALI) LOYO BACKTEST ===")
     print(r_bt.summary_table.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
+    print("\n=== GRAND PRIX RACE (POST-QUALI) LOYO BACKTEST ===")
+    print(rpq_bt.summary_table.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
 
     # 2. Fit final models on full dataset & persist
     models_dir = Path(args.models_dir)
@@ -56,19 +59,25 @@ def _cmd_train(args: argparse.Namespace) -> None:
 
     wt_q = WithinTrackModel(target_kind="quali", regularizer="ridge", min_circuit_samples=args.min_circuit_samples).fit(df)
     wt_r = WithinTrackModel(target_kind="race", regularizer="ridge", min_circuit_samples=args.min_circuit_samples).fit(df)
+    wt_rpq = WithinTrackModel(target_kind="race_post_quali", regularizer="ridge", min_circuit_samples=args.min_circuit_samples).fit(df)
     pi_q = PooledInteractionModel(target_kind="quali", regularizer="ridge").fit(df)
     pi_r = PooledInteractionModel(target_kind="race", regularizer="ridge").fit(df)
+    pi_rpq = PooledInteractionModel(target_kind="race_post_quali", regularizer="ridge").fit(df)
 
     wt_q.save(models_dir / "within_track_quali.pkl")
     wt_r.save(models_dir / "within_track_race.pkl")
+    wt_rpq.save(models_dir / "within_track_race_post_quali.pkl")
     pi_q.save(models_dir / "pooled_interaction_quali.pkl")
     pi_r.save(models_dir / "pooled_interaction_race.pkl")
+    pi_rpq.save(models_dir / "pooled_interaction_race_post_quali.pkl")
 
     # Save backtest metrics
     q_bt.summary_table.to_csv(models_dir / "backtest_quali_summary.csv", index=False)
     r_bt.summary_table.to_csv(models_dir / "backtest_race_summary.csv", index=False)
+    rpq_bt.summary_table.to_csv(models_dir / "backtest_race_post_quali_summary.csv", index=False)
     q_bt.per_weekend_metrics.to_csv(models_dir / "backtest_quali_per_weekend.csv", index=False)
     r_bt.per_weekend_metrics.to_csv(models_dir / "backtest_race_per_weekend.csv", index=False)
+    rpq_bt.per_weekend_metrics.to_csv(models_dir / "backtest_race_post_quali_per_weekend.csv", index=False)
 
     # 3. Generate diagnostic plots
     plots_dir = Path(args.plots_dir)
@@ -93,12 +102,13 @@ def _cmd_train(args: argparse.Namespace) -> None:
 
 def _cmd_predict(args: argparse.Namespace) -> None:
     models_dir = Path(args.models_dir)
+    race_suffix = "race_post_quali" if args.post_quali else "race"
     if args.model_type == "within_track":
         q_model = WithinTrackModel.load(models_dir / "within_track_quali.pkl")
-        r_model = WithinTrackModel.load(models_dir / "within_track_race.pkl")
+        r_model = WithinTrackModel.load(models_dir / f"within_track_{race_suffix}.pkl")
     else:
         q_model = PooledInteractionModel.load(models_dir / "pooled_interaction_quali.pkl")
-        r_model = PooledInteractionModel.load(models_dir / "pooled_interaction_race.pkl")
+        r_model = PooledInteractionModel.load(models_dir / f"pooled_interaction_{race_suffix}.pkl")
 
     wf = RaceWeekendWorkflow(loader=FastF1Loader(args.cache_dir))
     bundle = wf.run_weekend_prediction(
@@ -109,6 +119,7 @@ def _cmd_predict(args: argparse.Namespace) -> None:
         stage=args.stage,
         poll=args.poll,
         max_wait_minutes=args.max_wait_minutes,
+        post_quali=args.post_quali,
     )
 
     for note in bundle.notes:
@@ -172,6 +183,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_pred.add_argument("--model-type", choices=["pooled_interaction", "within_track"], default="pooled_interaction")
     p_pred.add_argument("--stage", choices=["auto", "sprint", "gp"], default="auto")
     p_pred.add_argument("--poll", action="store_true", help="Poll FastF1 for latest session telemetry")
+    p_pred.add_argument("--post-quali", action="store_true", help="Incorporate Saturday Qualifying results into Sunday Race prediction")
     p_pred.add_argument("--max-wait-minutes", type=int, default=85)
     p_pred.add_argument("--models-dir", default=str(PATHS.models_dir))
     p_pred.set_defaults(func=_cmd_predict)

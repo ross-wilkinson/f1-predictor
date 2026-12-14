@@ -165,3 +165,28 @@ def test_openf1_client_normalizes_laps_and_stints(monkeypatch):
     assert df.loc[0, "Compound"] == "SOFT"
     assert df.loc[0, "SpeedST"] == pytest.approx(344.0)
     assert df.loc[0, "Source"] == "openf1"
+
+
+def test_openf1_disk_cache_avoids_duplicate_http_calls(tmp_path, monkeypatch):
+    client = OpenF1Client(cache_dir=tmp_path, use_cache=True, min_interval=0.0)
+    calls = {"n": 0}
+
+    class FakeResp:
+        status_code = 200
+        headers: dict[str, str] = {}
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return [{"session_key": 9999, "session_name": "Practice 1"}]
+
+    def fake_session_get(url, params=None, timeout=None):
+        calls["n"] += 1
+        return FakeResp()
+
+    monkeypatch.setattr(client._session, "get", fake_session_get)
+    first = client._get("sessions", {"year": 2024})
+    second = client._get("sessions", {"year": 2024})
+    assert first == second
+    assert calls["n"] == 1

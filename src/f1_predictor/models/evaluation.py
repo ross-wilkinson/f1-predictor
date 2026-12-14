@@ -80,17 +80,20 @@ def compute_weekend_ranking_metrics(
 
 
 def _baseline_predictions(test_df: pd.DataFrame, target_kind: TargetKind) -> np.ndarray:
-    """Simple practice pace baseline without corner/speed/track modeling."""
+    """Simple baseline: FP pace rank (pre-Quali) or Qualifying Grid Position (post-Quali)."""
     if target_kind == "quali":
         col = "quali_pace_delta" if "quali_pace_delta" in test_df.columns else "best_lap_delta"
         vals = pd.to_numeric(test_df[col], errors="coerce").fillna(0.0).to_numpy(dtype=float)
         return vals
-    else:
-        # For race: use long_run_pace_delta where available, fallback to quali_pace_delta, mapped to 1..N rank
-        lr = pd.to_numeric(test_df.get("long_run_pace_delta", np.nan), errors="coerce")
-        qp = pd.to_numeric(test_df.get("quali_pace_delta", 0.0), errors="coerce")
-        pace = lr.fillna(qp).fillna(0.0)
-        return pace.rank(method="first").to_numpy(dtype=float)
+    if target_kind == "race_post_quali":
+        qp = pd.to_numeric(test_df.get("quali_position", np.nan), errors="coerce")
+        lr = pd.to_numeric(test_df.get("long_run_pace_delta", 0.0), errors="coerce").rank(method="first")
+        return qp.fillna(lr).to_numpy(dtype=float)
+    # Pre-Quali race: use long_run_pace_delta where available, fallback to quali_pace_delta
+    lr = pd.to_numeric(test_df.get("long_run_pace_delta", np.nan), errors="coerce")
+    qp = pd.to_numeric(test_df.get("quali_pace_delta", 0.0), errors="coerce")
+    pace = lr.fillna(qp).fillna(0.0)
+    return pace.rank(method="first").to_numpy(dtype=float)
 
 
 def evaluate_models_loyo(
@@ -107,8 +110,9 @@ def evaluate_models_loyo(
     if len(years) < 2:
         raise ValueError(f"Need at least 2 years for LOYO evaluation; found {years}.")
 
+    baseline_name = "quali_grid_baseline" if target_kind == "race_post_quali" else "fp_pace_baseline"
     model_specs = {
-        "fp_pace_baseline": None,
+        baseline_name: None,
         "within_track_ridge": lambda: WithinTrackModel(
             target_kind=target_kind,
             regularizer="ridge",

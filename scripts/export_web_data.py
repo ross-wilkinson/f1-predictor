@@ -127,6 +127,8 @@ def _extract_circuit_maps(loader: FastF1Loader) -> dict[str, dict[str, Any]]:
                     "id": str(crow["CornerId"]),
                     "number": int(crow["Number"]),
                     "distance": round(float(crow["Distance"]), 1),
+                    "entryDistance": round(float(crow.get("entry_distance_m", float(crow["Distance"]) - 50.0)), 1),
+                    "exitDistance": round(float(crow.get("exit_distance_m", float(crow["Distance"]) + 50.0)), 1),
                     "medianApexSpeed": round(med_spd, 1),
                     "regime": regime,
                     "x": sx,
@@ -156,21 +158,25 @@ def export_all() -> Path:
     print("1/4 Extracting real circuit SVG track maps and speed traces...")
     circuits = _extract_circuit_maps(loader)
 
-    print("2/4 Running LOYO cross-validation for Qualifying and Race...")
+    print("2/4 Running LOYO cross-validation for Qualifying, Race (Pre-Quali), and Race (Post-Quali)...")
     q_bt = evaluate_models_loyo(df, target_kind="quali", min_circuit_samples=25)
     r_bt = evaluate_models_loyo(df, target_kind="race", min_circuit_samples=25)
+    rpq_bt = evaluate_models_loyo(df, target_kind="race_post_quali", min_circuit_samples=25)
 
     print("3/4 Fitting final Within-Track & Pooled Interaction models for weight inspection...")
     wt_q_en = WithinTrackModel(target_kind="quali", regularizer="elasticnet", min_circuit_samples=25).fit(df)
     wt_q_ri = WithinTrackModel(target_kind="quali", regularizer="ridge", min_circuit_samples=25).fit(df)
     wt_r_ri = WithinTrackModel(target_kind="race", regularizer="ridge", min_circuit_samples=25).fit(df)
+    wt_rpq_ri = WithinTrackModel(target_kind="race_post_quali", regularizer="ridge", min_circuit_samples=25).fit(df)
     pi_q_ri = PooledInteractionModel(target_kind="quali", regularizer="ridge").fit(df)
     pi_q_en = PooledInteractionModel(target_kind="quali", regularizer="elasticnet").fit(df)
     pi_r_ri = PooledInteractionModel(target_kind="race", regularizer="ridge").fit(df)
+    pi_rpq_ri = PooledInteractionModel(target_kind="race_post_quali", regularizer="ridge").fit(df)
 
     # Merge OOF predictions onto the full driver-weekend rows so UI shows genuine out-of-sample predictions!
     q_pred_cols = [c for c in q_bt.oof_predictions.columns if c.startswith("pred_")]
     r_pred_cols = [c for c in r_bt.oof_predictions.columns if c.startswith("pred_")]
+    rpq_pred_cols = [c for c in rpq_bt.oof_predictions.columns if c.startswith("pred_")]
 
     q_oof = q_bt.oof_predictions[["year", "circuit_key", "Driver"] + q_pred_cols].rename(
         columns={c: f"quali_{c}" for c in q_pred_cols}
@@ -178,8 +184,13 @@ def export_all() -> Path:
     r_oof = r_bt.oof_predictions[["year", "circuit_key", "Driver"] + r_pred_cols].rename(
         columns={c: f"race_{c}" for c in r_pred_cols}
     )
-    merged = df.merge(q_oof, on=["year", "circuit_key", "Driver"], how="left").merge(
-        r_oof, on=["year", "circuit_key", "Driver"], how="left"
+    rpq_oof = rpq_bt.oof_predictions[["year", "circuit_key", "Driver"] + rpq_pred_cols].rename(
+        columns={c: f"racepq_{c}" for c in rpq_pred_cols}
+    )
+    merged = (
+        df.merge(q_oof, on=["year", "circuit_key", "Driver"], how="left")
+        .merge(r_oof, on=["year", "circuit_key", "Driver"], how="left")
+        .merge(rpq_oof, on=["year", "circuit_key", "Driver"], how="left")
     )
 
     # Group weekends cleanly
@@ -225,6 +236,13 @@ def export_all() -> Path:
                         "within_track_ridge": _clean_val(row.get("race_pred_within_track_ridge")),
                         "pooled_interaction_elasticnet": _clean_val(row.get("race_pred_pooled_interaction_elasticnet")),
                         "pooled_interaction_ridge": _clean_val(row.get("race_pred_pooled_interaction_ridge")),
+                    },
+                    "racePostQualiPreds": {
+                        "quali_grid_baseline": _clean_val(row.get("racepq_pred_quali_grid_baseline")),
+                        "within_track_elasticnet": _clean_val(row.get("racepq_pred_within_track_elasticnet")),
+                        "within_track_ridge": _clean_val(row.get("racepq_pred_within_track_ridge")),
+                        "pooled_interaction_elasticnet": _clean_val(row.get("racepq_pred_pooled_interaction_elasticnet")),
+                        "pooled_interaction_ridge": _clean_val(row.get("racepq_pred_pooled_interaction_ridge")),
                     },
                 }
             )
@@ -277,6 +295,10 @@ def export_all() -> Path:
                 {k: _clean_val(v) for k, v in row.items()}
                 for row in r_bt.summary_table.to_dict(orient="records")
             ],
+            "racePostQualiSummary": [
+                {k: _clean_val(v) for k, v in row.items()}
+                for row in rpq_bt.summary_table.to_dict(orient="records")
+            ],
             "qualiPerWeekend": [
                 {k: _clean_val(v) for k, v in row.items()}
                 for row in q_bt.per_weekend_metrics.to_dict(orient="records")
@@ -285,11 +307,16 @@ def export_all() -> Path:
                 {k: _clean_val(v) for k, v in row.items()}
                 for row in r_bt.per_weekend_metrics.to_dict(orient="records")
             ],
+            "racePostQualiPerWeekend": [
+                {k: _clean_val(v) for k, v in row.items()}
+                for row in rpq_bt.per_weekend_metrics.to_dict(orient="records")
+            ],
         },
         "weights": {
             "withinTrackQualiRidge": df_to_weight_records(wt_q_ri.get_all_circuit_weights()),
             "withinTrackQualiElasticNet": df_to_weight_records(wt_q_en.get_all_circuit_weights()),
             "withinTrackRaceRidge": df_to_weight_records(wt_r_ri.get_all_circuit_weights()),
+            "withinTrackRacePostQualiRidge": df_to_weight_records(wt_rpq_ri.get_all_circuit_weights()),
             "pooledQualiRidge": [
                 {"feature": str(k), "coef": _clean_val(v)}
                 for k, v in pi_q_ri.get_coefficients().items()
@@ -301,6 +328,10 @@ def export_all() -> Path:
             "pooledRaceRidge": [
                 {"feature": str(k), "coef": _clean_val(v)}
                 for k, v in pi_r_ri.get_coefficients().items()
+            ],
+            "pooledRacePostQualiRidge": [
+                {"feature": str(k), "coef": _clean_val(v)}
+                for k, v in pi_rpq_ri.get_coefficients().items()
             ],
             "pooledEffectiveByCircuit": pooled_eff_by_circuit,
         },

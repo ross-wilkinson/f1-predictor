@@ -36,6 +36,7 @@ import {
 
 interface SandboxWeights {
   pace: number;
+  grid: number;
   slow: number;
   medium: number;
   fast: number;
@@ -46,23 +47,23 @@ interface SandboxWeights {
 const PRESET_PROFILES: Record<string, { label: string; desc: string; weights: SandboxWeights }> = {
   monaco: {
     label: 'Monaco (Slow Apex)',
-    desc: 'High downforce; slow corners dominate',
-    weights: { pace: 0.7, slow: 1.5, medium: 0.5, fast: 0.1, straight: 0.05, longRun: 0.4 },
+    desc: 'High downforce; slow corners & grid dominate',
+    weights: { pace: 0.7, grid: 1.4, slow: 1.5, medium: 0.5, fast: 0.1, straight: 0.05, longRun: 0.4 },
   },
   monza: {
     label: 'Monza (Low Drag)',
     desc: 'Long straights & top speed dominate',
-    weights: { pace: 0.7, slow: 0.15, medium: 0.4, fast: 0.75, straight: 1.5, longRun: 0.6 },
+    weights: { pace: 0.7, grid: 0.7, slow: 0.15, medium: 0.4, fast: 0.75, straight: 1.5, longRun: 0.6 },
   },
   silverstone: {
     label: 'Silverstone (High-Speed)',
     desc: 'High-speed aero corners dominate',
-    weights: { pace: 0.7, slow: 0.2, medium: 0.6, fast: 1.5, straight: 0.45, longRun: 0.7 },
+    weights: { pace: 0.7, grid: 0.85, slow: 0.2, medium: 0.6, fast: 1.5, straight: 0.45, longRun: 0.7 },
   },
   balanced: {
     label: 'Balanced (Bahrain)',
     desc: 'Even mix of braking, corners & straights',
-    weights: { pace: 1.0, slow: 0.7, medium: 0.7, fast: 0.7, straight: 0.7, longRun: 0.8 },
+    weights: { pace: 1.0, grid: 0.9, slow: 0.7, medium: 0.7, fast: 0.7, straight: 0.7, longRun: 0.8 },
   },
 };
 
@@ -81,8 +82,13 @@ function computeCustomScore(
   const med = (d.mediumCornerDelta ?? 0) * 0.035;
   const fast = (d.fastCornerDelta ?? 0) * 0.035;
   const straight = ((d.topSpeedDelta ?? d.speedTrapDelta ?? 0) / 1.5) * 0.035;
+  const gridTerm =
+    target === 'race_post_quali' && d.actualQualiPos !== null
+      ? w.grid * ((d.actualQualiPos - 10.5) * 0.14)
+      : 0;
 
-  const baseTerm = w.pace * paceBase + (target === 'race' ? w.longRun * longRun : 0);
+  const baseTerm =
+    gridTerm + w.pace * paceBase + (target !== 'quali' ? w.longRun * longRun : 0);
   return baseTerm - w.slow * slow - w.medium * med - w.fast * fast - w.straight * straight;
 }
 
@@ -110,12 +116,41 @@ export function RacePredictorPage() {
 
   const circuit = f1Data.circuits[weekend.circuitKey];
 
+  const availableModels: ModelKey[] = useMemo(
+    () =>
+      targetMode === 'race_post_quali'
+        ? [
+            'pooled_interaction_ridge',
+            'pooled_interaction_elasticnet',
+            'within_track_ridge',
+            'within_track_elasticnet',
+            'quali_grid_baseline',
+          ]
+        : [
+            'within_track_elasticnet',
+            'within_track_ridge',
+            'pooled_interaction_elasticnet',
+            'pooled_interaction_ridge',
+            'fp_pace_baseline',
+          ],
+    [targetMode]
+  );
+
+  const effectiveModelKey: ModelKey = availableModels.includes(modelKey)
+    ? modelKey
+    : availableModels[0];
+
   // Rank drivers according to either the trained out-of-sample model OR the live what-if sandbox
   const rankedRows = useMemo(() => {
     const scored = weekend.drivers
       .map((d) => {
-        const modelScore =
-          targetMode === 'quali' ? d.qualiPreds[modelKey] : d.racePreds[modelKey];
+        const predMap =
+          targetMode === 'quali'
+            ? d.qualiPreds
+            : targetMode === 'race_post_quali'
+              ? d.racePostQualiPreds
+              : d.racePreds;
+        const modelScore = predMap?.[effectiveModelKey] ?? null;
         const score = sandboxEnabled
           ? computeCustomScore(d, targetMode, weights)
           : (modelScore ?? d.qualiPaceDelta ?? 99);
@@ -128,8 +163,10 @@ export function RacePredictorPage() {
       ...row,
       predPos: idx + 1,
       posDiff: row.actualPos !== null ? idx + 1 - row.actualPos : null,
+      deltaVsGrid:
+        row.actualQualiPos !== null ? Math.round(row.actualQualiPos) - (idx + 1) : null,
     }));
-  }, [weekend, targetMode, modelKey, sandboxEnabled, weights]);
+  }, [weekend, targetMode, effectiveModelKey, sandboxEnabled, weights]);
 
   // Ensure compareDrivers default to P1 & P2 of the active weekend
   const [drvA, drvB] = useMemo(() => {
@@ -211,31 +248,34 @@ export function RacePredictorPage() {
             </p>
           </div>
 
-          {/* Target Toggle (Qualifying vs Race) */}
+          {/* Target Toggle (Qualifying vs Pre-Quali Race vs Post-Quali Race) */}
           <div
             role="radiogroup"
             aria-label="Prediction target"
-            className="inline-flex rounded-full border border-hairline bg-surface-subtle p-1"
+            className="grid w-full grid-cols-3 rounded-full border border-hairline bg-surface-subtle p-1 sm:inline-flex sm:w-auto"
           >
             {(
               [
-                ['quali', 'Qualifying Grid'],
-                ['race', 'Grand Prix Race'],
+                ['quali', 'Qualifying Grid', 'Qualifying'],
+                ['race', 'Race (Pre-Quali)', 'Pre-Q Race'],
+                ['race_post_quali', 'Race (Post-Quali)', 'Post-Q Race'],
               ] as const
-            ).map(([mode, label]) => (
+            ).map(([mode, fullLabel, mobileLabel]) => (
               <button
                 key={mode}
                 type="button"
                 role="radio"
                 aria-checked={targetMode === mode}
+                aria-label={fullLabel}
                 onClick={() => setTargetMode(mode)}
-                className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors ${
+                className={`rounded-full px-2.5 py-1.5 text-center text-[12px] font-semibold whitespace-nowrap transition-colors sm:px-3.5 sm:text-[13px] ${
                   targetMode === mode
                     ? 'bg-accent-fill text-white shadow-xs'
                     : 'text-ink-secondary hover:text-ink-primary'
                 }`}
               >
-                {label}
+                <span className="sm:hidden">{mobileLabel}</span>
+                <span className="hidden sm:inline">{fullLabel}</span>
               </button>
             ))}
           </div>
@@ -275,12 +315,12 @@ export function RacePredictorPage() {
               </span>
               <select
                 aria-label="Prediction Model"
-                value={modelKey}
+                value={effectiveModelKey}
                 disabled={sandboxEnabled}
                 onChange={(e) => setModelKey(e.target.value as ModelKey)}
                 className="rounded-xl border border-hairline bg-surface-subtle px-3 py-2 text-[14px] font-semibold text-ink-primary disabled:opacity-50"
               >
-                {(Object.keys(MODEL_LABELS) as ModelKey[]).map((mk) => (
+                {availableModels.map((mk) => (
                   <option key={mk} value={mk}>
                     {MODEL_LABELS[mk]}
                   </option>
@@ -389,7 +429,12 @@ export function RacePredictorPage() {
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
               <div>
                 <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
-                  Projected vs. Actual {targetMode === 'quali' ? 'Qualifying Grid' : 'Race Finish'}
+                  Projected vs. Actual{' '}
+                  {targetMode === 'quali'
+                    ? 'Qualifying Grid'
+                    : targetMode === 'race_post_quali'
+                      ? 'Race Finish (Post-Qualifying)'
+                      : 'Race Finish (Pre-Qualifying)'}
                 </h2>
                 <p className="text-[12px] text-ink-secondary">
                   Click any driver row to compare head-to-head against{' '}
@@ -397,27 +442,30 @@ export function RacePredictorPage() {
                 </p>
               </div>
               <span className="rounded-full bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-ink-secondary">
-                {sandboxEnabled ? 'Live What-If Weights' : MODEL_LABELS[modelKey]}
+                {sandboxEnabled ? 'Live What-If Weights' : MODEL_LABELS[effectiveModelKey]}
               </span>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[13px]">
+              <table className="w-full border-collapse text-left text-[12.5px]">
                 <thead>
-                  <tr className="border-b border-hairline bg-surface-subtle/60 text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                    <th className="px-4 py-2.5">Pred</th>
-                    <th className="px-3 py-2.5">Driver</th>
-                    <th className="px-3 py-2.5 text-right">Actual</th>
-                    <th className="px-3 py-2.5 text-right">
+                  <tr className="border-b border-hairline bg-surface-subtle/60 text-[10.5px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
+                    <th className="px-3.5 py-2.5">Pred</th>
+                    <th className="px-2.5 py-2.5">Driver</th>
+                    {targetMode === 'race_post_quali' && (
+                      <th className="px-2.5 py-2.5 text-right">Grid</th>
+                    )}
+                    <th className="px-2.5 py-2.5 text-right">Actual</th>
+                    <th className="px-2.5 py-2.5 text-right">
                       {targetMode === 'quali' ? 'FP Q Δ' : 'Long-Run Δ'}
                     </th>
-                    <th className="px-3 py-2.5 text-right text-regime-slow">Slow Δ</th>
-                    <th className="px-3 py-2.5 text-right text-regime-medium">Med Δ</th>
-                    <th className="px-3 py-2.5 text-right text-regime-fast">Fast Δ</th>
-                    <th className="px-4 py-2.5 text-right">Top Spd Δ</th>
+                    <th className="px-2.5 py-2.5 text-right text-regime-slow">Slow Δ</th>
+                    <th className="px-2.5 py-2.5 text-right text-regime-medium">Med Δ</th>
+                    <th className="px-2.5 py-2.5 text-right text-regime-fast">Fast Δ</th>
+                    <th className="px-3.5 py-2.5 text-right">Top Spd Δ</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-hairline/60 tabular-nums">
+                <tbody className="divide-y divide-hairline/60 whitespace-nowrap tabular-nums">
                   {rankedRows.map((row) => {
                     const isPinned = row.driver === drvA || row.driver === drvB;
                     const diffAbs = row.posDiff !== null ? Math.abs(row.posDiff) : null;
@@ -429,16 +477,16 @@ export function RacePredictorPage() {
                           isPinned ? 'bg-accent/6' : ''
                         }`}
                       >
-                        <td className="px-4 py-2.5 font-bold text-ink-primary">P{row.predPos}</td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-3.5 py-2.5 font-bold text-ink-primary">P{row.predPos}</td>
+                        <td className="px-2.5 py-2.5">
                           <div className="flex items-center gap-2">
                             <span
-                              className="h-3.5 w-1 rounded-full"
+                              className="h-3.5 w-1 shrink-0 rounded-full"
                               style={{ backgroundColor: getTeamColor(row.team) }}
                               aria-hidden="true"
                             />
                             <span className="font-bold text-ink-primary">{row.driver}</span>
-                            <span className="hidden text-[12px] text-ink-tertiary sm:inline">
+                            <span className="hidden max-w-[110px] truncate text-[12px] text-ink-tertiary xl:inline">
                               {row.team}
                             </span>
                             {row.driver === drvA && (
@@ -453,7 +501,29 @@ export function RacePredictorPage() {
                             )}
                           </div>
                         </td>
-                        <td className="px-3 py-2.5 text-right">
+                        {targetMode === 'race_post_quali' && (
+                          <td className="px-2.5 py-2.5 text-right text-ink-secondary">
+                            {row.actualQualiPos !== null ? (
+                              <span className="inline-flex items-center gap-1">
+                                <span>P{Math.round(row.actualQualiPos)}</span>
+                                {row.deltaVsGrid !== null && row.deltaVsGrid !== 0 && (
+                                  <span
+                                    className={`text-[10px] font-bold ${
+                                      row.deltaVsGrid > 0
+                                        ? 'text-regime-fast'
+                                        : 'text-regime-slow'
+                                    }`}
+                                  >
+                                    ({row.deltaVsGrid > 0 ? `+${row.deltaVsGrid}` : row.deltaVsGrid})
+                                  </span>
+                                )}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                        )}
+                        <td className="px-2.5 py-2.5 text-right">
                           {row.actualPos !== null ? (
                             <span className="inline-flex items-center gap-1.5">
                               <span className="font-semibold text-ink-primary">
@@ -479,23 +549,23 @@ export function RacePredictorPage() {
                             <span className="text-ink-tertiary">—</span>
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-right font-medium text-ink-primary">
+                        <td className="px-2.5 py-2.5 text-right font-medium text-ink-primary">
                           {fmtDeltaSeconds(
                             targetMode === 'quali'
                               ? row.qualiPaceDelta
                               : (row.longRunPaceDelta ?? row.qualiPaceDelta)
                           )}
                         </td>
-                        <td className="px-3 py-2.5 text-right text-ink-secondary">
+                        <td className="px-2.5 py-2.5 text-right text-ink-secondary">
                           {fmtDeltaSpeed(row.slowCornerDelta)}
                         </td>
-                        <td className="px-3 py-2.5 text-right text-ink-secondary">
+                        <td className="px-2.5 py-2.5 text-right text-ink-secondary">
                           {fmtDeltaSpeed(row.mediumCornerDelta)}
                         </td>
-                        <td className="px-3 py-2.5 text-right text-ink-secondary">
+                        <td className="px-2.5 py-2.5 text-right text-ink-secondary">
                           {fmtDeltaSpeed(row.fastCornerDelta)}
                         </td>
-                        <td className="px-4 py-2.5 text-right text-ink-secondary">
+                        <td className="px-3.5 py-2.5 text-right text-ink-secondary">
                           {fmtDeltaSpeed(row.topSpeedDelta ?? row.speedTrapDelta)}
                         </td>
                       </tr>
@@ -653,6 +723,9 @@ export function RacePredictorPage() {
             <div className="space-y-3 pt-1">
               {(
                 [
+                  ...(targetMode === 'race_post_quali'
+                    ? ([['grid', 'Starting Grid Weight (Q)', 'text-accent']] as const)
+                    : ([] as const)),
                   ['pace', 'FP Pace Base Weight', 'text-ink-primary'],
                   ['slow', 'Slow Corners (<130 km/h)', 'text-regime-slow'],
                   ['medium', 'Medium Corners (130–210)', 'text-regime-medium'],

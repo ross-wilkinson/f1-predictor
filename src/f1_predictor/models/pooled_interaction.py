@@ -13,10 +13,14 @@ from sklearn.linear_model import ElasticNetCV, RidgeCV
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
-from f1_predictor.config import BASE_QUALI_FEATURES, BASE_RACE_FEATURES
+from f1_predictor.config import (
+    BASE_QUALI_FEATURES,
+    BASE_RACE_FEATURES,
+    POST_QUALI_RACE_FEATURES,
+)
 
 RegularizerKind = Literal["ridge", "elasticnet"]
-TargetKind = Literal["quali", "race"]
+TargetKind = Literal["quali", "race", "race_post_quali"]
 
 # Domain-grounded (track_layout_feature, driver_delta_feature) interaction pairs
 INTERACTION_PAIRS_QUALI: list[tuple[str, str]] = [
@@ -36,6 +40,18 @@ INTERACTION_PAIRS_RACE: list[tuple[str, str]] = [
     ("straight_fraction", "speed_trap_delta"),
     ("corners_per_km", "long_run_pace_delta"),
     ("pct_fast_corners", "tire_deg_slope_delta"),
+]
+
+# Post-Qualifying Sunday Race: starting grid stickiness depends strongly on circuit layout
+# (e.g., Monaco high corners_per_km / slow corners vs. Monza high straight_fraction overtaking).
+INTERACTION_PAIRS_RACE_POST_QUALI: list[tuple[str, str]] = [
+    ("corners_per_km", "quali_position"),
+    ("pct_slow_corners", "quali_position"),
+    ("straight_fraction", "top_speed_delta"),
+    ("pct_fast_corners", "tire_deg_slope_delta"),
+    ("corners_per_km", "long_run_pace_delta"),
+    ("pct_slow_corners", "slow_corner_delta"),
+    ("pct_fast_corners", "fast_corner_delta"),
 ]
 
 
@@ -61,16 +77,23 @@ class PooledInteractionModel:
     ) -> None:
         self.target_kind = target_kind
         self.regularizer = regularizer
-        self.base_features = list(
-            base_features
-            if base_features is not None
-            else (BASE_QUALI_FEATURES if target_kind == "quali" else BASE_RACE_FEATURES)
-        )
-        self.interaction_pairs = list(
-            interaction_pairs
-            if interaction_pairs is not None
-            else (INTERACTION_PAIRS_QUALI if target_kind == "quali" else INTERACTION_PAIRS_RACE)
-        )
+        if base_features is not None:
+            self.base_features = list(base_features)
+        elif target_kind == "quali":
+            self.base_features = list(BASE_QUALI_FEATURES)
+        elif target_kind == "race_post_quali":
+            self.base_features = list(POST_QUALI_RACE_FEATURES)
+        else:
+            self.base_features = list(BASE_RACE_FEATURES)
+
+        if interaction_pairs is not None:
+            self.interaction_pairs = list(interaction_pairs)
+        elif target_kind == "quali":
+            self.interaction_pairs = list(INTERACTION_PAIRS_QUALI)
+        elif target_kind == "race_post_quali":
+            self.interaction_pairs = list(INTERACTION_PAIRS_RACE_POST_QUALI)
+        else:
+            self.interaction_pairs = list(INTERACTION_PAIRS_RACE)
         self.target_col = "quali_time_delta" if target_kind == "quali" else "race_position"
         self.random_state = random_state
 

@@ -151,6 +151,7 @@ class RaceWeekendWorkflow:
         max_wait_minutes: int | None = None,
         poll_interval_seconds: int | None = None,
         allow_openf1_fallback: bool = True,
+        post_quali: bool = False,
     ) -> WeekendPredictionBundle:
         """Execute the complete race-weekend prediction pipeline with polling & fallback."""
         info = self.loader.get_weekend_info(year, event)
@@ -193,10 +194,16 @@ class RaceWeekendWorkflow:
             year,
             event,
             practice_sessions=sessions_to_use,
-            include_targets=False,
+            include_targets=post_quali,
             sprint_stage=resolved_stage,
             openf1_fallback=openf1,
         )
+        if post_quali:
+            # Drop race targets if they happened to exist for historical weekends so prediction stays strictly pre-Race
+            for leak_col in ("race_position", "race_points", "race_status", "race_classified", "race_median_pace", "race_pace_delta"):
+                if leak_col in features_df.columns:
+                    features_df = features_df.drop(columns=[leak_col])
+            notes.append("Post-Qualifying Race mode enabled: incorporating Saturday Qualifying grid & time deltas.")
 
         # Check whether the latest expected session actually loaded
         loaded_str = (

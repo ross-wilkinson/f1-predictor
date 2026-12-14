@@ -30,7 +30,7 @@
         "straight_fraction": 0.3565,
         "corners_per_km": 2.8095,
         "n_corners": 15.0,
-        "mean_apex_speed_kmh": 146.2
+        "mean_apex_speed_kmh": 146.4
       },
       "outline": [
         {
@@ -2959,6 +2959,8 @@
           "id": "1",
           "number": 1,
           "distance": 707.2,
+          "entryDistance": 580.0,
+          "exitDistance": 755.0,
           "medianApexSpeed": 67.0,
           "regime": "slow",
           "x": 212.3,
@@ -2968,7 +2970,9 @@
           "id": "2",
           "number": 2,
           "distance": 807.0,
-          "medianApexSpeed": 108.0,
+          "entryDistance": 757.1,
+          "exitDistance": 860.0,
+          "medianApexSpeed": 109.0,
           "regime": "slow",
           "x": 232.3,
           "y": 50.0
@@ -2977,7 +2981,9 @@
           "id": "3",
           "number": 3,
           "distance": 915.9,
-          "medianApexSpeed": 188.0,
+          "entryDistance": 861.4,
+          "exitDistance": 1025.0,
+          "medianApexSpeed": 186.0,
           "regime": "medium",
           "x": 260.3,
           "y": 45.2
@@ -2986,6 +2992,8 @@
           "id": "4",
           "number": 4,
           "distance": 1491.4,
+          "entryDistance": 1365.0,
+          "exitDistance": 1600.0,
           "medianApexSpeed": 115.0,
           "regime": "slow",
           "x": 403.4,
@@ -2995,7 +3003,9 @@
           "id": "5",
           "number": 5,
           "distance": 1776.5,
-          "medianApexSpeed": 217.0,
+          "entryDistance": 1775.0,
+          "exitDistance": 1819.0,
+          "medianApexSpeed": 216.0,
           "regime": "fast",
           "x": 360.6,
           "y": 127.5
@@ -3004,6 +3014,8 @@
           "id": "6",
           "number": 6,
           "distance": 1861.5,
+          "entryDistance": 1820.0,
+          "exitDistance": 1910.0,
           "medianApexSpeed": 188.0,
           "regime": "medium",
           "x": 344.2,
@@ -3013,6 +3025,8 @@
           "id": "7",
           "number": 7,
           "distance": 1962.0,
+          "entryDistance": 1911.7,
+          "exitDistance": 2070.0,
           "medianApexSpeed": 200.0,
           "regime": "medium",
           "x": 321.0,
@@ -3022,6 +3036,8 @@
           "id": "8",
           "number": 8,
           "distance": 2219.1,
+          "entryDistance": 2095.0,
+          "exitDistance": 2325.0,
           "medianApexSpeed": 75.0,
           "regime": "slow",
           "x": 275.2,
@@ -3031,6 +3047,8 @@
           "id": "9",
           "number": 9,
           "distance": 2574.9,
+          "entryDistance": 2540.0,
+          "exitDistance": 2624.7,
           "medianApexSpeed": 173.0,
           "regime": "medium",
           "x": 280.8,
@@ -3040,6 +3058,8 @@
           "id": "10",
           "number": 10,
           "distance": 2674.4,
+          "entryDistance": 2625.0,
+          "exitDistance": 2780.0,
           "medianApexSpeed": 74.0,
           "regime": "slow",
           "x": 265.1,
@@ -3049,6 +3069,8 @@
           "id": "11",
           "number": 11,
           "distance": 3451.5,
+          "entryDistance": 3325.0,
+          "exitDistance": 3560.0,
           "medianApexSpeed": 144.0,
           "regime": "medium",
           "x": 265.7,
@@ -3058,7 +3080,9 @@
           "id": "12",
           "number": 12,
           "distance": 3858.4,
-          "medianApexSpeed": 258.0,
+          "entryDistance": 3800.0,
+          "exitDistance": 3940.0,
+          "medianApexSpeed": 257.0,
           "regime": "fast",
           "x": 339.1,
           "y": 211.0
@@ -3067,6 +3091,8 @@
           "id": "13",
           "number": 13,
           "distance": 4062.8,
+          "entryDistance": 3965.0,
+          "exitDistance": 4170.0,
           "medianApexSpeed": 127.0,
           "regime": "slow",
           "x": 382.3,
@@ -3076,6 +3102,8 @@
           "id": "14",
           "number": 14,
           "distance": 4871.1,
+          "entryDistance": 4745.0,
+          "exitDistance": 4910.0,
           "medianApexSpeed": 121.0,
           "regime": "slow",
           "x": 207.5,
@@ -3085,7 +3113,9 @@
           "id": "15",
           "number": 15,
           "distance": 4952.5,
-          "medianApexSpeed": 138.0,
+          "entryDistance": 4911.8,
+          "exitDistance": 5060.0,
+          "medianApexSpeed": 144.0,
           "regime": "medium",
           "x": 197.1,
           "y": 324.2
@@ -3100,13 +3130,13 @@
       "trackLengthM": 3245.0,
       "fastestLapDriver": "PER",
       "fingerprint": {
-        "pct_slow_corners": 0.6316,
-        "pct_medium_corners": 0.1579,
-        "pct_fast_corners": 0.2105,
+        "pct_slow_corners": 0.5263,
+        "pct_medium_corners": 0.3158,
+        "pct_fast_corners": 0.1579,
         "straight_fraction": 0.1365,
         "corners_per_km": 5.8548,
         "n_corners": 19.0,
-        "mean_apex_speed_kmh": 126.5526
+        "mean_apex_speed_kmh": 129.2105
       },
       "outline": [
         {
@@ -7007,6 +7037,8 @@
           "id": "1",
           "number": 1,
           "distance": 175.1,
+          "entryDistance": 70.0,
+          "exitDistance": 285.0,
           "medianApexSpeed": 105.0,
           "regime": "slow",
           "x": 190.8,
@@ -7016,7 +7048,9 @@
           "id": "2",
           "number": 2,
           "distance": 577.3,
-          "medianApexSpeed": 259.0,
+          "entryDistance": 520.0,
+          "exitDistance": 615.0,
+          "medianApexSpeed": 258.5,
           "regime": "fast",
           "x": 309.8,
           "y": 151.5
@@ -7025,6 +7059,8 @@
           "id": "3",
           "number": 3,
           "distance": 732.3,
+          "entryDistance": 655.0,
+          "exitDistance": 795.0,
           "medianApexSpeed": 157.0,
           "regime": "medium",
           "x": 353.0,
@@ -7034,6 +7070,8 @@
           "id": "4",
           "number": 4,
           "distance": 859.5,
+          "entryDistance": 820.0,
+          "exitDistance": 965.0,
           "medianApexSpeed": 133.5,
           "regime": "medium",
           "x": 338.0,
@@ -7043,6 +7081,8 @@
           "id": "5",
           "number": 5,
           "distance": 1082.0,
+          "entryDistance": 1010.0,
+          "exitDistance": 1145.0,
           "medianApexSpeed": 74.0,
           "regime": "slow",
           "x": 380.1,
@@ -7052,6 +7092,8 @@
           "id": "6",
           "number": 6,
           "distance": 1208.7,
+          "entryDistance": 1170.0,
+          "exitDistance": 1250.0,
           "medianApexSpeed": 46.0,
           "regime": "slow",
           "x": 399.9,
@@ -7061,7 +7103,9 @@
           "id": "7",
           "number": 7,
           "distance": 1294.2,
-          "medianApexSpeed": 62.0,
+          "entryDistance": 1251.5,
+          "exitDistance": 1275.0,
+          "medianApexSpeed": 68.0,
           "regime": "slow",
           "x": 392.9,
           "y": 47.0
@@ -7070,6 +7114,8 @@
           "id": "8",
           "number": 8,
           "distance": 1376.7,
+          "entryDistance": 1345.0,
+          "exitDistance": 1485.0,
           "medianApexSpeed": 82.0,
           "regime": "slow",
           "x": 416.6,
@@ -7079,7 +7125,9 @@
           "id": "9",
           "number": 9,
           "distance": 1721.3,
-          "medianApexSpeed": 257.0,
+          "entryDistance": 1665.0,
+          "exitDistance": 1830.0,
+          "medianApexSpeed": 254.0,
           "regime": "fast",
           "x": 389.5,
           "y": 137.3
@@ -7088,7 +7136,9 @@
           "id": "10",
           "number": 10,
           "distance": 2034.9,
-          "medianApexSpeed": 65.0,
+          "entryDistance": 1910.0,
+          "exitDistance": 2061.4,
+          "medianApexSpeed": 78.0,
           "regime": "slow",
           "x": 293.1,
           "y": 172.9
@@ -7097,6 +7147,8 @@
           "id": "11",
           "number": 11,
           "distance": 2088.0,
+          "entryDistance": 2061.4,
+          "exitDistance": 2195.0,
           "medianApexSpeed": 65.0,
           "regime": "slow",
           "x": 279.8,
@@ -7106,6 +7158,8 @@
           "id": "12",
           "number": 12,
           "distance": 2311.2,
+          "entryDistance": 2260.0,
+          "exitDistance": 2390.0,
           "medianApexSpeed": 165.5,
           "regime": "medium",
           "x": 208.8,
@@ -7115,8 +7169,10 @@
           "id": "13",
           "number": 13,
           "distance": 2474.3,
-          "medianApexSpeed": 216.0,
-          "regime": "fast",
+          "entryDistance": 2415.0,
+          "exitDistance": 2470.0,
+          "medianApexSpeed": 209.0,
+          "regime": "medium",
           "x": 197.6,
           "y": 232.8
         },
@@ -7124,7 +7180,9 @@
           "id": "14",
           "number": 14,
           "distance": 2474.3,
-          "medianApexSpeed": 216.0,
+          "entryDistance": 2474.3,
+          "exitDistance": 2550.0,
+          "medianApexSpeed": 225.0,
           "regime": "fast",
           "x": 203.2,
           "y": 240.3
@@ -7133,8 +7191,10 @@
           "id": "15",
           "number": 15,
           "distance": 2627.3,
-          "medianApexSpeed": 121.0,
-          "regime": "slow",
+          "entryDistance": 2555.0,
+          "exitDistance": 2639.1,
+          "medianApexSpeed": 142.5,
+          "regime": "medium",
           "x": 210.8,
           "y": 281.8
         },
@@ -7142,6 +7202,8 @@
           "id": "16",
           "number": 16,
           "distance": 2650.9,
+          "entryDistance": 2640.0,
+          "exitDistance": 2689.7,
           "medianApexSpeed": 118.0,
           "regime": "slow",
           "x": 206.9,
@@ -7151,8 +7213,10 @@
           "id": "17",
           "number": 17,
           "distance": 2728.4,
-          "medianApexSpeed": 121.5,
-          "regime": "slow",
+          "entryDistance": 2689.7,
+          "exitDistance": 2785.0,
+          "medianApexSpeed": 131.5,
+          "regime": "medium",
           "x": 211.7,
           "y": 309.5
         },
@@ -7160,6 +7224,8 @@
           "id": "18",
           "number": 18,
           "distance": 2844.0,
+          "entryDistance": 2790.0,
+          "exitDistance": 2889.4,
           "medianApexSpeed": 60.5,
           "regime": "slow",
           "x": 237.0,
@@ -7169,7 +7235,9 @@
           "id": "19",
           "number": 19,
           "distance": 2934.9,
-          "medianApexSpeed": 80.5,
+          "entryDistance": 2910.0,
+          "exitDistance": 3040.0,
+          "medianApexSpeed": 82.0,
           "regime": "slow",
           "x": 211.8,
           "y": 340.0
@@ -7190,7 +7258,7 @@
         "straight_fraction": 0.454,
         "corners_per_km": 2.3346,
         "n_corners": 10.0,
-        "mean_apex_speed_kmh": 186.55
+        "mean_apex_speed_kmh": 186.1
       },
       "outline": [
         {
@@ -10649,6 +10717,8 @@
           "id": "1",
           "number": 1,
           "distance": 433.9,
+          "entryDistance": 305.0,
+          "exitDistance": 540.0,
           "medianApexSpeed": 136.0,
           "regime": "medium",
           "x": 259.4,
@@ -10658,7 +10728,9 @@
           "id": "2",
           "number": 2,
           "distance": 1069.5,
-          "medianApexSpeed": 305.0,
+          "entryDistance": 1010.0,
+          "exitDistance": 1175.0,
+          "medianApexSpeed": 304.5,
           "regime": "fast",
           "x": 134.7,
           "y": 132.4
@@ -10667,6 +10739,8 @@
           "id": "3",
           "number": 3,
           "distance": 1363.5,
+          "entryDistance": 1235.0,
+          "exitDistance": 1470.0,
           "medianApexSpeed": 70.0,
           "regime": "slow",
           "x": 62.0,
@@ -10676,6 +10750,8 @@
           "id": "4",
           "number": 4,
           "distance": 2176.1,
+          "entryDistance": 2050.0,
+          "exitDistance": 2265.0,
           "medianApexSpeed": 104.0,
           "regime": "slow",
           "x": 366.7,
@@ -10685,7 +10761,9 @@
           "id": "5",
           "number": 5,
           "distance": 2357.2,
-          "medianApexSpeed": 205.5,
+          "entryDistance": 2300.0,
+          "exitDistance": 2465.0,
+          "medianApexSpeed": 205.0,
           "regime": "medium",
           "x": 320.4,
           "y": 123.1
@@ -10694,6 +10772,8 @@
           "id": "6",
           "number": 6,
           "distance": 2689.8,
+          "entryDistance": 2560.0,
+          "exitDistance": 2795.0,
           "medianApexSpeed": 183.0,
           "regime": "medium",
           "x": 199.2,
@@ -10703,6 +10783,8 @@
           "id": "7",
           "number": 7,
           "distance": 3012.2,
+          "entryDistance": 2895.0,
+          "exitDistance": 3110.0,
           "medianApexSpeed": 201.5,
           "regime": "medium",
           "x": 251.4,
@@ -10712,7 +10794,9 @@
           "id": "8",
           "number": 8,
           "distance": 3212.6,
-          "medianApexSpeed": 246.0,
+          "entryDistance": 3155.0,
+          "exitDistance": 3320.0,
+          "medianApexSpeed": 242.5,
           "regime": "fast",
           "x": 314.8,
           "y": 181.1
@@ -10721,6 +10805,8 @@
           "id": "9",
           "number": 9,
           "distance": 3737.1,
+          "entryDistance": 3610.0,
+          "exitDistance": 3835.0,
           "medianApexSpeed": 236.0,
           "regime": "fast",
           "x": 517.6,
@@ -10730,6 +10816,8 @@
           "id": "10",
           "number": 10,
           "distance": 3940.5,
+          "entryDistance": 3860.0,
+          "exitDistance": 4050.0,
           "medianApexSpeed": 178.5,
           "regime": "medium",
           "x": 538.0,
@@ -10751,7 +10839,7 @@
         "straight_fraction": 0.5246,
         "corners_per_km": 3.1053,
         "n_corners": 18.0,
-        "mean_apex_speed_kmh": 204.4167
+        "mean_apex_speed_kmh": 203.25
       },
       "outline": [
         {
@@ -13514,7 +13602,9 @@
           "id": "1",
           "number": 1,
           "distance": 446.6,
-          "medianApexSpeed": 292.0,
+          "entryDistance": 325.0,
+          "exitDistance": 525.0,
+          "medianApexSpeed": 291.0,
           "regime": "fast",
           "x": 272.7,
           "y": 190.0
@@ -13523,7 +13613,9 @@
           "id": "2",
           "number": 2,
           "distance": 612.4,
-          "medianApexSpeed": 292.0,
+          "entryDistance": 560.0,
+          "exitDistance": 720.0,
+          "medianApexSpeed": 291.5,
           "regime": "fast",
           "x": 300.6,
           "y": 190.7
@@ -13532,7 +13624,9 @@
           "id": "3",
           "number": 3,
           "distance": 859.6,
-          "medianApexSpeed": 112.0,
+          "entryDistance": 740.0,
+          "exitDistance": 945.0,
+          "medianApexSpeed": 110.0,
           "regime": "slow",
           "x": 337.2,
           "y": 165.4
@@ -13541,6 +13635,8 @@
           "id": "4",
           "number": 4,
           "distance": 1032.2,
+          "entryDistance": 965.0,
+          "exitDistance": 1125.0,
           "medianApexSpeed": 89.5,
           "regime": "slow",
           "x": 354.1,
@@ -13550,7 +13646,9 @@
           "id": "5",
           "number": 5,
           "distance": 1221.5,
-          "medianApexSpeed": 206.0,
+          "entryDistance": 1165.0,
+          "exitDistance": 1330.0,
+          "medianApexSpeed": 203.0,
           "regime": "medium",
           "x": 361.6,
           "y": 155.5
@@ -13559,7 +13657,9 @@
           "id": "6",
           "number": 6,
           "distance": 1936.4,
-          "medianApexSpeed": 165.0,
+          "entryDistance": 1810.0,
+          "exitDistance": 2045.0,
+          "medianApexSpeed": 159.0,
           "regime": "medium",
           "x": 262.8,
           "y": 76.9
@@ -13568,6 +13668,8 @@
           "id": "7",
           "number": 7,
           "distance": 2162.1,
+          "entryDistance": 2055.0,
+          "exitDistance": 2270.0,
           "medianApexSpeed": 112.0,
           "regime": "slow",
           "x": 241.7,
@@ -13577,7 +13679,9 @@
           "id": "8",
           "number": 8,
           "distance": 2498.4,
-          "medianApexSpeed": 258.0,
+          "entryDistance": 2440.0,
+          "exitDistance": 2605.0,
+          "medianApexSpeed": 257.0,
           "regime": "fast",
           "x": 265.1,
           "y": 51.3
@@ -13586,6 +13690,8 @@
           "id": "9",
           "number": 9,
           "distance": 3026.9,
+          "entryDistance": 2940.0,
+          "exitDistance": 3085.0,
           "medianApexSpeed": 281.0,
           "regime": "fast",
           "x": 355.7,
@@ -13595,6 +13701,8 @@
           "id": "10",
           "number": 10,
           "distance": 3544.6,
+          "entryDistance": 3475.0,
+          "exitDistance": 3605.0,
           "medianApexSpeed": 291.0,
           "regime": "fast",
           "x": 380.4,
@@ -13604,7 +13712,9 @@
           "id": "11",
           "number": 11,
           "distance": 3670.3,
-          "medianApexSpeed": 282.5,
+          "entryDistance": 3610.0,
+          "exitDistance": 3730.0,
+          "medianApexSpeed": 281.0,
           "regime": "fast",
           "x": 384.6,
           "y": 147.6
@@ -13613,7 +13723,9 @@
           "id": "12",
           "number": 12,
           "distance": 3811.8,
-          "medianApexSpeed": 257.5,
+          "entryDistance": 3745.0,
+          "exitDistance": 3870.0,
+          "medianApexSpeed": 254.5,
           "regime": "fast",
           "x": 381.1,
           "y": 172.8
@@ -13622,6 +13734,8 @@
           "id": "13",
           "number": 13,
           "distance": 3957.7,
+          "entryDistance": 3885.0,
+          "exitDistance": 4025.0,
           "medianApexSpeed": 208.0,
           "regime": "medium",
           "x": 388.9,
@@ -13631,7 +13745,9 @@
           "id": "14",
           "number": 14,
           "distance": 4099.1,
-          "medianApexSpeed": 228.0,
+          "entryDistance": 4040.0,
+          "exitDistance": 4205.0,
+          "medianApexSpeed": 225.0,
           "regime": "fast",
           "x": 371.8,
           "y": 213.9
@@ -13640,7 +13756,9 @@
           "id": "15",
           "number": 15,
           "distance": 4957.5,
-          "medianApexSpeed": 225.0,
+          "entryDistance": 4830.0,
+          "exitDistance": 5015.0,
+          "medianApexSpeed": 222.0,
           "regime": "fast",
           "x": 294.0,
           "y": 341.8
@@ -13649,7 +13767,9 @@
           "id": "16",
           "number": 16,
           "distance": 5413.1,
-          "medianApexSpeed": 103.5,
+          "entryDistance": 5330.0,
+          "exitDistance": 5456.4,
+          "medianApexSpeed": 108.0,
           "regime": "slow",
           "x": 240.7,
           "y": 287.0
@@ -13658,6 +13778,8 @@
           "id": "17",
           "number": 17,
           "distance": 5499.6,
+          "entryDistance": 5456.4,
+          "exitDistance": 5515.0,
           "medianApexSpeed": 98.0,
           "regime": "slow",
           "x": 226.3,
@@ -13667,7 +13789,9 @@
           "id": "18",
           "number": 18,
           "distance": 5658.6,
-          "medianApexSpeed": 178.5,
+          "entryDistance": 5600.0,
+          "exitDistance": 5765.0,
+          "medianApexSpeed": 177.0,
           "regime": "medium",
           "x": 210.9,
           "y": 271.3
@@ -13688,7 +13812,7 @@
         "straight_fraction": 0.5811,
         "corners_per_km": 1.9136,
         "n_corners": 11.0,
-        "mean_apex_speed_kmh": 165.6818
+        "mean_apex_speed_kmh": 166.9091
       },
       "outline": [
         {
@@ -18019,7 +18143,9 @@
           "id": "1",
           "number": 1,
           "distance": 880.3,
-          "medianApexSpeed": 79.5,
+          "entryDistance": 755.0,
+          "exitDistance": 910.6,
+          "medianApexSpeed": 88.0,
           "regime": "slow",
           "x": 224.9,
           "y": 146.4
@@ -18028,6 +18154,8 @@
           "id": "2",
           "number": 2,
           "distance": 940.9,
+          "entryDistance": 915.0,
+          "exitDistance": 1050.0,
           "medianApexSpeed": 71.0,
           "regime": "slow",
           "x": 230.9,
@@ -18037,7 +18165,9 @@
           "id": "3",
           "number": 3,
           "distance": 1467.4,
-          "medianApexSpeed": 291.0,
+          "entryDistance": 1410.0,
+          "exitDistance": 1575.0,
+          "medianApexSpeed": 289.5,
           "regime": "fast",
           "x": 241.5,
           "y": 74.1
@@ -18046,7 +18176,9 @@
           "id": "4",
           "number": 4,
           "distance": 2100.8,
-          "medianApexSpeed": 109.5,
+          "entryDistance": 1975.0,
+          "exitDistance": 2125.9,
+          "medianApexSpeed": 110.0,
           "regime": "slow",
           "x": 328.4,
           "y": 55.5
@@ -18055,7 +18187,9 @@
           "id": "5",
           "number": 5,
           "distance": 2151.1,
-          "medianApexSpeed": 109.5,
+          "entryDistance": 2125.9,
+          "exitDistance": 2260.0,
+          "medianApexSpeed": 114.5,
           "regime": "slow",
           "x": 332.9,
           "y": 50.0
@@ -18064,6 +18198,8 @@
           "id": "6",
           "number": 6,
           "distance": 2520.1,
+          "entryDistance": 2400.0,
+          "exitDistance": 2630.0,
           "medianApexSpeed": 187.5,
           "regime": "medium",
           "x": 380.9,
@@ -18073,6 +18209,8 @@
           "id": "7",
           "number": 7,
           "distance": 2832.6,
+          "entryDistance": 2740.0,
+          "exitDistance": 2940.0,
           "medianApexSpeed": 174.0,
           "regime": "medium",
           "x": 386.8,
@@ -18082,6 +18220,8 @@
           "id": "8",
           "number": 8,
           "distance": 3899.5,
+          "entryDistance": 3770.0,
+          "exitDistance": 3945.0,
           "medianApexSpeed": 182.0,
           "regime": "medium",
           "x": 268.9,
@@ -18091,7 +18231,9 @@
           "id": "9",
           "number": 9,
           "distance": 3991.2,
-          "medianApexSpeed": 189.5,
+          "entryDistance": 3945.3,
+          "exitDistance": 4040.0,
+          "medianApexSpeed": 190.0,
           "regime": "medium",
           "x": 267.7,
           "y": 186.8
@@ -18100,7 +18242,9 @@
           "id": "10",
           "number": 10,
           "distance": 4091.3,
-          "medianApexSpeed": 225.5,
+          "entryDistance": 4041.3,
+          "exitDistance": 4200.0,
+          "medianApexSpeed": 226.0,
           "regime": "fast",
           "x": 259.4,
           "y": 198.3
@@ -18109,6 +18253,8 @@
           "id": "11",
           "number": 11,
           "distance": 5182.0,
+          "entryDistance": 5055.0,
+          "exitDistance": 5290.0,
           "medianApexSpeed": 203.5,
           "regime": "medium",
           "x": 232.1,
@@ -18167,6 +18313,13 @@
             "within_track_ridge": 12.3721,
             "pooled_interaction_elasticnet": 12.1732,
             "pooled_interaction_ridge": 12.024
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 11.0,
+            "within_track_elasticnet": 11.3967,
+            "within_track_ridge": 10.5227,
+            "pooled_interaction_elasticnet": 11.3771,
+            "pooled_interaction_ridge": 10.3443
           }
         },
         {
@@ -18206,6 +18359,13 @@
             "within_track_ridge": 8.444,
             "pooled_interaction_elasticnet": 8.2465,
             "pooled_interaction_ridge": 8.2014
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 8.0,
+            "within_track_elasticnet": 8.5691,
+            "within_track_ridge": 8.7046,
+            "pooled_interaction_elasticnet": 8.4872,
+            "pooled_interaction_ridge": 8.2812
           }
         },
         {
@@ -18245,6 +18405,13 @@
             "within_track_ridge": 10.1625,
             "pooled_interaction_elasticnet": 9.9813,
             "pooled_interaction_ridge": 9.8447
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 12.0,
+            "within_track_elasticnet": 11.4608,
+            "within_track_ridge": 10.955,
+            "pooled_interaction_elasticnet": 11.4166,
+            "pooled_interaction_ridge": 10.7391
           }
         },
         {
@@ -18284,6 +18451,13 @@
             "within_track_ridge": 12.5559,
             "pooled_interaction_elasticnet": 12.5102,
             "pooled_interaction_ridge": 12.5068
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 10.0,
+            "within_track_elasticnet": 10.7829,
+            "within_track_ridge": 10.7638,
+            "pooled_interaction_elasticnet": 10.8327,
+            "pooled_interaction_ridge": 10.7317
           }
         },
         {
@@ -18323,6 +18497,13 @@
             "within_track_ridge": 9.8189,
             "pooled_interaction_elasticnet": 9.6313,
             "pooled_interaction_ridge": 9.5802
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 9.0,
+            "within_track_elasticnet": 9.164,
+            "within_track_ridge": 8.3179,
+            "pooled_interaction_elasticnet": 9.1455,
+            "pooled_interaction_ridge": 8.2292
           }
         },
         {
@@ -18362,6 +18543,13 @@
             "within_track_ridge": 18.4592,
             "pooled_interaction_elasticnet": 18.971,
             "pooled_interaction_ridge": 19.0925
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 19.0,
+            "within_track_elasticnet": 17.8661,
+            "within_track_ridge": 18.7665,
+            "pooled_interaction_elasticnet": 17.993,
+            "pooled_interaction_ridge": 18.651
           }
         },
         {
@@ -18401,6 +18589,13 @@
             "within_track_ridge": 3.2466,
             "pooled_interaction_elasticnet": 3.4147,
             "pooled_interaction_ridge": 3.5921
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 2.0,
+            "within_track_elasticnet": 3.1649,
+            "within_track_ridge": 3.5131,
+            "pooled_interaction_elasticnet": 3.1781,
+            "pooled_interaction_ridge": 3.6224
           }
         },
         {
@@ -18440,6 +18635,13 @@
             "within_track_ridge": 11.1785,
             "pooled_interaction_elasticnet": 11.6218,
             "pooled_interaction_ridge": 11.8019
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 6.0,
+            "within_track_elasticnet": 8.057,
+            "within_track_ridge": 9.7157,
+            "pooled_interaction_elasticnet": 8.1644,
+            "pooled_interaction_ridge": 9.9181
           }
         },
         {
@@ -18479,6 +18681,13 @@
             "within_track_ridge": 12.1847,
             "pooled_interaction_elasticnet": 12.695,
             "pooled_interaction_ridge": 12.9882
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 7.0,
+            "within_track_elasticnet": 8.7394,
+            "within_track_ridge": 10.4377,
+            "pooled_interaction_elasticnet": 8.8724,
+            "pooled_interaction_ridge": 10.6729
           }
         },
         {
@@ -18518,6 +18727,13 @@
             "within_track_ridge": 11.0776,
             "pooled_interaction_elasticnet": 10.9699,
             "pooled_interaction_ridge": 10.9424
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 15.0,
+            "within_track_elasticnet": 13.1391,
+            "within_track_ridge": 12.6596,
+            "pooled_interaction_elasticnet": 13.0838,
+            "pooled_interaction_ridge": 12.3587
           }
         },
         {
@@ -18557,6 +18773,13 @@
             "within_track_ridge": 10.6173,
             "pooled_interaction_elasticnet": 11.0716,
             "pooled_interaction_ridge": 11.3704
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 5.0,
+            "within_track_elasticnet": 7.1349,
+            "within_track_ridge": 9.8281,
+            "pooled_interaction_elasticnet": 7.143,
+            "pooled_interaction_ridge": 9.8601
           }
         },
         {
@@ -18596,6 +18819,13 @@
             "within_track_ridge": 5.9286,
             "pooled_interaction_elasticnet": 5.5387,
             "pooled_interaction_ridge": 5.3879
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 13.0,
+            "within_track_elasticnet": 10.7074,
+            "within_track_ridge": 9.4055,
+            "pooled_interaction_elasticnet": 10.6572,
+            "pooled_interaction_ridge": 9.0329
           }
         },
         {
@@ -18635,6 +18865,13 @@
             "within_track_ridge": 10.8922,
             "pooled_interaction_elasticnet": 10.7351,
             "pooled_interaction_ridge": 10.64
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 13.9073,
+            "within_track_ridge": 13.157,
+            "pooled_interaction_elasticnet": 13.9333,
+            "pooled_interaction_ridge": 12.8321
           }
         },
         {
@@ -18674,6 +18911,13 @@
             "within_track_ridge": 6.9713,
             "pooled_interaction_elasticnet": 7.2567,
             "pooled_interaction_ridge": 7.6121
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 4.0,
+            "within_track_elasticnet": 5.4138,
+            "within_track_ridge": 6.9544,
+            "pooled_interaction_elasticnet": 5.3595,
+            "pooled_interaction_ridge": 6.9161
           }
         },
         {
@@ -18713,6 +18957,13 @@
             "within_track_ridge": 4.9224,
             "pooled_interaction_elasticnet": 5.0746,
             "pooled_interaction_ridge": 5.2884
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 3.0,
+            "within_track_elasticnet": 4.0714,
+            "within_track_ridge": 4.8158,
+            "pooled_interaction_elasticnet": 4.1386,
+            "pooled_interaction_ridge": 4.8754
           }
         },
         {
@@ -18752,6 +19003,13 @@
             "within_track_ridge": 12.3619,
             "pooled_interaction_elasticnet": 12.2002,
             "pooled_interaction_ridge": 12.0653
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 17.0,
+            "within_track_elasticnet": 15.1217,
+            "within_track_ridge": 14.1858,
+            "pooled_interaction_elasticnet": 15.1327,
+            "pooled_interaction_ridge": 13.8288
           }
         },
         {
@@ -18791,6 +19049,13 @@
             "within_track_ridge": 14.2974,
             "pooled_interaction_elasticnet": 14.4609,
             "pooled_interaction_ridge": 14.5519
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 14.0,
+            "within_track_elasticnet": 13.7172,
+            "within_track_ridge": 14.3604,
+            "pooled_interaction_elasticnet": 13.7335,
+            "pooled_interaction_ridge": 14.0611
           }
         },
         {
@@ -18830,6 +19095,13 @@
             "within_track_ridge": 5.2527,
             "pooled_interaction_elasticnet": 5.5004,
             "pooled_interaction_ridge": 5.6736
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 1.0,
+            "within_track_elasticnet": 3.2046,
+            "within_track_ridge": 4.4635,
+            "pooled_interaction_elasticnet": 3.2057,
+            "pooled_interaction_ridge": 4.5668
           }
         },
         {
@@ -18869,6 +19141,13 @@
             "within_track_ridge": 13.4053,
             "pooled_interaction_elasticnet": 13.1319,
             "pooled_interaction_ridge": 13.1155
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 20.0,
+            "within_track_elasticnet": 17.0121,
+            "within_track_ridge": 16.7128,
+            "pooled_interaction_elasticnet": 16.8921,
+            "pooled_interaction_ridge": 15.9423
           }
         },
         {
@@ -18908,6 +19187,13 @@
             "within_track_ridge": 11.0938,
             "pooled_interaction_elasticnet": 10.6902,
             "pooled_interaction_ridge": 10.4672
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 18.0,
+            "within_track_elasticnet": 15.3935,
+            "within_track_ridge": 14.2255,
+            "pooled_interaction_elasticnet": 15.3295,
+            "pooled_interaction_ridge": 13.7332
           }
         }
       ]
@@ -18961,6 +19247,13 @@
             "within_track_ridge": 15.9701,
             "pooled_interaction_elasticnet": 16.7289,
             "pooled_interaction_ridge": 16.5151
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 14.0,
+            "within_track_elasticnet": 16.3362,
+            "within_track_ridge": 15.769,
+            "pooled_interaction_elasticnet": 14.866,
+            "pooled_interaction_ridge": 14.9931
           }
         },
         {
@@ -19000,6 +19293,13 @@
             "within_track_ridge": 10.9486,
             "pooled_interaction_elasticnet": 9.5708,
             "pooled_interaction_ridge": 9.4798
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 8.0,
+            "within_track_elasticnet": 9.8731,
+            "within_track_ridge": 10.5933,
+            "pooled_interaction_elasticnet": 8.7149,
+            "pooled_interaction_ridge": 8.586
           }
         },
         {
@@ -19039,6 +19339,13 @@
             "within_track_ridge": 7.5172,
             "pooled_interaction_elasticnet": 7.9127,
             "pooled_interaction_ridge": 7.9221
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 6.0,
+            "within_track_elasticnet": 7.1909,
+            "within_track_ridge": 7.5357,
+            "pooled_interaction_elasticnet": 7.2048,
+            "pooled_interaction_ridge": 7.5935
           }
         },
         {
@@ -19078,6 +19385,13 @@
             "within_track_ridge": 9.9155,
             "pooled_interaction_elasticnet": 9.8598,
             "pooled_interaction_ridge": 9.7131
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 10.0,
+            "within_track_elasticnet": 10.2977,
+            "within_track_ridge": 10.1093,
+            "pooled_interaction_elasticnet": 10.0745,
+            "pooled_interaction_ridge": 9.9496
           }
         },
         {
@@ -19117,6 +19431,13 @@
             "within_track_ridge": 8.9074,
             "pooled_interaction_elasticnet": 10.7153,
             "pooled_interaction_ridge": 10.9894
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 5.0,
+            "within_track_elasticnet": 7.3355,
+            "within_track_ridge": 8.0198,
+            "pooled_interaction_elasticnet": 6.9754,
+            "pooled_interaction_ridge": 8.6153
           }
         },
         {
@@ -19156,6 +19477,13 @@
             "within_track_ridge": 12.7298,
             "pooled_interaction_elasticnet": 15.1435,
             "pooled_interaction_ridge": 15.0679
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 17.0,
+            "within_track_elasticnet": 14.3114,
+            "within_track_ridge": 13.3829,
+            "pooled_interaction_elasticnet": 16.4638,
+            "pooled_interaction_ridge": 16.2762
           }
         },
         {
@@ -19195,6 +19523,13 @@
             "within_track_ridge": 16.6126,
             "pooled_interaction_elasticnet": 16.3433,
             "pooled_interaction_ridge": 16.3031
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 20.0,
+            "within_track_elasticnet": 18.1415,
+            "within_track_ridge": 17.4671,
+            "pooled_interaction_elasticnet": 18.5621,
+            "pooled_interaction_ridge": 18.1804
           }
         },
         {
@@ -19234,6 +19569,13 @@
             "within_track_ridge": 5.0057,
             "pooled_interaction_elasticnet": 8.2163,
             "pooled_interaction_ridge": 8.1469
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 1.0,
+            "within_track_elasticnet": 4.6519,
+            "within_track_ridge": 4.5562,
+            "pooled_interaction_elasticnet": 4.5508,
+            "pooled_interaction_ridge": 5.5571
           }
         },
         {
@@ -19273,6 +19615,13 @@
             "within_track_ridge": 9.6411,
             "pooled_interaction_elasticnet": 9.1329,
             "pooled_interaction_ridge": 9.0636
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 7.0,
+            "within_track_elasticnet": 8.8947,
+            "within_track_ridge": 9.4671,
+            "pooled_interaction_elasticnet": 8.1536,
+            "pooled_interaction_ridge": 8.3207
           }
         },
         {
@@ -19312,6 +19661,13 @@
             "within_track_ridge": 11.9714,
             "pooled_interaction_elasticnet": 12.8249,
             "pooled_interaction_ridge": 12.7553
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 12.0,
+            "within_track_elasticnet": 12.067,
+            "within_track_ridge": 12.2194,
+            "pooled_interaction_elasticnet": 12.5749,
+            "pooled_interaction_ridge": 12.1336
           }
         },
         {
@@ -19351,6 +19707,13 @@
             "within_track_ridge": 12.1292,
             "pooled_interaction_elasticnet": 12.9303,
             "pooled_interaction_ridge": 13.0452
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 13.0,
+            "within_track_elasticnet": 12.3509,
+            "within_track_ridge": 11.9744,
+            "pooled_interaction_elasticnet": 12.8972,
+            "pooled_interaction_ridge": 13.4046
           }
         },
         {
@@ -19390,6 +19753,13 @@
             "within_track_ridge": 12.6227,
             "pooled_interaction_elasticnet": 11.5593,
             "pooled_interaction_ridge": 11.4889
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 11.0,
+            "within_track_elasticnet": 12.0478,
+            "within_track_ridge": 12.3482,
+            "pooled_interaction_elasticnet": 10.9046,
+            "pooled_interaction_ridge": 10.7292
           }
         },
         {
@@ -19429,6 +19799,13 @@
             "within_track_ridge": 6.1203,
             "pooled_interaction_elasticnet": 7.9599,
             "pooled_interaction_ridge": 7.8421
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 4.0,
+            "within_track_elasticnet": 5.912,
+            "within_track_ridge": 6.12,
+            "pooled_interaction_elasticnet": 6.2378,
+            "pooled_interaction_ridge": 6.0789
           }
         },
         {
@@ -19468,6 +19845,13 @@
             "within_track_ridge": 13.1762,
             "pooled_interaction_elasticnet": 12.0681,
             "pooled_interaction_ridge": 12.142
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 18.0,
+            "within_track_elasticnet": 14.2776,
+            "within_track_ridge": 13.9245,
+            "pooled_interaction_elasticnet": 15.4331,
+            "pooled_interaction_ridge": 15.4054
           }
         },
         {
@@ -19507,6 +19891,13 @@
             "within_track_ridge": 5.6786,
             "pooled_interaction_elasticnet": 7.7726,
             "pooled_interaction_ridge": 7.894
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 9.0,
+            "within_track_elasticnet": 6.097,
+            "within_track_ridge": 6.1456,
+            "pooled_interaction_elasticnet": 8.9802,
+            "pooled_interaction_ridge": 8.7894
           }
         },
         {
@@ -19546,6 +19937,13 @@
             "within_track_ridge": 5.627,
             "pooled_interaction_elasticnet": 7.8299,
             "pooled_interaction_ridge": 7.7521
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 3.0,
+            "within_track_elasticnet": 5.4892,
+            "within_track_ridge": 5.2942,
+            "pooled_interaction_elasticnet": 5.5865,
+            "pooled_interaction_ridge": 5.9368
           }
         },
         {
@@ -19585,6 +19983,13 @@
             "within_track_ridge": 11.1378,
             "pooled_interaction_elasticnet": 12.4968,
             "pooled_interaction_ridge": 12.4538
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 19.0,
+            "within_track_elasticnet": 13.7738,
+            "within_track_ridge": 12.6606,
+            "pooled_interaction_elasticnet": 16.5822,
+            "pooled_interaction_ridge": 16.4505
           }
         },
         {
@@ -19624,6 +20029,13 @@
             "within_track_ridge": 11.3327,
             "pooled_interaction_elasticnet": 12.1323,
             "pooled_interaction_ridge": 12.1146
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 13.325,
+            "within_track_ridge": 12.502,
+            "pooled_interaction_elasticnet": 14.9774,
+            "pooled_interaction_ridge": 14.913
           }
         },
         {
@@ -19663,6 +20075,13 @@
             "within_track_ridge": 3.2507,
             "pooled_interaction_elasticnet": 4.676,
             "pooled_interaction_ridge": 4.4694
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 2.0,
+            "within_track_elasticnet": 3.4421,
+            "within_track_ridge": 3.5581,
+            "pooled_interaction_elasticnet": 4.1713,
+            "pooled_interaction_ridge": 4.1461
           }
         },
         {
@@ -19702,6 +20121,13 @@
             "within_track_ridge": 10.0303,
             "pooled_interaction_elasticnet": 10.8523,
             "pooled_interaction_ridge": 10.6998
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 15.0,
+            "within_track_elasticnet": 11.8289,
+            "within_track_ridge": 11.0884,
+            "pooled_interaction_elasticnet": 14.0936,
+            "pooled_interaction_ridge": 13.4676
           }
         }
       ]
@@ -19755,6 +20181,13 @@
             "within_track_ridge": 11.8009,
             "pooled_interaction_elasticnet": 10.9171,
             "pooled_interaction_ridge": 10.9106
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 14.1592,
+            "within_track_ridge": 13.9613,
+            "pooled_interaction_elasticnet": 14.1316,
+            "pooled_interaction_ridge": 14.2021
           }
         },
         {
@@ -19794,6 +20227,13 @@
             "within_track_ridge": 6.8986,
             "pooled_interaction_elasticnet": 7.8661,
             "pooled_interaction_ridge": 8.3974
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 7.0,
+            "within_track_elasticnet": 6.6019,
+            "within_track_ridge": 7.0007,
+            "pooled_interaction_elasticnet": 6.5618,
+            "pooled_interaction_ridge": 6.9001
           }
         },
         {
@@ -19833,6 +20273,13 @@
             "within_track_ridge": 10.8184,
             "pooled_interaction_elasticnet": 11.963,
             "pooled_interaction_ridge": 12.2471
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 12.0,
+            "within_track_elasticnet": 11.5156,
+            "within_track_ridge": 11.2716,
+            "pooled_interaction_elasticnet": 11.4872,
+            "pooled_interaction_ridge": 11.7415
           }
         },
         {
@@ -19872,6 +20319,13 @@
             "within_track_ridge": 9.4873,
             "pooled_interaction_elasticnet": 8.5209,
             "pooled_interaction_ridge": 8.2988
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 17.0,
+            "within_track_elasticnet": 14.6319,
+            "within_track_ridge": 14.0391,
+            "pooled_interaction_elasticnet": 14.6297,
+            "pooled_interaction_ridge": 14.1409
           }
         },
         {
@@ -19911,6 +20365,13 @@
             "within_track_ridge": 8.5812,
             "pooled_interaction_elasticnet": 9.2418,
             "pooled_interaction_ridge": 9.5182
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 8.0,
+            "within_track_elasticnet": 8.2585,
+            "within_track_ridge": 8.8906,
+            "pooled_interaction_elasticnet": 8.2792,
+            "pooled_interaction_ridge": 9.0251
           }
         },
         {
@@ -19950,6 +20411,13 @@
             "within_track_ridge": 15.2406,
             "pooled_interaction_elasticnet": 15.2815,
             "pooled_interaction_ridge": 14.8806
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 19.0,
+            "within_track_elasticnet": 17.7574,
+            "within_track_ridge": 16.831,
+            "pooled_interaction_elasticnet": 17.8516,
+            "pooled_interaction_ridge": 18.1237
           }
         },
         {
@@ -19989,6 +20457,13 @@
             "within_track_ridge": 8.1444,
             "pooled_interaction_elasticnet": 7.2849,
             "pooled_interaction_ridge": 7.1415
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 1.0,
+            "within_track_elasticnet": 4.3764,
+            "within_track_ridge": 4.8319,
+            "pooled_interaction_elasticnet": 4.3669,
+            "pooled_interaction_ridge": 4.3995
           }
         },
         {
@@ -20028,6 +20503,13 @@
             "within_track_ridge": 6.0522,
             "pooled_interaction_elasticnet": 6.0792,
             "pooled_interaction_ridge": 6.1339
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 13.0,
+            "within_track_elasticnet": 10.7804,
+            "within_track_ridge": 9.6234,
+            "pooled_interaction_elasticnet": 10.884,
+            "pooled_interaction_ridge": 9.8371
           }
         },
         {
@@ -20067,6 +20549,13 @@
             "within_track_ridge": 14.2178,
             "pooled_interaction_elasticnet": 13.7534,
             "pooled_interaction_ridge": 13.2851
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 15.0,
+            "within_track_elasticnet": 15.2638,
+            "within_track_ridge": 13.5211,
+            "pooled_interaction_elasticnet": 15.3299,
+            "pooled_interaction_ridge": 14.4976
           }
         },
         {
@@ -20106,6 +20595,13 @@
             "within_track_ridge": 9.0321,
             "pooled_interaction_elasticnet": 8.9757,
             "pooled_interaction_ridge": 8.9013
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 5.0,
+            "within_track_elasticnet": 6.9073,
+            "within_track_ridge": 6.7773,
+            "pooled_interaction_elasticnet": 6.8703,
+            "pooled_interaction_ridge": 6.9027
           }
         },
         {
@@ -20145,6 +20641,13 @@
             "within_track_ridge": 17.766,
             "pooled_interaction_elasticnet": 17.5471,
             "pooled_interaction_ridge": 17.5764
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 10.0,
+            "within_track_elasticnet": 12.3152,
+            "within_track_ridge": 12.9774,
+            "pooled_interaction_elasticnet": 12.209,
+            "pooled_interaction_ridge": 13.3714
           }
         },
         {
@@ -20184,6 +20687,13 @@
             "within_track_ridge": 8.1284,
             "pooled_interaction_elasticnet": 7.6944,
             "pooled_interaction_ridge": 7.5273
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 3.0,
+            "within_track_elasticnet": 5.6244,
+            "within_track_ridge": 5.8185,
+            "pooled_interaction_elasticnet": 5.6061,
+            "pooled_interaction_ridge": 5.672
           }
         },
         {
@@ -20223,6 +20733,13 @@
             "within_track_ridge": 11.1404,
             "pooled_interaction_elasticnet": 10.9438,
             "pooled_interaction_ridge": 10.9289
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 14.0,
+            "within_track_elasticnet": 12.6742,
+            "within_track_ridge": 12.1072,
+            "pooled_interaction_elasticnet": 12.6776,
+            "pooled_interaction_ridge": 12.4944
           }
         },
         {
@@ -20262,6 +20779,13 @@
             "within_track_ridge": 9.6084,
             "pooled_interaction_elasticnet": 9.9541,
             "pooled_interaction_ridge": 9.9876
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 6.0,
+            "within_track_elasticnet": 7.6792,
+            "within_track_ridge": 7.9316,
+            "pooled_interaction_elasticnet": 7.6671,
+            "pooled_interaction_ridge": 8.1733
           }
         },
         {
@@ -20301,6 +20825,13 @@
             "within_track_ridge": 8.3604,
             "pooled_interaction_elasticnet": 7.6521,
             "pooled_interaction_ridge": 7.5292
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 2.0,
+            "within_track_elasticnet": 5.0738,
+            "within_track_ridge": 5.4591,
+            "pooled_interaction_elasticnet": 5.0525,
+            "pooled_interaction_ridge": 5.1876
           }
         },
         {
@@ -20340,6 +20871,13 @@
             "within_track_ridge": 10.2742,
             "pooled_interaction_elasticnet": 12.0242,
             "pooled_interaction_ridge": 12.4388
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 18.0,
+            "within_track_elasticnet": 14.7959,
+            "within_track_ridge": 14.1089,
+            "pooled_interaction_elasticnet": 14.7944,
+            "pooled_interaction_ridge": 14.8503
           }
         },
         {
@@ -20379,6 +20917,13 @@
             "within_track_ridge": 10.1005,
             "pooled_interaction_elasticnet": 11.3634,
             "pooled_interaction_ridge": 11.5269
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 11.0,
+            "within_track_elasticnet": 10.8692,
+            "within_track_ridge": 10.5362,
+            "pooled_interaction_elasticnet": 10.8431,
+            "pooled_interaction_ridge": 11.2195
           }
         },
         {
@@ -20418,6 +20963,13 @@
             "within_track_ridge": 8.8372,
             "pooled_interaction_elasticnet": 8.2117,
             "pooled_interaction_ridge": 7.944
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 4.0,
+            "within_track_elasticnet": 6.2649,
+            "within_track_ridge": 6.454,
+            "pooled_interaction_elasticnet": 6.2662,
+            "pooled_interaction_ridge": 6.4469
           }
         },
         {
@@ -20457,6 +21009,13 @@
             "within_track_ridge": 10.4043,
             "pooled_interaction_elasticnet": 10.7967,
             "pooled_interaction_ridge": 10.6298
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 9.0,
+            "within_track_elasticnet": 9.9832,
+            "within_track_ridge": 9.7458,
+            "pooled_interaction_elasticnet": 10.0472,
+            "pooled_interaction_ridge": 10.3039
           }
         },
         {
@@ -20496,6 +21055,13 @@
             "within_track_ridge": 11.6982,
             "pooled_interaction_elasticnet": 14.0694,
             "pooled_interaction_ridge": 14.5263
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 20.0,
+            "within_track_elasticnet": 17.6362,
+            "within_track_ridge": 18.1305,
+            "pooled_interaction_elasticnet": 17.6084,
+            "pooled_interaction_ridge": 19.1127
           }
         }
       ]
@@ -20549,6 +21115,13 @@
             "within_track_ridge": null,
             "pooled_interaction_elasticnet": null,
             "pooled_interaction_ridge": null
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": null,
+            "within_track_elasticnet": null,
+            "within_track_ridge": null,
+            "pooled_interaction_elasticnet": null,
+            "pooled_interaction_ridge": null
           }
         },
         {
@@ -20588,6 +21161,13 @@
             "within_track_ridge": 7.8552,
             "pooled_interaction_elasticnet": 7.1214,
             "pooled_interaction_ridge": 7.0364
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 10.0,
+            "within_track_elasticnet": 9.4263,
+            "within_track_ridge": 9.1025,
+            "pooled_interaction_elasticnet": 9.4998,
+            "pooled_interaction_ridge": 8.4223
           }
         },
         {
@@ -20627,6 +21207,13 @@
             "within_track_ridge": 12.6859,
             "pooled_interaction_elasticnet": 13.3771,
             "pooled_interaction_ridge": 13.3422
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 12.0,
+            "within_track_elasticnet": 12.3508,
+            "within_track_ridge": 12.5859,
+            "pooled_interaction_elasticnet": 12.5097,
+            "pooled_interaction_ridge": 12.7233
           }
         },
         {
@@ -20666,6 +21253,13 @@
             "within_track_ridge": 14.4999,
             "pooled_interaction_elasticnet": 11.742,
             "pooled_interaction_ridge": 11.6971
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 13.0,
+            "within_track_elasticnet": 13.6574,
+            "within_track_ridge": 13.9563,
+            "pooled_interaction_elasticnet": 12.3838,
+            "pooled_interaction_ridge": 12.1361
           }
         },
         {
@@ -20705,6 +21299,13 @@
             "within_track_ridge": 11.3975,
             "pooled_interaction_elasticnet": 10.0072,
             "pooled_interaction_ridge": 10.1465
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 9.0,
+            "within_track_elasticnet": 10.6873,
+            "within_track_ridge": 10.5999,
+            "pooled_interaction_elasticnet": 9.3924,
+            "pooled_interaction_ridge": 8.7666
           }
         },
         {
@@ -20740,6 +21341,13 @@
           },
           "racePreds": {
             "fp_pace_baseline": null,
+            "within_track_elasticnet": null,
+            "within_track_ridge": null,
+            "pooled_interaction_elasticnet": null,
+            "pooled_interaction_ridge": null
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": null,
             "within_track_elasticnet": null,
             "within_track_ridge": null,
             "pooled_interaction_elasticnet": null,
@@ -20783,6 +21391,13 @@
             "within_track_ridge": 8.0588,
             "pooled_interaction_elasticnet": 6.7776,
             "pooled_interaction_ridge": 6.639
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 5.0,
+            "within_track_elasticnet": 7.5082,
+            "within_track_ridge": 7.3136,
+            "pooled_interaction_elasticnet": 6.3662,
+            "pooled_interaction_ridge": 6.5999
           }
         },
         {
@@ -20822,6 +21437,13 @@
             "within_track_ridge": 15.6501,
             "pooled_interaction_elasticnet": 13.7028,
             "pooled_interaction_ridge": 13.8953
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 15.2324,
+            "within_track_ridge": 15.6242,
+            "pooled_interaction_elasticnet": 14.9051,
+            "pooled_interaction_ridge": 13.7931
           }
         },
         {
@@ -20861,6 +21483,13 @@
             "within_track_ridge": 1.0198,
             "pooled_interaction_elasticnet": 3.7203,
             "pooled_interaction_ridge": 3.9239
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 1.0,
+            "within_track_elasticnet": 1.52,
+            "within_track_ridge": 0.3441,
+            "pooled_interaction_elasticnet": 2.3536,
+            "pooled_interaction_ridge": 1.6594
           }
         },
         {
@@ -20900,6 +21529,13 @@
             "within_track_ridge": 15.1527,
             "pooled_interaction_elasticnet": 13.82,
             "pooled_interaction_ridge": 13.7586
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 19.0,
+            "within_track_elasticnet": 16.3978,
+            "within_track_ridge": 16.749,
+            "pooled_interaction_elasticnet": 16.7304,
+            "pooled_interaction_ridge": 15.9588
           }
         },
         {
@@ -20939,6 +21575,13 @@
             "within_track_ridge": 18.052,
             "pooled_interaction_elasticnet": 11.3988,
             "pooled_interaction_ridge": 11.0925
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 20.0,
+            "within_track_elasticnet": 18.185,
+            "within_track_ridge": 19.0733,
+            "pooled_interaction_elasticnet": 16.5014,
+            "pooled_interaction_ridge": 16.2012
           }
         },
         {
@@ -20978,6 +21621,13 @@
             "within_track_ridge": 8.1126,
             "pooled_interaction_elasticnet": 9.1009,
             "pooled_interaction_ridge": 9.1115
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 7.0,
+            "within_track_elasticnet": 8.0408,
+            "within_track_ridge": 7.6036,
+            "pooled_interaction_elasticnet": 7.9216,
+            "pooled_interaction_ridge": 7.8766
           }
         },
         {
@@ -21017,6 +21667,13 @@
             "within_track_ridge": 9.5196,
             "pooled_interaction_elasticnet": 10.2647,
             "pooled_interaction_ridge": 10.2768
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 11.0,
+            "within_track_elasticnet": 10.8749,
+            "within_track_ridge": 10.6498,
+            "pooled_interaction_elasticnet": 10.9148,
+            "pooled_interaction_ridge": 10.995
           }
         },
         {
@@ -21056,6 +21713,13 @@
             "within_track_ridge": 6.1592,
             "pooled_interaction_elasticnet": 8.3296,
             "pooled_interaction_ridge": 8.6058
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 4.0,
+            "within_track_elasticnet": 5.6812,
+            "within_track_ridge": 5.4046,
+            "pooled_interaction_elasticnet": 6.0616,
+            "pooled_interaction_ridge": 5.2553
           }
         },
         {
@@ -21095,6 +21759,13 @@
             "within_track_ridge": 11.5581,
             "pooled_interaction_elasticnet": 10.1058,
             "pooled_interaction_ridge": 10.0487
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 8.0,
+            "within_track_elasticnet": 9.8235,
+            "within_track_ridge": 10.2543,
+            "pooled_interaction_elasticnet": 9.0994,
+            "pooled_interaction_ridge": 8.9731
           }
         },
         {
@@ -21134,6 +21805,13 @@
             "within_track_ridge": 6.3633,
             "pooled_interaction_elasticnet": 5.7123,
             "pooled_interaction_ridge": 5.5511
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 6.0,
+            "within_track_elasticnet": 7.2864,
+            "within_track_ridge": 6.7709,
+            "pooled_interaction_elasticnet": 6.6351,
+            "pooled_interaction_ridge": 6.8623
           }
         },
         {
@@ -21173,6 +21851,13 @@
             "within_track_ridge": 3.1648,
             "pooled_interaction_elasticnet": 5.6442,
             "pooled_interaction_ridge": 5.5773
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 3.0,
+            "within_track_elasticnet": 3.0391,
+            "within_track_ridge": 2.4119,
+            "pooled_interaction_elasticnet": 4.4292,
+            "pooled_interaction_ridge": 3.7219
           }
         },
         {
@@ -21212,6 +21897,13 @@
             "within_track_ridge": 17.7964,
             "pooled_interaction_elasticnet": 14.5337,
             "pooled_interaction_ridge": 14.199
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 18.0,
+            "within_track_elasticnet": 16.7568,
+            "within_track_ridge": 17.7747,
+            "pooled_interaction_elasticnet": 16.4909,
+            "pooled_interaction_ridge": 16.2039
           }
         },
         {
@@ -21251,6 +21943,13 @@
             "within_track_ridge": 10.435,
             "pooled_interaction_elasticnet": 10.5157,
             "pooled_interaction_ridge": 10.6257
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 15.0,
+            "within_track_elasticnet": 12.0579,
+            "within_track_ridge": 11.8615,
+            "pooled_interaction_elasticnet": 13.175,
+            "pooled_interaction_ridge": 11.5332
           }
         },
         {
@@ -21290,6 +21989,13 @@
             "within_track_ridge": 1.0321,
             "pooled_interaction_elasticnet": 5.6889,
             "pooled_interaction_ridge": 5.9317
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 2.0,
+            "within_track_elasticnet": 1.9102,
+            "within_track_ridge": 0.8836,
+            "pooled_interaction_elasticnet": 3.8043,
+            "pooled_interaction_ridge": 2.7293
           }
         },
         {
@@ -21329,6 +22035,13 @@
             "within_track_ridge": 15.4492,
             "pooled_interaction_elasticnet": 13.15,
             "pooled_interaction_ridge": 12.9519
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 17.0,
+            "within_track_elasticnet": 15.7375,
+            "within_track_ridge": 16.0665,
+            "pooled_interaction_elasticnet": 15.1868,
+            "pooled_interaction_ridge": 15.2253
           }
         },
         {
@@ -21368,6 +22081,13 @@
             "within_track_ridge": 11.7044,
             "pooled_interaction_elasticnet": 13.6687,
             "pooled_interaction_ridge": 13.7275
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 14.0,
+            "within_track_elasticnet": 12.1242,
+            "within_track_ridge": 12.0636,
+            "pooled_interaction_elasticnet": 13.3293,
+            "pooled_interaction_ridge": 12.9148
           }
         }
       ]
@@ -21421,6 +22141,13 @@
             "within_track_ridge": 11.668,
             "pooled_interaction_elasticnet": 12.038,
             "pooled_interaction_ridge": 12.1385
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 13.9508,
+            "within_track_ridge": 13.713,
+            "pooled_interaction_elasticnet": 14.0038,
+            "pooled_interaction_ridge": 13.5166
           }
         },
         {
@@ -21460,6 +22187,13 @@
             "within_track_ridge": 9.6934,
             "pooled_interaction_elasticnet": 8.3269,
             "pooled_interaction_ridge": 8.0349
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 7.0,
+            "within_track_elasticnet": 8.8016,
+            "within_track_ridge": 9.0275,
+            "pooled_interaction_elasticnet": 8.2071,
+            "pooled_interaction_ridge": 7.0682
           }
         },
         {
@@ -21499,6 +22233,13 @@
             "within_track_ridge": 9.8519,
             "pooled_interaction_elasticnet": 9.6984,
             "pooled_interaction_ridge": 9.5438
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 12.0,
+            "within_track_elasticnet": 11.3343,
+            "within_track_ridge": 10.9256,
+            "pooled_interaction_elasticnet": 11.3578,
+            "pooled_interaction_ridge": 10.6464
           }
         },
         {
@@ -21538,6 +22279,13 @@
             "within_track_ridge": 11.9216,
             "pooled_interaction_elasticnet": 10.4893,
             "pooled_interaction_ridge": 10.2055
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 11.0,
+            "within_track_elasticnet": 11.5214,
+            "within_track_ridge": 11.1938,
+            "pooled_interaction_elasticnet": 10.8148,
+            "pooled_interaction_ridge": 8.8097
           }
         },
         {
@@ -21577,6 +22325,13 @@
             "within_track_ridge": 5.193,
             "pooled_interaction_elasticnet": 6.3036,
             "pooled_interaction_ridge": 6.4939
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 5.0,
+            "within_track_elasticnet": 5.2908,
+            "within_track_ridge": 4.3857,
+            "pooled_interaction_elasticnet": 5.7733,
+            "pooled_interaction_ridge": 6.009
           }
         },
         {
@@ -21616,6 +22371,13 @@
             "within_track_ridge": 14.9735,
             "pooled_interaction_elasticnet": 13.0531,
             "pooled_interaction_ridge": 12.7844
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 10.0,
+            "within_track_elasticnet": 12.004,
+            "within_track_ridge": 12.1086,
+            "pooled_interaction_elasticnet": 11.021,
+            "pooled_interaction_ridge": 9.0382
           }
         },
         {
@@ -21655,6 +22417,13 @@
             "within_track_ridge": 5.3247,
             "pooled_interaction_elasticnet": 5.8987,
             "pooled_interaction_ridge": 5.9856
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 3.0,
+            "within_track_elasticnet": 3.8805,
+            "within_track_ridge": 3.5293,
+            "pooled_interaction_elasticnet": 4.1302,
+            "pooled_interaction_ridge": 4.1861
           }
         },
         {
@@ -21694,6 +22463,13 @@
             "within_track_ridge": 14.4243,
             "pooled_interaction_elasticnet": 14.4428,
             "pooled_interaction_ridge": 14.5498
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 17.0,
+            "within_track_elasticnet": 15.2162,
+            "within_track_ridge": 14.0932,
+            "pooled_interaction_elasticnet": 15.1631,
+            "pooled_interaction_ridge": 13.9021
           }
         },
         {
@@ -21733,6 +22509,13 @@
             "within_track_ridge": 12.6016,
             "pooled_interaction_elasticnet": 12.9298,
             "pooled_interaction_ridge": 12.997
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 19.0,
+            "within_track_elasticnet": 16.5181,
+            "within_track_ridge": 15.9325,
+            "pooled_interaction_elasticnet": 16.665,
+            "pooled_interaction_ridge": 16.0683
           }
         },
         {
@@ -21772,6 +22555,13 @@
             "within_track_ridge": 8.3057,
             "pooled_interaction_elasticnet": 7.5061,
             "pooled_interaction_ridge": 7.1688
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 6.0,
+            "within_track_elasticnet": 7.7746,
+            "within_track_ridge": 8.2614,
+            "pooled_interaction_elasticnet": 7.5583,
+            "pooled_interaction_ridge": 7.3866
           }
         },
         {
@@ -21811,6 +22601,13 @@
             "within_track_ridge": 11.0765,
             "pooled_interaction_elasticnet": 12.1573,
             "pooled_interaction_ridge": 12.336
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 15.0,
+            "within_track_elasticnet": 12.9391,
+            "within_track_ridge": 13.0442,
+            "pooled_interaction_elasticnet": 13.5689,
+            "pooled_interaction_ridge": 14.6438
           }
         },
         {
@@ -21850,6 +22647,13 @@
             "within_track_ridge": 8.2345,
             "pooled_interaction_elasticnet": 8.7799,
             "pooled_interaction_ridge": 8.8284
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 4.0,
+            "within_track_elasticnet": 6.2041,
+            "within_track_ridge": 5.3933,
+            "pooled_interaction_elasticnet": 6.2105,
+            "pooled_interaction_ridge": 5.339
           }
         },
         {
@@ -21889,6 +22693,13 @@
             "within_track_ridge": 11.4037,
             "pooled_interaction_elasticnet": 11.3072,
             "pooled_interaction_ridge": 11.2709
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 14.0,
+            "within_track_elasticnet": 12.7249,
+            "within_track_ridge": 12.3904,
+            "pooled_interaction_elasticnet": 12.7315,
+            "pooled_interaction_ridge": 12.1589
           }
         },
         {
@@ -21928,6 +22739,13 @@
             "within_track_ridge": 6.6538,
             "pooled_interaction_elasticnet": 4.6425,
             "pooled_interaction_ridge": 4.3188
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 8.0,
+            "within_track_elasticnet": 7.4944,
+            "within_track_ridge": 6.1973,
+            "pooled_interaction_elasticnet": 6.4435,
+            "pooled_interaction_ridge": 2.8107
           }
         },
         {
@@ -21967,6 +22785,13 @@
             "within_track_ridge": 5.9456,
             "pooled_interaction_elasticnet": 7.6355,
             "pooled_interaction_ridge": 7.9853
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 1.0,
+            "within_track_elasticnet": 2.7981,
+            "within_track_ridge": 3.481,
+            "pooled_interaction_elasticnet": 3.5098,
+            "pooled_interaction_ridge": 5.6746
           }
         },
         {
@@ -22006,6 +22831,13 @@
             "within_track_ridge": 11.248,
             "pooled_interaction_elasticnet": 11.1223,
             "pooled_interaction_ridge": 11.0805
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 20.0,
+            "within_track_elasticnet": 16.8561,
+            "within_track_ridge": 16.8482,
+            "pooled_interaction_elasticnet": 16.8399,
+            "pooled_interaction_ridge": 16.4766
           }
         },
         {
@@ -22045,6 +22877,13 @@
             "within_track_ridge": 13.3324,
             "pooled_interaction_elasticnet": 13.2336,
             "pooled_interaction_ridge": 13.0597
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 13.0,
+            "within_track_elasticnet": 13.2529,
+            "within_track_ridge": 12.2853,
+            "pooled_interaction_elasticnet": 13.1847,
+            "pooled_interaction_ridge": 11.7457
           }
         },
         {
@@ -22084,6 +22923,13 @@
             "within_track_ridge": 7.6641,
             "pooled_interaction_elasticnet": 8.3757,
             "pooled_interaction_ridge": 8.429
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 2.0,
+            "within_track_elasticnet": 4.235,
+            "within_track_ridge": 3.1528,
+            "pooled_interaction_elasticnet": 4.2814,
+            "pooled_interaction_ridge": 3.2037
           }
         },
         {
@@ -22123,6 +22969,13 @@
             "within_track_ridge": 9.7894,
             "pooled_interaction_elasticnet": 9.2604,
             "pooled_interaction_ridge": 9.0554
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 18.0,
+            "within_track_elasticnet": 15.1844,
+            "within_track_ridge": 13.9215,
+            "pooled_interaction_elasticnet": 15.103,
+            "pooled_interaction_ridge": 13.3802
           }
         },
         {
@@ -22162,6 +23015,13 @@
             "within_track_ridge": 12.1982,
             "pooled_interaction_elasticnet": 13.6289,
             "pooled_interaction_ridge": 14.0715
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 9.0,
+            "within_track_elasticnet": 9.0663,
+            "within_track_ridge": 9.1171,
+            "pooled_interaction_elasticnet": 9.8176,
+            "pooled_interaction_ridge": 11.4814
           }
         }
       ]
@@ -22215,6 +23075,13 @@
             "within_track_ridge": 11.5197,
             "pooled_interaction_elasticnet": 10.6165,
             "pooled_interaction_ridge": 11.1643
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 10.0,
+            "within_track_elasticnet": 12.5746,
+            "within_track_ridge": 15.7423,
+            "pooled_interaction_elasticnet": 11.9861,
+            "pooled_interaction_ridge": 12.9008
           }
         },
         {
@@ -22254,6 +23121,13 @@
             "within_track_ridge": 13.4835,
             "pooled_interaction_elasticnet": 13.3652,
             "pooled_interaction_ridge": 13.1204
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 7.0,
+            "within_track_elasticnet": 8.1657,
+            "within_track_ridge": 8.0528,
+            "pooled_interaction_elasticnet": 8.6076,
+            "pooled_interaction_ridge": 10.9959
           }
         },
         {
@@ -22293,6 +23167,13 @@
             "within_track_ridge": 21.6381,
             "pooled_interaction_elasticnet": 20.9839,
             "pooled_interaction_ridge": 20.4083
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 14.0,
+            "within_track_elasticnet": 14.9205,
+            "within_track_ridge": 15.718,
+            "pooled_interaction_elasticnet": 15.0586,
+            "pooled_interaction_ridge": 18.3372
           }
         },
         {
@@ -22332,6 +23213,13 @@
             "within_track_ridge": 10.8537,
             "pooled_interaction_elasticnet": 10.7231,
             "pooled_interaction_ridge": 10.837
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 20.0,
+            "within_track_elasticnet": 17.0082,
+            "within_track_ridge": 17.4335,
+            "pooled_interaction_elasticnet": 16.3298,
+            "pooled_interaction_ridge": 13.97
           }
         },
         {
@@ -22371,6 +23259,13 @@
             "within_track_ridge": 17.5591,
             "pooled_interaction_elasticnet": 16.7061,
             "pooled_interaction_ridge": 16.1727
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 9.0,
+            "within_track_elasticnet": 8.922,
+            "within_track_ridge": 10.0087,
+            "pooled_interaction_elasticnet": 9.1179,
+            "pooled_interaction_ridge": 13.1066
           }
         },
         {
@@ -22410,6 +23305,13 @@
             "within_track_ridge": 8.5933,
             "pooled_interaction_elasticnet": 8.7542,
             "pooled_interaction_ridge": 8.8852
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 5.0,
+            "within_track_elasticnet": 7.2952,
+            "within_track_ridge": 7.2275,
+            "pooled_interaction_elasticnet": 7.3259,
+            "pooled_interaction_ridge": 8.1675
           }
         },
         {
@@ -22449,6 +23351,13 @@
             "within_track_ridge": 5.3044,
             "pooled_interaction_elasticnet": 6.158,
             "pooled_interaction_ridge": 6.0454
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 8.0,
+            "within_track_elasticnet": 7.9224,
+            "within_track_ridge": 6.185,
+            "pooled_interaction_elasticnet": 8.1781,
+            "pooled_interaction_ridge": 6.5638
           }
         },
         {
@@ -22488,6 +23397,13 @@
             "within_track_ridge": 7.1418,
             "pooled_interaction_elasticnet": 7.0282,
             "pooled_interaction_ridge": 7.4692
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 2.0,
+            "within_track_elasticnet": 6.3489,
+            "within_track_ridge": 7.9875,
+            "pooled_interaction_elasticnet": 6.2277,
+            "pooled_interaction_ridge": 7.4
           }
         },
         {
@@ -22527,6 +23443,13 @@
             "within_track_ridge": 6.2601,
             "pooled_interaction_elasticnet": 6.052,
             "pooled_interaction_ridge": 6.143
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 19.0,
+            "within_track_elasticnet": 13.7514,
+            "within_track_ridge": 14.3382,
+            "pooled_interaction_elasticnet": 13.5076,
+            "pooled_interaction_ridge": 9.8083
           }
         },
         {
@@ -22566,6 +23489,13 @@
             "within_track_ridge": 15.3231,
             "pooled_interaction_elasticnet": 14.9414,
             "pooled_interaction_ridge": 14.8647
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 4.0,
+            "within_track_elasticnet": 8.0479,
+            "within_track_ridge": 8.9116,
+            "pooled_interaction_elasticnet": 8.034,
+            "pooled_interaction_ridge": 12.2219
           }
         },
         {
@@ -22605,6 +23535,13 @@
             "within_track_ridge": 14.84,
             "pooled_interaction_elasticnet": 14.1051,
             "pooled_interaction_ridge": 14.075
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 12.0,
+            "within_track_elasticnet": 12.1599,
+            "within_track_ridge": 13.6695,
+            "pooled_interaction_elasticnet": 11.9169,
+            "pooled_interaction_ridge": 13.7185
           }
         },
         {
@@ -22644,6 +23581,13 @@
             "within_track_ridge": 13.6032,
             "pooled_interaction_elasticnet": 13.5555,
             "pooled_interaction_ridge": 12.9412
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 15.0,
+            "within_track_elasticnet": 11.8622,
+            "within_track_ridge": 10.9908,
+            "pooled_interaction_elasticnet": 12.5314,
+            "pooled_interaction_ridge": 12.0147
           }
         },
         {
@@ -22683,6 +23627,13 @@
             "within_track_ridge": 8.0786,
             "pooled_interaction_elasticnet": 7.7287,
             "pooled_interaction_ridge": 8.3604
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 13.0,
+            "within_track_elasticnet": 12.0835,
+            "within_track_ridge": 13.2988,
+            "pooled_interaction_elasticnet": 12.0244,
+            "pooled_interaction_ridge": 10.5482
           }
         },
         {
@@ -22722,6 +23673,13 @@
             "within_track_ridge": 8.5519,
             "pooled_interaction_elasticnet": 8.7346,
             "pooled_interaction_ridge": 8.8519
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 11.0,
+            "within_track_elasticnet": 10.6316,
+            "within_track_ridge": 10.1022,
+            "pooled_interaction_elasticnet": 10.568,
+            "pooled_interaction_ridge": 9.7665
           }
         },
         {
@@ -22761,6 +23719,13 @@
             "within_track_ridge": 12.873,
             "pooled_interaction_elasticnet": 12.4057,
             "pooled_interaction_ridge": 12.1377
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 3.0,
+            "within_track_elasticnet": 6.273,
+            "within_track_ridge": 7.66,
+            "pooled_interaction_elasticnet": 6.5277,
+            "pooled_interaction_ridge": 9.6179
           }
         },
         {
@@ -22800,6 +23765,13 @@
             "within_track_ridge": 12.6167,
             "pooled_interaction_elasticnet": 11.7807,
             "pooled_interaction_ridge": 12.0773
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 18.0,
+            "within_track_elasticnet": 15.654,
+            "within_track_ridge": 17.4098,
+            "pooled_interaction_elasticnet": 15.376,
+            "pooled_interaction_ridge": 14.4289
           }
         },
         {
@@ -22839,6 +23811,13 @@
             "within_track_ridge": 14.3781,
             "pooled_interaction_elasticnet": 14.3509,
             "pooled_interaction_ridge": 13.5679
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 6.0,
+            "within_track_elasticnet": 6.8346,
+            "within_track_ridge": 6.3659,
+            "pooled_interaction_elasticnet": 7.591,
+            "pooled_interaction_ridge": 10.4474
           }
         },
         {
@@ -22878,6 +23857,13 @@
             "within_track_ridge": 9.2114,
             "pooled_interaction_elasticnet": 8.952,
             "pooled_interaction_ridge": 9.1231
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 13.9359,
+            "within_track_ridge": 15.0164,
+            "pooled_interaction_elasticnet": 13.6053,
+            "pooled_interaction_ridge": 11.7292
           }
         },
         {
@@ -22917,6 +23903,13 @@
             "within_track_ridge": 9.541,
             "pooled_interaction_elasticnet": 10.0503,
             "pooled_interaction_ridge": 9.6779
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 1.0,
+            "within_track_elasticnet": 3.0411,
+            "within_track_ridge": 1.4188,
+            "pooled_interaction_elasticnet": 3.9357,
+            "pooled_interaction_ridge": 6.296
           }
         },
         {
@@ -22956,6 +23949,13 @@
             "within_track_ridge": 11.0652,
             "pooled_interaction_elasticnet": 10.1363,
             "pooled_interaction_ridge": 10.122
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 17.0,
+            "within_track_elasticnet": 13.9759,
+            "within_track_ridge": 16.4862,
+            "pooled_interaction_elasticnet": 13.6618,
+            "pooled_interaction_ridge": 12.5206
           }
         }
       ]
@@ -23009,6 +24009,13 @@
             "within_track_ridge": 11.7426,
             "pooled_interaction_elasticnet": 14.1803,
             "pooled_interaction_ridge": 14.586
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 15.0,
+            "within_track_elasticnet": 12.1308,
+            "within_track_ridge": 11.7679,
+            "pooled_interaction_elasticnet": 14.268,
+            "pooled_interaction_ridge": 14.6212
           }
         },
         {
@@ -23048,6 +24055,13 @@
             "within_track_ridge": 8.1572,
             "pooled_interaction_elasticnet": 6.7934,
             "pooled_interaction_ridge": 6.8691
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 5.0,
+            "within_track_elasticnet": 7.9791,
+            "within_track_ridge": 8.439,
+            "pooled_interaction_elasticnet": 6.9926,
+            "pooled_interaction_ridge": 6.4124
           }
         },
         {
@@ -23087,6 +24101,13 @@
             "within_track_ridge": 14.1147,
             "pooled_interaction_elasticnet": 11.8044,
             "pooled_interaction_ridge": 11.7334
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 12.0,
+            "within_track_elasticnet": 13.6511,
+            "within_track_ridge": 14.1901,
+            "pooled_interaction_elasticnet": 11.1928,
+            "pooled_interaction_ridge": 11.8677
           }
         },
         {
@@ -23126,6 +24147,13 @@
             "within_track_ridge": 12.169,
             "pooled_interaction_elasticnet": 13.7484,
             "pooled_interaction_ridge": 13.734
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 19.0,
+            "within_track_elasticnet": 12.7293,
+            "within_track_ridge": 12.3521,
+            "pooled_interaction_elasticnet": 15.461,
+            "pooled_interaction_ridge": 14.8029
           }
         },
         {
@@ -23165,6 +24193,13 @@
             "within_track_ridge": 6.0704,
             "pooled_interaction_elasticnet": 9.861,
             "pooled_interaction_ridge": 9.663
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 20.0,
+            "within_track_elasticnet": 10.0008,
+            "within_track_ridge": 9.3686,
+            "pooled_interaction_elasticnet": 15.7991,
+            "pooled_interaction_ridge": 12.4307
           }
         },
         {
@@ -23204,6 +24239,13 @@
             "within_track_ridge": 6.7659,
             "pooled_interaction_elasticnet": 9.4017,
             "pooled_interaction_ridge": 9.0345
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 7.0,
+            "within_track_elasticnet": 7.5178,
+            "within_track_ridge": 6.6829,
+            "pooled_interaction_elasticnet": 8.3662,
+            "pooled_interaction_ridge": 8.4851
           }
         },
         {
@@ -23243,6 +24285,13 @@
             "within_track_ridge": 10.1598,
             "pooled_interaction_elasticnet": 11.8858,
             "pooled_interaction_ridge": 12.1502
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 10.0,
+            "within_track_elasticnet": 9.738,
+            "within_track_ridge": 9.2395,
+            "pooled_interaction_elasticnet": 10.5832,
+            "pooled_interaction_ridge": 11.177
           }
         },
         {
@@ -23282,6 +24331,13 @@
             "within_track_ridge": 7.5439,
             "pooled_interaction_elasticnet": 8.1494,
             "pooled_interaction_ridge": 7.9561
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 3.0,
+            "within_track_elasticnet": 6.7244,
+            "within_track_ridge": 6.7444,
+            "pooled_interaction_elasticnet": 6.4929,
+            "pooled_interaction_ridge": 6.8092
           }
         },
         {
@@ -23321,6 +24377,13 @@
             "within_track_ridge": 14.3518,
             "pooled_interaction_elasticnet": 12.1825,
             "pooled_interaction_ridge": 12.5349
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 17.0,
+            "within_track_elasticnet": 14.1966,
+            "within_track_ridge": 15.0587,
+            "pooled_interaction_elasticnet": 14.4422,
+            "pooled_interaction_ridge": 13.7999
           }
         },
         {
@@ -23360,6 +24423,13 @@
             "within_track_ridge": 8.9701,
             "pooled_interaction_elasticnet": 10.3242,
             "pooled_interaction_ridge": 10.1346
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 11.0,
+            "within_track_elasticnet": 9.3278,
+            "within_track_ridge": 9.0205,
+            "pooled_interaction_elasticnet": 10.4117,
+            "pooled_interaction_ridge": 10.1755
           }
         },
         {
@@ -23399,6 +24469,13 @@
             "within_track_ridge": 6.5991,
             "pooled_interaction_elasticnet": 11.3402,
             "pooled_interaction_ridge": 11.0582
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 9.0,
+            "within_track_elasticnet": 8.17,
+            "within_track_ridge": 6.6453,
+            "pooled_interaction_elasticnet": 10.0575,
+            "pooled_interaction_ridge": 10.742
           }
         },
         {
@@ -23438,6 +24515,13 @@
             "within_track_ridge": 7.3305,
             "pooled_interaction_elasticnet": 7.0265,
             "pooled_interaction_ridge": 7.0185
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 2.0,
+            "within_track_elasticnet": 6.7252,
+            "within_track_ridge": 6.7125,
+            "pooled_interaction_elasticnet": 5.7844,
+            "pooled_interaction_ridge": 5.9166
           }
         },
         {
@@ -23477,6 +24561,13 @@
             "within_track_ridge": 9.8382,
             "pooled_interaction_elasticnet": 10.9361,
             "pooled_interaction_ridge": 10.7411
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 18.0,
+            "within_track_elasticnet": 11.8696,
+            "within_track_ridge": 11.5636,
+            "pooled_interaction_elasticnet": 14.7404,
+            "pooled_interaction_ridge": 12.6388
           }
         },
         {
@@ -23516,6 +24607,13 @@
             "within_track_ridge": 10.4522,
             "pooled_interaction_elasticnet": 9.7759,
             "pooled_interaction_ridge": 9.7079
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 6.0,
+            "within_track_elasticnet": 9.3163,
+            "within_track_ridge": 9.2223,
+            "pooled_interaction_elasticnet": 7.7064,
+            "pooled_interaction_ridge": 8.5501
           }
         },
         {
@@ -23555,6 +24653,13 @@
             "within_track_ridge": 12.5931,
             "pooled_interaction_elasticnet": 10.7553,
             "pooled_interaction_ridge": 10.7091
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 4.0,
+            "within_track_elasticnet": 9.8463,
+            "within_track_ridge": 10.4616,
+            "pooled_interaction_elasticnet": 6.8503,
+            "pooled_interaction_ridge": 8.7982
           }
         },
         {
@@ -23594,6 +24699,13 @@
             "within_track_ridge": 17.5067,
             "pooled_interaction_elasticnet": 14.0629,
             "pooled_interaction_ridge": 14.2561
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 16.9217,
+            "within_track_ridge": 18.0141,
+            "pooled_interaction_elasticnet": 14.0598,
+            "pooled_interaction_ridge": 14.9539
           }
         },
         {
@@ -23633,6 +24745,13 @@
             "within_track_ridge": 7.8388,
             "pooled_interaction_elasticnet": 9.6015,
             "pooled_interaction_ridge": 9.5267
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 8.0,
+            "within_track_elasticnet": 7.9225,
+            "within_track_ridge": 7.2768,
+            "pooled_interaction_elasticnet": 8.5452,
+            "pooled_interaction_ridge": 8.8251
           }
         },
         {
@@ -23672,6 +24791,13 @@
             "within_track_ridge": 12.5503,
             "pooled_interaction_elasticnet": 12.2629,
             "pooled_interaction_ridge": 12.1939
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 14.0,
+            "within_track_elasticnet": 12.1346,
+            "within_track_ridge": 12.2383,
+            "pooled_interaction_elasticnet": 12.452,
+            "pooled_interaction_ridge": 12.3464
           }
         },
         {
@@ -23711,6 +24837,13 @@
             "within_track_ridge": 3.6729,
             "pooled_interaction_elasticnet": 6.7156,
             "pooled_interaction_ridge": 6.4017
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 1.0,
+            "within_track_elasticnet": 3.6742,
+            "within_track_ridge": 2.8722,
+            "pooled_interaction_elasticnet": 5.1767,
+            "pooled_interaction_ridge": 5.0134
           }
         },
         {
@@ -23750,6 +24883,13 @@
             "within_track_ridge": 10.1249,
             "pooled_interaction_elasticnet": 10.3485,
             "pooled_interaction_ridge": 9.892
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 13.0,
+            "within_track_elasticnet": 11.2305,
+            "within_track_ridge": 10.9494,
+            "pooled_interaction_elasticnet": 11.4661,
+            "pooled_interaction_ridge": 10.7444
           }
         }
       ]
@@ -23803,6 +24943,13 @@
             "within_track_ridge": 12.7527,
             "pooled_interaction_elasticnet": 12.2644,
             "pooled_interaction_ridge": 12.546
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 13.0,
+            "within_track_elasticnet": 12.7595,
+            "within_track_ridge": 14.6874,
+            "pooled_interaction_elasticnet": 12.2547,
+            "pooled_interaction_ridge": 12.9154
           }
         },
         {
@@ -23842,6 +24989,13 @@
             "within_track_ridge": 8.9556,
             "pooled_interaction_elasticnet": 9.2463,
             "pooled_interaction_ridge": 8.9813
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 2.0,
+            "within_track_elasticnet": 5.2409,
+            "within_track_ridge": 4.148,
+            "pooled_interaction_elasticnet": 5.5842,
+            "pooled_interaction_ridge": 6.8746
           }
         },
         {
@@ -23881,6 +25035,13 @@
             "within_track_ridge": 9.8072,
             "pooled_interaction_elasticnet": 9.9383,
             "pooled_interaction_ridge": 9.5871
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 15.0,
+            "within_track_elasticnet": 12.5193,
+            "within_track_ridge": 10.821,
+            "pooled_interaction_elasticnet": 12.8378,
+            "pooled_interaction_ridge": 10.6313
           }
         },
         {
@@ -23920,6 +25081,13 @@
             "within_track_ridge": 12.3406,
             "pooled_interaction_elasticnet": 12.3208,
             "pooled_interaction_ridge": 12.2073
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 12.0,
+            "within_track_elasticnet": 11.1894,
+            "within_track_ridge": 10.5722,
+            "pooled_interaction_elasticnet": 11.2919,
+            "pooled_interaction_ridge": 11.4177
           }
         },
         {
@@ -23959,6 +25127,13 @@
             "within_track_ridge": 11.0666,
             "pooled_interaction_elasticnet": 10.784,
             "pooled_interaction_ridge": 10.8998
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 7.0,
+            "within_track_elasticnet": 9.2701,
+            "within_track_ridge": 10.5071,
+            "pooled_interaction_elasticnet": 9.1345,
+            "pooled_interaction_ridge": 10.4684
           }
         },
         {
@@ -23998,6 +25173,13 @@
             "within_track_ridge": 9.4596,
             "pooled_interaction_elasticnet": 9.772,
             "pooled_interaction_ridge": 9.6723
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 6.0,
+            "within_track_elasticnet": 7.5167,
+            "within_track_ridge": 7.3183,
+            "pooled_interaction_elasticnet": 7.6635,
+            "pooled_interaction_ridge": 8.5619
           }
         },
         {
@@ -24037,6 +25219,13 @@
             "within_track_ridge": 12.1359,
             "pooled_interaction_elasticnet": 11.787,
             "pooled_interaction_ridge": 11.6587
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 18.0,
+            "within_track_elasticnet": 15.1256,
+            "within_track_ridge": 14.9931,
+            "pooled_interaction_elasticnet": 14.9653,
+            "pooled_interaction_ridge": 13.2948
           }
         },
         {
@@ -24076,6 +25265,13 @@
             "within_track_ridge": 9.2983,
             "pooled_interaction_elasticnet": 9.7347,
             "pooled_interaction_ridge": 9.8781
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 3.0,
+            "within_track_elasticnet": 5.8145,
+            "within_track_ridge": 5.3399,
+            "pooled_interaction_elasticnet": 6.3278,
+            "pooled_interaction_ridge": 8.0259
           }
         },
         {
@@ -24115,6 +25311,13 @@
             "within_track_ridge": 11.7944,
             "pooled_interaction_elasticnet": 12.1941,
             "pooled_interaction_ridge": 12.9064
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 17.0,
+            "within_track_elasticnet": 14.8877,
+            "within_track_ridge": 14.181,
+            "pooled_interaction_elasticnet": 14.9841,
+            "pooled_interaction_ridge": 14.1318
           }
         },
         {
@@ -24154,6 +25357,13 @@
             "within_track_ridge": 9.8426,
             "pooled_interaction_elasticnet": 9.8769,
             "pooled_interaction_ridge": 9.7932
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 10.0,
+            "within_track_elasticnet": 10.0167,
+            "within_track_ridge": 10.534,
+            "pooled_interaction_elasticnet": 10.0497,
+            "pooled_interaction_ridge": 10.1807
           }
         },
         {
@@ -24193,6 +25403,13 @@
             "within_track_ridge": 9.6959,
             "pooled_interaction_elasticnet": 10.2343,
             "pooled_interaction_ridge": 10.18
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 4.0,
+            "within_track_elasticnet": 6.2005,
+            "within_track_ridge": 6.2618,
+            "pooled_interaction_elasticnet": 6.5258,
+            "pooled_interaction_ridge": 8.2798
           }
         },
         {
@@ -24232,6 +25449,13 @@
             "within_track_ridge": 7.4357,
             "pooled_interaction_elasticnet": 8.1345,
             "pooled_interaction_ridge": 7.9714
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 20.0,
+            "within_track_elasticnet": 15.7125,
+            "within_track_ridge": 14.2888,
+            "pooled_interaction_elasticnet": 15.3827,
+            "pooled_interaction_ridge": 11.623
           }
         },
         {
@@ -24271,6 +25495,13 @@
             "within_track_ridge": 12.4783,
             "pooled_interaction_elasticnet": 12.4885,
             "pooled_interaction_ridge": 12.7034
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 11.0,
+            "within_track_elasticnet": 11.1983,
+            "within_track_ridge": 11.6515,
+            "pooled_interaction_elasticnet": 11.1599,
+            "pooled_interaction_ridge": 12.3777
           }
         },
         {
@@ -24310,6 +25541,13 @@
             "within_track_ridge": 11.0157,
             "pooled_interaction_elasticnet": 10.7104,
             "pooled_interaction_ridge": 10.4277
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 8.0,
+            "within_track_elasticnet": 8.987,
+            "within_track_ridge": 9.0824,
+            "pooled_interaction_elasticnet": 9.0183,
+            "pooled_interaction_ridge": 9.502
           }
         },
         {
@@ -24349,6 +25587,13 @@
             "within_track_ridge": 8.3252,
             "pooled_interaction_elasticnet": 8.6493,
             "pooled_interaction_ridge": 8.6976
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 5.0,
+            "within_track_elasticnet": 6.9249,
+            "within_track_ridge": 6.4476,
+            "pooled_interaction_elasticnet": 7.0797,
+            "pooled_interaction_ridge": 7.5691
           }
         },
         {
@@ -24388,6 +25633,13 @@
             "within_track_ridge": 13.9603,
             "pooled_interaction_elasticnet": 13.1972,
             "pooled_interaction_ridge": 13.1365
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 14.5529,
+            "within_track_ridge": 14.9004,
+            "pooled_interaction_elasticnet": 14.4651,
+            "pooled_interaction_ridge": 13.9357
           }
         },
         {
@@ -24427,6 +25679,13 @@
             "within_track_ridge": 9.4537,
             "pooled_interaction_elasticnet": 9.2118,
             "pooled_interaction_ridge": 8.82
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 14.0,
+            "within_track_elasticnet": 12.7171,
+            "within_track_ridge": 12.6351,
+            "pooled_interaction_elasticnet": 12.3802,
+            "pooled_interaction_ridge": 10.0908
           }
         },
         {
@@ -24466,6 +25725,13 @@
             "within_track_ridge": 11.8666,
             "pooled_interaction_elasticnet": 11.5447,
             "pooled_interaction_ridge": 11.5717
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 9.0,
+            "within_track_elasticnet": 9.459,
+            "within_track_ridge": 9.4038,
+            "pooled_interaction_elasticnet": 9.6093,
+            "pooled_interaction_ridge": 10.0897
           }
         },
         {
@@ -24505,6 +25771,13 @@
             "within_track_ridge": 7.7081,
             "pooled_interaction_elasticnet": 8.3568,
             "pooled_interaction_ridge": 8.5886
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 1.0,
+            "within_track_elasticnet": 4.6606,
+            "within_track_ridge": 5.2548,
+            "pooled_interaction_elasticnet": 4.7926,
+            "pooled_interaction_ridge": 6.8818
           }
         },
         {
@@ -24544,6 +25817,13 @@
             "within_track_ridge": 12.4054,
             "pooled_interaction_elasticnet": 12.0631,
             "pooled_interaction_ridge": 12.0944
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 19.0,
+            "within_track_elasticnet": 16.0885,
+            "within_track_ridge": 16.7365,
+            "pooled_interaction_elasticnet": 15.6734,
+            "pooled_interaction_ridge": 14.1533
           }
         }
       ]
@@ -24597,6 +25877,13 @@
             "within_track_ridge": 10.7818,
             "pooled_interaction_elasticnet": 10.456,
             "pooled_interaction_ridge": 10.0193
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 6.0,
+            "within_track_elasticnet": 6.6711,
+            "within_track_ridge": 9.1841,
+            "pooled_interaction_elasticnet": 8.0596,
+            "pooled_interaction_ridge": 9.0862
           }
         },
         {
@@ -24636,6 +25923,13 @@
             "within_track_ridge": 9.1702,
             "pooled_interaction_elasticnet": 9.2737,
             "pooled_interaction_ridge": 9.1366
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 10.0,
+            "within_track_elasticnet": 10.4608,
+            "within_track_ridge": 9.8679,
+            "pooled_interaction_elasticnet": 10.3059,
+            "pooled_interaction_ridge": 9.5669
           }
         },
         {
@@ -24675,6 +25969,13 @@
             "within_track_ridge": 15.7451,
             "pooled_interaction_elasticnet": 13.0314,
             "pooled_interaction_ridge": 13.1146
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 14.0,
+            "within_track_elasticnet": 14.7367,
+            "within_track_ridge": 15.4365,
+            "pooled_interaction_elasticnet": 12.794,
+            "pooled_interaction_ridge": 13.1652
           }
         },
         {
@@ -24710,6 +26011,13 @@
           },
           "racePreds": {
             "fp_pace_baseline": null,
+            "within_track_elasticnet": null,
+            "within_track_ridge": null,
+            "pooled_interaction_elasticnet": null,
+            "pooled_interaction_ridge": null
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": null,
             "within_track_elasticnet": null,
             "within_track_ridge": null,
             "pooled_interaction_elasticnet": null,
@@ -24753,6 +26061,13 @@
             "within_track_ridge": 14.3325,
             "pooled_interaction_elasticnet": 12.7184,
             "pooled_interaction_ridge": 12.6859
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 17.0,
+            "within_track_elasticnet": 16.5875,
+            "within_track_ridge": 15.2792,
+            "pooled_interaction_elasticnet": 14.5649,
+            "pooled_interaction_ridge": 13.7562
           }
         },
         {
@@ -24792,6 +26107,13 @@
             "within_track_ridge": 8.3243,
             "pooled_interaction_elasticnet": 9.0124,
             "pooled_interaction_ridge": 8.8648
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 8.0,
+            "within_track_elasticnet": 8.0831,
+            "within_track_ridge": 8.1507,
+            "pooled_interaction_elasticnet": 8.9934,
+            "pooled_interaction_ridge": 8.3649
           }
         },
         {
@@ -24831,6 +26153,13 @@
             "within_track_ridge": 11.5784,
             "pooled_interaction_elasticnet": 10.6186,
             "pooled_interaction_ridge": 10.7383
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 13.0,
+            "within_track_elasticnet": 13.4261,
+            "within_track_ridge": 12.1507,
+            "pooled_interaction_elasticnet": 11.5066,
+            "pooled_interaction_ridge": 10.9267
           }
         },
         {
@@ -24870,6 +26199,13 @@
             "within_track_ridge": 14.6847,
             "pooled_interaction_elasticnet": 13.021,
             "pooled_interaction_ridge": 13.0491
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 12.0,
+            "within_track_elasticnet": 12.5232,
+            "within_track_ridge": 14.0835,
+            "pooled_interaction_elasticnet": 12.0634,
+            "pooled_interaction_ridge": 12.9768
           }
         },
         {
@@ -24909,6 +26245,13 @@
             "within_track_ridge": 6.0183,
             "pooled_interaction_elasticnet": 7.5124,
             "pooled_interaction_ridge": 7.0277
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 3.0,
+            "within_track_elasticnet": 3.9772,
+            "within_track_ridge": 5.1087,
+            "pooled_interaction_elasticnet": 6.009,
+            "pooled_interaction_ridge": 5.9949
           }
         },
         {
@@ -24948,6 +26291,13 @@
             "within_track_ridge": 10.8829,
             "pooled_interaction_elasticnet": 11.1133,
             "pooled_interaction_ridge": 11.3966
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 19.0,
+            "within_track_elasticnet": 16.7625,
+            "within_track_ridge": 13.4434,
+            "pooled_interaction_elasticnet": 15.6448,
+            "pooled_interaction_ridge": 13.7141
           }
         },
         {
@@ -24987,6 +26337,13 @@
             "within_track_ridge": 7.1506,
             "pooled_interaction_elasticnet": 8.3519,
             "pooled_interaction_ridge": 8.0474
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 9.0,
+            "within_track_elasticnet": 8.439,
+            "within_track_ridge": 7.2441,
+            "pooled_interaction_elasticnet": 8.8858,
+            "pooled_interaction_ridge": 7.5546
           }
         },
         {
@@ -25026,6 +26383,13 @@
             "within_track_ridge": 13.9848,
             "pooled_interaction_elasticnet": 13.6192,
             "pooled_interaction_ridge": 13.9029
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 18.0,
+            "within_track_elasticnet": 15.6059,
+            "within_track_ridge": 14.679,
+            "pooled_interaction_elasticnet": 15.4361,
+            "pooled_interaction_ridge": 15.0528
           }
         },
         {
@@ -25065,6 +26429,13 @@
             "within_track_ridge": 8.7266,
             "pooled_interaction_elasticnet": 9.3323,
             "pooled_interaction_ridge": 9.296
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 5.0,
+            "within_track_elasticnet": 6.2801,
+            "within_track_ridge": 7.6355,
+            "pooled_interaction_elasticnet": 7.0708,
+            "pooled_interaction_ridge": 7.9659
           }
         },
         {
@@ -25104,6 +26475,13 @@
             "within_track_ridge": 9.7423,
             "pooled_interaction_elasticnet": 9.9446,
             "pooled_interaction_ridge": 10.0215
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 7.0,
+            "within_track_elasticnet": 7.6856,
+            "within_track_ridge": 8.7731,
+            "pooled_interaction_elasticnet": 8.1183,
+            "pooled_interaction_ridge": 8.7456
           }
         },
         {
@@ -25143,6 +26521,13 @@
             "within_track_ridge": 7.7268,
             "pooled_interaction_elasticnet": 8.2578,
             "pooled_interaction_ridge": 8.0397
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 4.0,
+            "within_track_elasticnet": 6.4798,
+            "within_track_ridge": 7.0735,
+            "pooled_interaction_elasticnet": 6.2509,
+            "pooled_interaction_ridge": 6.582
           }
         },
         {
@@ -25182,6 +26567,13 @@
             "within_track_ridge": 5.1432,
             "pooled_interaction_elasticnet": 6.0235,
             "pooled_interaction_ridge": 5.5359
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 1.0,
+            "within_track_elasticnet": 4.1012,
+            "within_track_ridge": 4.6509,
+            "pooled_interaction_elasticnet": 4.4755,
+            "pooled_interaction_ridge": 4.3786
           }
         },
         {
@@ -25221,6 +26613,13 @@
             "within_track_ridge": 14.243,
             "pooled_interaction_elasticnet": 13.1185,
             "pooled_interaction_ridge": 12.9579
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 15.0,
+            "within_track_elasticnet": 13.1832,
+            "within_track_ridge": 14.0278,
+            "pooled_interaction_elasticnet": 13.6457,
+            "pooled_interaction_ridge": 13.642
           }
         },
         {
@@ -25260,6 +26659,13 @@
             "within_track_ridge": 12.3735,
             "pooled_interaction_elasticnet": 11.5347,
             "pooled_interaction_ridge": 11.3733
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 20.0,
+            "within_track_elasticnet": 17.991,
+            "within_track_ridge": 14.9026,
+            "pooled_interaction_elasticnet": 16.6325,
+            "pooled_interaction_ridge": 14.2123
           }
         },
         {
@@ -25299,6 +26705,13 @@
             "within_track_ridge": 11.9499,
             "pooled_interaction_elasticnet": 12.1763,
             "pooled_interaction_ridge": 12.3285
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 11.0,
+            "within_track_elasticnet": 10.202,
+            "within_track_ridge": 11.4565,
+            "pooled_interaction_elasticnet": 11.4927,
+            "pooled_interaction_ridge": 12.2696
           }
         },
         {
@@ -25338,6 +26751,13 @@
             "within_track_ridge": 5.1135,
             "pooled_interaction_elasticnet": 6.6034,
             "pooled_interaction_ridge": 6.5181
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 2.0,
+            "within_track_elasticnet": 4.1279,
+            "within_track_ridge": 4.5901,
+            "pooled_interaction_elasticnet": 4.8063,
+            "pooled_interaction_ridge": 5.1244
           }
         },
         {
@@ -25377,6 +26797,13 @@
             "within_track_ridge": 17.4963,
             "pooled_interaction_elasticnet": 14.6136,
             "pooled_interaction_ridge": 14.7689
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 16.3466,
+            "within_track_ridge": 17.3437,
+            "pooled_interaction_elasticnet": 14.3879,
+            "pooled_interaction_ridge": 15.3196
           }
         }
       ]
@@ -25430,6 +26857,13 @@
             "within_track_ridge": 7.9174,
             "pooled_interaction_elasticnet": 8.4401,
             "pooled_interaction_ridge": 8.688
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 8.0,
+            "within_track_elasticnet": 8.9981,
+            "within_track_ridge": 9.3856,
+            "pooled_interaction_elasticnet": 9.0516,
+            "pooled_interaction_ridge": 9.0588
           }
         },
         {
@@ -25469,6 +26903,13 @@
             "within_track_ridge": 8.8441,
             "pooled_interaction_elasticnet": 9.9871,
             "pooled_interaction_ridge": 10.093
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 9.0,
+            "within_track_elasticnet": 9.4894,
+            "within_track_ridge": 10.0787,
+            "pooled_interaction_elasticnet": 9.5985,
+            "pooled_interaction_ridge": 10.7957
           }
         },
         {
@@ -25508,6 +26949,13 @@
             "within_track_ridge": 13.7498,
             "pooled_interaction_elasticnet": 13.448,
             "pooled_interaction_ridge": 13.3369
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 10.3159,
+            "within_track_ridge": 10.6209,
+            "pooled_interaction_elasticnet": 10.4287,
+            "pooled_interaction_ridge": 12.7227
           }
         },
         {
@@ -25547,6 +26995,13 @@
             "within_track_ridge": 11.6082,
             "pooled_interaction_elasticnet": 11.4774,
             "pooled_interaction_ridge": 11.5153
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 18.0,
+            "within_track_elasticnet": 14.8269,
+            "within_track_ridge": 14.3175,
+            "pooled_interaction_elasticnet": 14.6829,
+            "pooled_interaction_ridge": 13.7425
           }
         },
         {
@@ -25586,6 +27041,13 @@
             "within_track_ridge": 8.9469,
             "pooled_interaction_elasticnet": 9.6735,
             "pooled_interaction_ridge": 9.7677
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 10.0,
+            "within_track_elasticnet": 9.6754,
+            "within_track_ridge": 10.5909,
+            "pooled_interaction_elasticnet": 9.8701,
+            "pooled_interaction_ridge": 10.4208
           }
         },
         {
@@ -25625,6 +27087,13 @@
             "within_track_ridge": 8.9597,
             "pooled_interaction_elasticnet": 9.3382,
             "pooled_interaction_ridge": 9.3462
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 7.0,
+            "within_track_elasticnet": 7.8949,
+            "within_track_ridge": 7.7538,
+            "pooled_interaction_elasticnet": 8.1171,
+            "pooled_interaction_ridge": 8.0001
           }
         },
         {
@@ -25664,6 +27133,13 @@
             "within_track_ridge": 21.9482,
             "pooled_interaction_elasticnet": 20.4047,
             "pooled_interaction_ridge": 20.4875
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 11.0,
+            "within_track_elasticnet": 12.5893,
+            "within_track_ridge": 15.7808,
+            "pooled_interaction_elasticnet": 12.4884,
+            "pooled_interaction_ridge": 17.5049
           }
         },
         {
@@ -25703,6 +27179,13 @@
             "within_track_ridge": 6.3372,
             "pooled_interaction_elasticnet": 7.0631,
             "pooled_interaction_ridge": 6.7498
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 4.0,
+            "within_track_elasticnet": 6.7915,
+            "within_track_ridge": 7.4191,
+            "pooled_interaction_elasticnet": 6.8846,
+            "pooled_interaction_ridge": 7.8783
           }
         },
         {
@@ -25742,6 +27225,13 @@
             "within_track_ridge": 14.8861,
             "pooled_interaction_elasticnet": 14.2061,
             "pooled_interaction_ridge": 14.3219
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 19.0,
+            "within_track_elasticnet": 15.5657,
+            "within_track_ridge": 15.2099,
+            "pooled_interaction_elasticnet": 15.398,
+            "pooled_interaction_ridge": 17.1084
           }
         },
         {
@@ -25781,6 +27271,13 @@
             "within_track_ridge": 9.8432,
             "pooled_interaction_elasticnet": 10.7169,
             "pooled_interaction_ridge": 11.0609
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 2.0,
+            "within_track_elasticnet": 4.6778,
+            "within_track_ridge": 5.3508,
+            "pooled_interaction_elasticnet": 5.0712,
+            "pooled_interaction_ridge": 8.5519
           }
         },
         {
@@ -25820,6 +27317,13 @@
             "within_track_ridge": 15.8362,
             "pooled_interaction_elasticnet": 14.9844,
             "pooled_interaction_ridge": 14.5112
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 13.0,
+            "within_track_elasticnet": 12.0722,
+            "within_track_ridge": 11.5738,
+            "pooled_interaction_elasticnet": 12.0036,
+            "pooled_interaction_ridge": 13.6147
           }
         },
         {
@@ -25859,6 +27363,13 @@
             "within_track_ridge": 10.0668,
             "pooled_interaction_elasticnet": 9.7486,
             "pooled_interaction_ridge": 9.3822
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 15.0,
+            "within_track_elasticnet": 13.5171,
+            "within_track_ridge": 12.1472,
+            "pooled_interaction_elasticnet": 13.2533,
+            "pooled_interaction_ridge": 11.4704
           }
         },
         {
@@ -25898,6 +27409,13 @@
             "within_track_ridge": 14.3276,
             "pooled_interaction_elasticnet": 14.1295,
             "pooled_interaction_ridge": 14.2417
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 3.0,
+            "within_track_elasticnet": 6.1326,
+            "within_track_ridge": 7.2871,
+            "pooled_interaction_elasticnet": 6.3214,
+            "pooled_interaction_ridge": 11.1876
           }
         },
         {
@@ -25937,6 +27455,13 @@
             "within_track_ridge": 10.4923,
             "pooled_interaction_elasticnet": 10.5362,
             "pooled_interaction_ridge": 10.5499
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 6.0,
+            "within_track_elasticnet": 7.856,
+            "within_track_ridge": 8.1133,
+            "pooled_interaction_elasticnet": 7.9851,
+            "pooled_interaction_ridge": 8.7273
           }
         },
         {
@@ -25976,6 +27501,13 @@
             "within_track_ridge": 8.8164,
             "pooled_interaction_elasticnet": 8.8782,
             "pooled_interaction_ridge": 9.0284
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 5.0,
+            "within_track_elasticnet": 7.5621,
+            "within_track_ridge": 7.8217,
+            "pooled_interaction_elasticnet": 7.4813,
+            "pooled_interaction_ridge": 8.2256
           }
         },
         {
@@ -26015,6 +27547,13 @@
             "within_track_ridge": 10.2958,
             "pooled_interaction_elasticnet": 9.755,
             "pooled_interaction_ridge": 9.3946
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 14.0,
+            "within_track_elasticnet": 12.86,
+            "within_track_ridge": 13.5195,
+            "pooled_interaction_elasticnet": 12.7203,
+            "pooled_interaction_ridge": 11.5923
           }
         },
         {
@@ -26054,6 +27593,13 @@
             "within_track_ridge": 11.008,
             "pooled_interaction_elasticnet": 10.7571,
             "pooled_interaction_ridge": 10.8352
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 12.0,
+            "within_track_elasticnet": 12.0956,
+            "within_track_ridge": 12.4861,
+            "pooled_interaction_elasticnet": 11.8947,
+            "pooled_interaction_ridge": 11.6641
           }
         },
         {
@@ -26093,6 +27639,13 @@
             "within_track_ridge": 11.7829,
             "pooled_interaction_elasticnet": 11.7889,
             "pooled_interaction_ridge": 12.034
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 14.1832,
+            "within_track_ridge": 14.6685,
+            "pooled_interaction_elasticnet": 14.0038,
+            "pooled_interaction_ridge": 14.3043
           }
         },
         {
@@ -26132,6 +27685,13 @@
             "within_track_ridge": 8.0198,
             "pooled_interaction_elasticnet": 8.0798,
             "pooled_interaction_ridge": 7.9487
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 1.0,
+            "within_track_elasticnet": 5.3068,
+            "within_track_ridge": 5.4242,
+            "pooled_interaction_elasticnet": 5.3017,
+            "pooled_interaction_ridge": 6.2597
           }
         },
         {
@@ -26171,6 +27731,13 @@
             "within_track_ridge": 21.3441,
             "pooled_interaction_elasticnet": 13.6159,
             "pooled_interaction_ridge": 16.5127
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 17.0,
+            "within_track_elasticnet": 7.7303,
+            "within_track_ridge": 13.8114,
+            "pooled_interaction_elasticnet": 8.6061,
+            "pooled_interaction_ridge": 3.9478
           }
         }
       ]
@@ -26224,6 +27791,13 @@
             "within_track_ridge": 11.4021,
             "pooled_interaction_elasticnet": 11.7868,
             "pooled_interaction_ridge": 12.0492
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 13.0,
+            "within_track_elasticnet": 11.4481,
+            "within_track_ridge": 11.4979,
+            "pooled_interaction_elasticnet": 12.3669,
+            "pooled_interaction_ridge": 11.7042
           }
         },
         {
@@ -26263,6 +27837,13 @@
             "within_track_ridge": 9.5326,
             "pooled_interaction_elasticnet": 9.2503,
             "pooled_interaction_ridge": 8.9773
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 6.0,
+            "within_track_elasticnet": 9.3359,
+            "within_track_ridge": 9.3663,
+            "pooled_interaction_elasticnet": 7.9747,
+            "pooled_interaction_ridge": 8.0017
           }
         },
         {
@@ -26302,6 +27883,13 @@
             "within_track_ridge": 11.3201,
             "pooled_interaction_elasticnet": 11.6943,
             "pooled_interaction_ridge": 11.966
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 11.752,
+            "within_track_ridge": 11.6369,
+            "pooled_interaction_elasticnet": 13.6599,
+            "pooled_interaction_ridge": 13.8816
           }
         },
         {
@@ -26341,6 +27929,13 @@
             "within_track_ridge": 12.7051,
             "pooled_interaction_elasticnet": 13.7289,
             "pooled_interaction_ridge": 14.6189
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 20.0,
+            "within_track_elasticnet": 13.1963,
+            "within_track_ridge": 13.0758,
+            "pooled_interaction_elasticnet": 16.5182,
+            "pooled_interaction_ridge": 16.6179
           }
         },
         {
@@ -26380,6 +27975,13 @@
             "within_track_ridge": 10.079,
             "pooled_interaction_elasticnet": 10.1436,
             "pooled_interaction_ridge": 10.0992
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 9.0,
+            "within_track_elasticnet": 10.035,
+            "within_track_ridge": 10.018,
+            "pooled_interaction_elasticnet": 9.91,
+            "pooled_interaction_ridge": 9.8628
           }
         },
         {
@@ -26419,6 +28021,13 @@
             "within_track_ridge": 11.3167,
             "pooled_interaction_elasticnet": 11.9359,
             "pooled_interaction_ridge": 12.1965
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 10.0,
+            "within_track_elasticnet": 11.0617,
+            "within_track_ridge": 11.1013,
+            "pooled_interaction_elasticnet": 10.665,
+            "pooled_interaction_ridge": 10.6583
           }
         },
         {
@@ -26458,6 +28067,13 @@
             "within_track_ridge": 9.9902,
             "pooled_interaction_elasticnet": 9.1571,
             "pooled_interaction_ridge": 8.7645
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 2.0,
+            "within_track_elasticnet": 9.1574,
+            "within_track_ridge": 9.437,
+            "pooled_interaction_elasticnet": 5.7295,
+            "pooled_interaction_ridge": 5.6525
           }
         },
         {
@@ -26497,6 +28113,13 @@
             "within_track_ridge": 11.8133,
             "pooled_interaction_elasticnet": 11.8181,
             "pooled_interaction_ridge": 12.0469
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 15.0,
+            "within_track_elasticnet": 11.8538,
+            "within_track_ridge": 11.9402,
+            "pooled_interaction_elasticnet": 12.9149,
+            "pooled_interaction_ridge": 12.7811
           }
         },
         {
@@ -26536,6 +28159,13 @@
             "within_track_ridge": 10.6016,
             "pooled_interaction_elasticnet": 9.987,
             "pooled_interaction_ridge": 9.6973
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 7.0,
+            "within_track_elasticnet": 10.4186,
+            "within_track_ridge": 10.3212,
+            "pooled_interaction_elasticnet": 8.2967,
+            "pooled_interaction_ridge": 9.0682
           }
         },
         {
@@ -26575,6 +28205,13 @@
             "within_track_ridge": 12.1097,
             "pooled_interaction_elasticnet": 12.9346,
             "pooled_interaction_ridge": 13.3951
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 19.0,
+            "within_track_elasticnet": 12.5981,
+            "within_track_ridge": 12.474,
+            "pooled_interaction_elasticnet": 15.8009,
+            "pooled_interaction_ridge": 15.2155
           }
         },
         {
@@ -26614,6 +28251,13 @@
             "within_track_ridge": 10.0761,
             "pooled_interaction_elasticnet": 9.488,
             "pooled_interaction_ridge": 9.3212
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 5.0,
+            "within_track_elasticnet": 9.5487,
+            "within_track_ridge": 9.7916,
+            "pooled_interaction_elasticnet": 7.2975,
+            "pooled_interaction_ridge": 7.3563
           }
         },
         {
@@ -26653,6 +28297,13 @@
             "within_track_ridge": 9.8064,
             "pooled_interaction_elasticnet": 9.5006,
             "pooled_interaction_ridge": 9.1629
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 8.0,
+            "within_track_elasticnet": 9.7792,
+            "within_track_ridge": 9.7025,
+            "pooled_interaction_elasticnet": 9.0153,
+            "pooled_interaction_ridge": 9.1256
           }
         },
         {
@@ -26692,6 +28343,13 @@
             "within_track_ridge": 10.5829,
             "pooled_interaction_elasticnet": 10.7707,
             "pooled_interaction_ridge": 10.8616
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 14.0,
+            "within_track_elasticnet": 10.8752,
+            "within_track_ridge": 10.8555,
+            "pooled_interaction_elasticnet": 12.6568,
+            "pooled_interaction_ridge": 12.0157
           }
         },
         {
@@ -26731,6 +28389,13 @@
             "within_track_ridge": 9.4967,
             "pooled_interaction_elasticnet": 8.9138,
             "pooled_interaction_ridge": 8.4883
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 3.0,
+            "within_track_elasticnet": 8.938,
+            "within_track_ridge": 9.1397,
+            "pooled_interaction_elasticnet": 6.2012,
+            "pooled_interaction_ridge": 6.3917
           }
         },
         {
@@ -26770,6 +28435,13 @@
             "within_track_ridge": 9.6277,
             "pooled_interaction_elasticnet": 8.8358,
             "pooled_interaction_ridge": 8.501
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 4.0,
+            "within_track_elasticnet": 9.1161,
+            "within_track_ridge": 9.3482,
+            "pooled_interaction_elasticnet": 6.8119,
+            "pooled_interaction_ridge": 6.8452
           }
         },
         {
@@ -26809,6 +28481,13 @@
             "within_track_ridge": 11.0657,
             "pooled_interaction_elasticnet": 11.3289,
             "pooled_interaction_ridge": 11.3541
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 18.0,
+            "within_track_elasticnet": 11.6975,
+            "within_track_ridge": 11.5306,
+            "pooled_interaction_elasticnet": 14.4404,
+            "pooled_interaction_ridge": 13.8705
           }
         },
         {
@@ -26848,6 +28527,13 @@
             "within_track_ridge": 10.4468,
             "pooled_interaction_elasticnet": 10.7811,
             "pooled_interaction_ridge": 10.8406
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 12.0,
+            "within_track_elasticnet": 10.6541,
+            "within_track_ridge": 10.5632,
+            "pooled_interaction_elasticnet": 11.6459,
+            "pooled_interaction_ridge": 11.1712
           }
         },
         {
@@ -26887,6 +28573,13 @@
             "within_track_ridge": 11.2902,
             "pooled_interaction_elasticnet": 12.3768,
             "pooled_interaction_ridge": 12.9271
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 11.0,
+            "within_track_elasticnet": 11.3685,
+            "within_track_ridge": 11.2669,
+            "pooled_interaction_elasticnet": 11.5698,
+            "pooled_interaction_ridge": 12.0864
           }
         },
         {
@@ -26926,6 +28619,13 @@
             "within_track_ridge": 9.684,
             "pooled_interaction_elasticnet": 8.4456,
             "pooled_interaction_ridge": 7.9923
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 1.0,
+            "within_track_elasticnet": 8.8903,
+            "within_track_ridge": 9.1827,
+            "pooled_interaction_elasticnet": 4.7896,
+            "pooled_interaction_ridge": 5.1992
           }
         },
         {
@@ -26965,6 +28665,13 @@
             "within_track_ridge": 12.1946,
             "pooled_interaction_elasticnet": 13.2849,
             "pooled_interaction_ridge": 14.1172
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 17.0,
+            "within_track_elasticnet": 12.5803,
+            "within_track_ridge": 12.4526,
+            "pooled_interaction_elasticnet": 15.0138,
+            "pooled_interaction_ridge": 15.4857
           }
         }
       ]
@@ -27018,6 +28725,13 @@
             "within_track_ridge": 10.4768,
             "pooled_interaction_elasticnet": 10.4049,
             "pooled_interaction_ridge": 10.4035
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 9.0,
+            "within_track_elasticnet": 10.1036,
+            "within_track_ridge": 10.4226,
+            "pooled_interaction_elasticnet": 9.8088,
+            "pooled_interaction_ridge": 10.1998
           }
         },
         {
@@ -27057,6 +28771,13 @@
             "within_track_ridge": 10.4784,
             "pooled_interaction_elasticnet": 10.7763,
             "pooled_interaction_ridge": 10.7765
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 11.0,
+            "within_track_elasticnet": 11.339,
+            "within_track_ridge": 10.651,
+            "pooled_interaction_elasticnet": 11.0293,
+            "pooled_interaction_ridge": 10.6693
           }
         },
         {
@@ -27092,6 +28813,13 @@
           },
           "racePreds": {
             "fp_pace_baseline": null,
+            "within_track_elasticnet": null,
+            "within_track_ridge": null,
+            "pooled_interaction_elasticnet": null,
+            "pooled_interaction_ridge": null
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": null,
             "within_track_elasticnet": null,
             "within_track_ridge": null,
             "pooled_interaction_elasticnet": null,
@@ -27135,6 +28863,13 @@
             "within_track_ridge": 11.1247,
             "pooled_interaction_elasticnet": 10.8955,
             "pooled_interaction_ridge": 10.8068
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 19.0,
+            "within_track_elasticnet": 15.2252,
+            "within_track_ridge": 12.6933,
+            "pooled_interaction_elasticnet": 15.2228,
+            "pooled_interaction_ridge": 13.6712
           }
         },
         {
@@ -27174,6 +28909,13 @@
             "within_track_ridge": 11.5476,
             "pooled_interaction_elasticnet": 10.7896,
             "pooled_interaction_ridge": 10.5428
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 18.0,
+            "within_track_elasticnet": 14.5072,
+            "within_track_ridge": 12.9779,
+            "pooled_interaction_elasticnet": 14.5803,
+            "pooled_interaction_ridge": 13.5829
           }
         },
         {
@@ -27213,6 +28955,13 @@
             "within_track_ridge": 13.5606,
             "pooled_interaction_elasticnet": 11.7552,
             "pooled_interaction_ridge": 12.0814
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 14.0,
+            "within_track_elasticnet": 12.523,
+            "within_track_ridge": 13.455,
+            "pooled_interaction_elasticnet": 12.4391,
+            "pooled_interaction_ridge": 12.6095
           }
         },
         {
@@ -27252,6 +29001,13 @@
             "within_track_ridge": 9.4805,
             "pooled_interaction_elasticnet": 9.7573,
             "pooled_interaction_ridge": 10.5741
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 6.0,
+            "within_track_elasticnet": 7.7151,
+            "within_track_ridge": 8.8383,
+            "pooled_interaction_elasticnet": 8.243,
+            "pooled_interaction_ridge": 9.8304
           }
         },
         {
@@ -27291,6 +29047,13 @@
             "within_track_ridge": 9.8591,
             "pooled_interaction_elasticnet": 10.3456,
             "pooled_interaction_ridge": 10.1112
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 10.0,
+            "within_track_elasticnet": 10.6768,
+            "within_track_ridge": 9.9605,
+            "pooled_interaction_elasticnet": 10.3204,
+            "pooled_interaction_ridge": 9.4407
           }
         },
         {
@@ -27330,6 +29093,13 @@
             "within_track_ridge": 8.1839,
             "pooled_interaction_elasticnet": 8.895,
             "pooled_interaction_ridge": 8.5265
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 4.0,
+            "within_track_elasticnet": 6.747,
+            "within_track_ridge": 7.4717,
+            "pooled_interaction_elasticnet": 6.9338,
+            "pooled_interaction_ridge": 6.5173
           }
         },
         {
@@ -27369,6 +29139,13 @@
             "within_track_ridge": 11.3403,
             "pooled_interaction_elasticnet": 11.488,
             "pooled_interaction_ridge": 11.5407
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 13.0,
+            "within_track_elasticnet": 12.6478,
+            "within_track_ridge": 11.731,
+            "pooled_interaction_elasticnet": 12.2132,
+            "pooled_interaction_ridge": 11.7637
           }
         },
         {
@@ -27408,6 +29185,13 @@
             "within_track_ridge": 7.8535,
             "pooled_interaction_elasticnet": 8.3543,
             "pooled_interaction_ridge": 8.0481
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 1.0,
+            "within_track_elasticnet": 5.0646,
+            "within_track_ridge": 6.645,
+            "pooled_interaction_elasticnet": 5.0078,
+            "pooled_interaction_ridge": 5.3628
           }
         },
         {
@@ -27447,6 +29231,13 @@
             "within_track_ridge": 11.9629,
             "pooled_interaction_elasticnet": 11.1203,
             "pooled_interaction_ridge": 11.2137
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 15.0,
+            "within_track_elasticnet": 12.9247,
+            "within_track_ridge": 12.5037,
+            "pooled_interaction_elasticnet": 12.9809,
+            "pooled_interaction_ridge": 12.3495
           }
         },
         {
@@ -27486,6 +29277,13 @@
             "within_track_ridge": 12.183,
             "pooled_interaction_elasticnet": 10.5622,
             "pooled_interaction_ridge": 10.8509
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 8.0,
+            "within_track_elasticnet": 8.9423,
+            "within_track_ridge": 11.1148,
+            "pooled_interaction_elasticnet": 8.8959,
+            "pooled_interaction_ridge": 9.368
           }
         },
         {
@@ -27525,6 +29323,13 @@
             "within_track_ridge": 7.6622,
             "pooled_interaction_elasticnet": 8.4013,
             "pooled_interaction_ridge": 8.012
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 2.0,
+            "within_track_elasticnet": 5.6929,
+            "within_track_ridge": 6.7073,
+            "pooled_interaction_elasticnet": 5.5828,
+            "pooled_interaction_ridge": 5.4978
           }
         },
         {
@@ -27564,6 +29369,13 @@
             "within_track_ridge": 11.0489,
             "pooled_interaction_elasticnet": 10.9684,
             "pooled_interaction_ridge": 10.9523
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 12.0,
+            "within_track_elasticnet": 11.8623,
+            "within_track_ridge": 11.2605,
+            "pooled_interaction_elasticnet": 11.6168,
+            "pooled_interaction_ridge": 10.7818
           }
         },
         {
@@ -27603,6 +29415,13 @@
             "within_track_ridge": 7.2815,
             "pooled_interaction_elasticnet": 7.2023,
             "pooled_interaction_ridge": 6.8994
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 3.0,
+            "within_track_elasticnet": 5.3493,
+            "within_track_ridge": 6.5002,
+            "pooled_interaction_elasticnet": 5.5585,
+            "pooled_interaction_ridge": 5.7443
           }
         },
         {
@@ -27642,6 +29461,13 @@
             "within_track_ridge": 7.8707,
             "pooled_interaction_elasticnet": 8.6649,
             "pooled_interaction_ridge": 8.2589
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 5.0,
+            "within_track_elasticnet": 7.0204,
+            "within_track_ridge": 7.2164,
+            "pooled_interaction_elasticnet": 7.298,
+            "pooled_interaction_ridge": 6.2051
           }
         },
         {
@@ -27681,6 +29507,13 @@
             "within_track_ridge": 10.6202,
             "pooled_interaction_elasticnet": 10.8279,
             "pooled_interaction_ridge": 10.5417
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 17.0,
+            "within_track_elasticnet": 14.3537,
+            "within_track_ridge": 11.9413,
+            "pooled_interaction_elasticnet": 14.1291,
+            "pooled_interaction_ridge": 12.812
           }
         },
         {
@@ -27720,6 +29553,13 @@
             "within_track_ridge": 11.5677,
             "pooled_interaction_elasticnet": 11.0446,
             "pooled_interaction_ridge": 11.0379
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 16.0,
+            "within_track_elasticnet": 13.5884,
+            "within_track_ridge": 12.5019,
+            "pooled_interaction_elasticnet": 13.5288,
+            "pooled_interaction_ridge": 12.9784
           }
         },
         {
@@ -27759,6 +29599,13 @@
             "within_track_ridge": 9.2205,
             "pooled_interaction_elasticnet": 9.2221,
             "pooled_interaction_ridge": 9.1333
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 7.0,
+            "within_track_elasticnet": 8.0388,
+            "within_track_ridge": 8.7274,
+            "pooled_interaction_elasticnet": 8.4394,
+            "pooled_interaction_ridge": 7.7703
           }
         },
         {
@@ -27798,6 +29645,13 @@
             "within_track_ridge": 16.0764,
             "pooled_interaction_elasticnet": 15.3627,
             "pooled_interaction_ridge": 16.4192
+          },
+          "racePostQualiPreds": {
+            "quali_grid_baseline": 20.0,
+            "within_track_elasticnet": 17.6195,
+            "within_track_ridge": 16.6808,
+            "pooled_interaction_elasticnet": 17.0019,
+            "pooled_interaction_ridge": 17.1187
           }
         }
       ]
@@ -27906,6 +29760,58 @@
         "top3_hits": 0.5,
         "top10_hits": 0.7333,
         "p1_hit": 0.25
+      }
+    ],
+    "racePostQualiSummary": [
+      {
+        "model": "quali_grid_baseline",
+        "mae": 3.0583,
+        "spearman_rho": 0.7148,
+        "kendall_tau": 0.5632,
+        "mean_pos_error": 3.075,
+        "top3_hits": 0.6111,
+        "top10_hits": 0.825,
+        "p1_hit": 0.5833
+      },
+      {
+        "model": "pooled_interaction_elasticnet",
+        "mae": 3.176,
+        "spearman_rho": 0.6975,
+        "kendall_tau": 0.5482,
+        "mean_pos_error": 3.1667,
+        "top3_hits": 0.6111,
+        "top10_hits": 0.8333,
+        "p1_hit": 0.5
+      },
+      {
+        "model": "within_track_elasticnet",
+        "mae": 3.2854,
+        "spearman_rho": 0.6759,
+        "kendall_tau": 0.5263,
+        "mean_pos_error": 3.3167,
+        "top3_hits": 0.6389,
+        "top10_hits": 0.825,
+        "p1_hit": 0.5
+      },
+      {
+        "model": "within_track_ridge",
+        "mae": 3.4765,
+        "spearman_rho": 0.6407,
+        "kendall_tau": 0.4877,
+        "mean_pos_error": 3.5167,
+        "top3_hits": 0.5833,
+        "top10_hits": 0.825,
+        "p1_hit": 0.3333
+      },
+      {
+        "model": "pooled_interaction_ridge",
+        "mae": 3.5423,
+        "spearman_rho": 0.6361,
+        "kendall_tau": 0.5018,
+        "mean_pos_error": 3.5,
+        "top3_hits": 0.5833,
+        "top10_hits": 0.7917,
+        "p1_hit": 0.3333
       }
     ],
     "qualiPerWeekend": [
@@ -29471,6 +31377,788 @@
         "year": 2024,
         "circuit_key": "monza"
       }
+    ],
+    "racePostQualiPerWeekend": [
+      {
+        "mae": 3.5,
+        "spearman_rho": 0.6195,
+        "kendall_tau": 0.4947,
+        "mean_pos_error": 3.5,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "quali_grid_baseline",
+        "year": 2022,
+        "circuit_key": "austria"
+      },
+      {
+        "mae": 4.4,
+        "spearman_rho": 0.3895,
+        "kendall_tau": 0.3368,
+        "mean_pos_error": 4.4,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.7,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "quali_grid_baseline",
+        "year": 2022,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.6,
+        "spearman_rho": 0.8346,
+        "kendall_tau": 0.6737,
+        "mean_pos_error": 2.6,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "quali_grid_baseline",
+        "year": 2022,
+        "circuit_key": "monaco"
+      },
+      {
+        "mae": 2.6,
+        "spearman_rho": 0.7774,
+        "kendall_tau": 0.6211,
+        "mean_pos_error": 2.6,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "quali_grid_baseline",
+        "year": 2022,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 4.3,
+        "spearman_rho": 0.5173,
+        "kendall_tau": 0.3053,
+        "mean_pos_error": 4.3,
+        "top3_hits": 0.3333,
+        "top10_hits": 0.7,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "quali_grid_baseline",
+        "year": 2022,
+        "circuit_key": "silverstone"
+      },
+      {
+        "mae": 3.4226,
+        "spearman_rho": 0.5699,
+        "kendall_tau": 0.5053,
+        "mean_pos_error": 3.6,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "within_track_ridge",
+        "year": 2022,
+        "circuit_key": "austria"
+      },
+      {
+        "mae": 4.1299,
+        "spearman_rho": 0.3489,
+        "kendall_tau": 0.3368,
+        "mean_pos_error": 4.6,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.7,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_ridge",
+        "year": 2022,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.7514,
+        "spearman_rho": 0.7789,
+        "kendall_tau": 0.6105,
+        "mean_pos_error": 2.8,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_ridge",
+        "year": 2022,
+        "circuit_key": "monaco"
+      },
+      {
+        "mae": 2.6208,
+        "spearman_rho": 0.7519,
+        "kendall_tau": 0.5895,
+        "mean_pos_error": 2.8,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_ridge",
+        "year": 2022,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 4.1952,
+        "spearman_rho": 0.4556,
+        "kendall_tau": 0.2421,
+        "mean_pos_error": 4.6,
+        "top3_hits": 0.3333,
+        "top10_hits": 0.7,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_ridge",
+        "year": 2022,
+        "circuit_key": "silverstone"
+      },
+      {
+        "mae": 3.1901,
+        "spearman_rho": 0.5985,
+        "kendall_tau": 0.4842,
+        "mean_pos_error": 3.5,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "within_track_elasticnet",
+        "year": 2022,
+        "circuit_key": "austria"
+      },
+      {
+        "mae": 4.1508,
+        "spearman_rho": 0.394,
+        "kendall_tau": 0.3895,
+        "mean_pos_error": 4.3,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.7,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_elasticnet",
+        "year": 2022,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.5252,
+        "spearman_rho": 0.8135,
+        "kendall_tau": 0.6421,
+        "mean_pos_error": 2.6,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_elasticnet",
+        "year": 2022,
+        "circuit_key": "monaco"
+      },
+      {
+        "mae": 2.5881,
+        "spearman_rho": 0.7519,
+        "kendall_tau": 0.5895,
+        "mean_pos_error": 2.8,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_elasticnet",
+        "year": 2022,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 4.1124,
+        "spearman_rho": 0.4692,
+        "kendall_tau": 0.2632,
+        "mean_pos_error": 4.5,
+        "top3_hits": 0.3333,
+        "top10_hits": 0.7,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "within_track_elasticnet",
+        "year": 2022,
+        "circuit_key": "silverstone"
+      },
+      {
+        "mae": 3.5206,
+        "spearman_rho": 0.5639,
+        "kendall_tau": 0.4947,
+        "mean_pos_error": 3.7,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.7,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_ridge",
+        "year": 2022,
+        "circuit_key": "austria"
+      },
+      {
+        "mae": 4.4322,
+        "spearman_rho": 0.3624,
+        "kendall_tau": 0.3263,
+        "mean_pos_error": 4.7,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.7,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_ridge",
+        "year": 2022,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.815,
+        "spearman_rho": 0.8015,
+        "kendall_tau": 0.6316,
+        "mean_pos_error": 2.6,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_ridge",
+        "year": 2022,
+        "circuit_key": "monaco"
+      },
+      {
+        "mae": 2.4811,
+        "spearman_rho": 0.7744,
+        "kendall_tau": 0.6105,
+        "mean_pos_error": 2.7,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_ridge",
+        "year": 2022,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 4.4718,
+        "spearman_rho": 0.3955,
+        "kendall_tau": 0.2632,
+        "mean_pos_error": 5.0,
+        "top3_hits": 0.0,
+        "top10_hits": 0.7,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_ridge",
+        "year": 2022,
+        "circuit_key": "silverstone"
+      },
+      {
+        "mae": 3.1926,
+        "spearman_rho": 0.5985,
+        "kendall_tau": 0.4842,
+        "mean_pos_error": 3.5,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_elasticnet",
+        "year": 2022,
+        "circuit_key": "austria"
+      },
+      {
+        "mae": 4.3443,
+        "spearman_rho": 0.3714,
+        "kendall_tau": 0.3474,
+        "mean_pos_error": 4.5,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.7,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_elasticnet",
+        "year": 2022,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.5154,
+        "spearman_rho": 0.818,
+        "kendall_tau": 0.6526,
+        "mean_pos_error": 2.6,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_elasticnet",
+        "year": 2022,
+        "circuit_key": "monaco"
+      },
+      {
+        "mae": 2.4064,
+        "spearman_rho": 0.7835,
+        "kendall_tau": 0.6316,
+        "mean_pos_error": 2.5,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_elasticnet",
+        "year": 2022,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 4.1968,
+        "spearman_rho": 0.4797,
+        "kendall_tau": 0.2947,
+        "mean_pos_error": 4.4,
+        "top3_hits": 0.3333,
+        "top10_hits": 0.7,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_elasticnet",
+        "year": 2022,
+        "circuit_key": "silverstone"
+      },
+      {
+        "mae": 3.2,
+        "spearman_rho": 0.6842,
+        "kendall_tau": 0.5474,
+        "mean_pos_error": 3.2,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "quali_grid_baseline",
+        "year": 2023,
+        "circuit_key": "austria"
+      },
+      {
+        "mae": 4.2,
+        "spearman_rho": 0.5098,
+        "kendall_tau": 0.3895,
+        "mean_pos_error": 4.2,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.7,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "quali_grid_baseline",
+        "year": 2023,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.3,
+        "spearman_rho": 0.8617,
+        "kendall_tau": 0.6842,
+        "mean_pos_error": 2.3,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "quali_grid_baseline",
+        "year": 2023,
+        "circuit_key": "monaco"
+      },
+      {
+        "mae": 2.4,
+        "spearman_rho": 0.8556,
+        "kendall_tau": 0.7053,
+        "mean_pos_error": 2.4,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "quali_grid_baseline",
+        "year": 2023,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 2.8,
+        "spearman_rho": 0.7639,
+        "kendall_tau": 0.6,
+        "mean_pos_error": 3.0,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "quali_grid_baseline",
+        "year": 2023,
+        "circuit_key": "silverstone"
+      },
+      {
+        "mae": 3.491,
+        "spearman_rho": 0.5083,
+        "kendall_tau": 0.3474,
+        "mean_pos_error": 4.3,
+        "top3_hits": 0.3333,
+        "top10_hits": 0.9,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "within_track_ridge",
+        "year": 2023,
+        "circuit_key": "austria"
+      },
+      {
+        "mae": 4.6895,
+        "spearman_rho": 0.2797,
+        "kendall_tau": 0.2105,
+        "mean_pos_error": 5.5,
+        "top3_hits": 0.3333,
+        "top10_hits": 0.6,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "within_track_ridge",
+        "year": 2023,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.8299,
+        "spearman_rho": 0.8436,
+        "kendall_tau": 0.6421,
+        "mean_pos_error": 2.5,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_ridge",
+        "year": 2023,
+        "circuit_key": "monaco"
+      },
+      {
+        "mae": 2.9891,
+        "spearman_rho": 0.7489,
+        "kendall_tau": 0.5474,
+        "mean_pos_error": 3.2,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "within_track_ridge",
+        "year": 2023,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 3.3161,
+        "spearman_rho": 0.7714,
+        "kendall_tau": 0.5895,
+        "mean_pos_error": 2.8,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_ridge",
+        "year": 2023,
+        "circuit_key": "silverstone"
+      },
+      {
+        "mae": 3.1879,
+        "spearman_rho": 0.6526,
+        "kendall_tau": 0.4842,
+        "mean_pos_error": 3.8,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "within_track_elasticnet",
+        "year": 2023,
+        "circuit_key": "austria"
+      },
+      {
+        "mae": 4.5114,
+        "spearman_rho": 0.3429,
+        "kendall_tau": 0.2526,
+        "mean_pos_error": 5.2,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.6,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "within_track_elasticnet",
+        "year": 2023,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.6278,
+        "spearman_rho": 0.8662,
+        "kendall_tau": 0.6842,
+        "mean_pos_error": 2.3,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "within_track_elasticnet",
+        "year": 2023,
+        "circuit_key": "monaco"
+      },
+      {
+        "mae": 2.4505,
+        "spearman_rho": 0.8256,
+        "kendall_tau": 0.6632,
+        "mean_pos_error": 2.6,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_elasticnet",
+        "year": 2023,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 3.4662,
+        "spearman_rho": 0.6767,
+        "kendall_tau": 0.5053,
+        "mean_pos_error": 3.5,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_elasticnet",
+        "year": 2023,
+        "circuit_key": "silverstone"
+      },
+      {
+        "mae": 4.4942,
+        "spearman_rho": 0.3293,
+        "kendall_tau": 0.2632,
+        "mean_pos_error": 5.1,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.7,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_ridge",
+        "year": 2023,
+        "circuit_key": "austria"
+      },
+      {
+        "mae": 4.2268,
+        "spearman_rho": 0.5068,
+        "kendall_tau": 0.3684,
+        "mean_pos_error": 4.4,
+        "top3_hits": 1.0,
+        "top10_hits": 0.7,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_ridge",
+        "year": 2023,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 3.4803,
+        "spearman_rho": 0.7639,
+        "kendall_tau": 0.6105,
+        "mean_pos_error": 2.8,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_ridge",
+        "year": 2023,
+        "circuit_key": "monaco"
+      },
+      {
+        "mae": 2.7968,
+        "spearman_rho": 0.8301,
+        "kendall_tau": 0.6632,
+        "mean_pos_error": 2.7,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_ridge",
+        "year": 2023,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 4.0483,
+        "spearman_rho": 0.597,
+        "kendall_tau": 0.4421,
+        "mean_pos_error": 3.8,
+        "top3_hits": 0.3333,
+        "top10_hits": 0.8,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_ridge",
+        "year": 2023,
+        "circuit_key": "silverstone"
+      },
+      {
+        "mae": 3.2459,
+        "spearman_rho": 0.6466,
+        "kendall_tau": 0.5053,
+        "mean_pos_error": 3.7,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_elasticnet",
+        "year": 2023,
+        "circuit_key": "austria"
+      },
+      {
+        "mae": 4.1672,
+        "spearman_rho": 0.5038,
+        "kendall_tau": 0.3684,
+        "mean_pos_error": 4.2,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.7,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_elasticnet",
+        "year": 2023,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.7177,
+        "spearman_rho": 0.8632,
+        "kendall_tau": 0.6947,
+        "mean_pos_error": 2.2,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_elasticnet",
+        "year": 2023,
+        "circuit_key": "monaco"
+      },
+      {
+        "mae": 2.4809,
+        "spearman_rho": 0.8436,
+        "kendall_tau": 0.6842,
+        "mean_pos_error": 2.5,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_elasticnet",
+        "year": 2023,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 3.4839,
+        "spearman_rho": 0.7188,
+        "kendall_tau": 0.5368,
+        "mean_pos_error": 3.3,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_elasticnet",
+        "year": 2023,
+        "circuit_key": "silverstone"
+      },
+      {
+        "mae": 2.3,
+        "spearman_rho": 0.8857,
+        "kendall_tau": 0.6842,
+        "mean_pos_error": 2.3,
+        "top3_hits": 0.3333,
+        "top10_hits": 0.9,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "quali_grid_baseline",
+        "year": 2024,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.1,
+        "spearman_rho": 0.8782,
+        "kendall_tau": 0.7158,
+        "mean_pos_error": 2.1,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "quali_grid_baseline",
+        "year": 2024,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 4.0972,
+        "spearman_rho": 0.8346,
+        "kendall_tau": 0.6316,
+        "mean_pos_error": 2.7,
+        "top3_hits": 0.6667,
+        "top10_hits": 1.0,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_ridge",
+        "year": 2024,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 3.1852,
+        "spearman_rho": 0.797,
+        "kendall_tau": 0.6,
+        "mean_pos_error": 2.8,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.8,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_ridge",
+        "year": 2024,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 4.0301,
+        "spearman_rho": 0.8571,
+        "kendall_tau": 0.6632,
+        "mean_pos_error": 2.4,
+        "top3_hits": 0.6667,
+        "top10_hits": 1.0,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "within_track_elasticnet",
+        "year": 2024,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.5848,
+        "spearman_rho": 0.8632,
+        "kendall_tau": 0.6947,
+        "mean_pos_error": 2.3,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "within_track_elasticnet",
+        "year": 2024,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 2.8444,
+        "spearman_rho": 0.8677,
+        "kendall_tau": 0.6632,
+        "mean_pos_error": 2.2,
+        "top3_hits": 0.3333,
+        "top10_hits": 0.9,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_ridge",
+        "year": 2024,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.8961,
+        "spearman_rho": 0.8406,
+        "kendall_tau": 0.6842,
+        "mean_pos_error": 2.3,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_ridge",
+        "year": 2024,
+        "circuit_key": "monza"
+      },
+      {
+        "mae": 2.6987,
+        "spearman_rho": 0.8722,
+        "kendall_tau": 0.6737,
+        "mean_pos_error": 2.4,
+        "top3_hits": 0.3333,
+        "top10_hits": 0.9,
+        "p1_hit": 1.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_elasticnet",
+        "year": 2024,
+        "circuit_key": "bahrain"
+      },
+      {
+        "mae": 2.6617,
+        "spearman_rho": 0.8707,
+        "kendall_tau": 0.7053,
+        "mean_pos_error": 2.2,
+        "top3_hits": 0.6667,
+        "top10_hits": 0.9,
+        "p1_hit": 0.0,
+        "n_drivers": 20.0,
+        "model": "pooled_interaction_elasticnet",
+        "year": 2024,
+        "circuit_key": "monza"
+      }
     ]
   },
   "weights": {
@@ -29813,6 +32501,143 @@
         "global_fallback": 0.1864
       }
     ],
+    "withinTrackRacePostQualiRidge": [
+      {
+        "feature": "best_lap_delta",
+        "austria": -0.018,
+        "bahrain": 0.2088,
+        "monaco": 0.3143,
+        "monza": 0.486,
+        "silverstone": 0.0851,
+        "global_fallback": -0.8152
+      },
+      {
+        "feature": "fast_corner_delta",
+        "austria": 0.3718,
+        "bahrain": 0.168,
+        "monaco": -0.2728,
+        "monza": -0.1176,
+        "silverstone": 0.2252,
+        "global_fallback": 1.1137
+      },
+      {
+        "feature": "long_run_consistency_delta",
+        "austria": -0.2985,
+        "bahrain": 0.2028,
+        "monaco": 1.0491,
+        "monza": -0.265,
+        "silverstone": 0.6231,
+        "global_fallback": 0.4204
+      },
+      {
+        "feature": "long_run_pace_delta",
+        "austria": 0.5696,
+        "bahrain": 0.5691,
+        "monaco": -0.9639,
+        "monza": 0.5869,
+        "silverstone": 0.6961,
+        "global_fallback": 0.3586
+      },
+      {
+        "feature": "medium_corner_delta",
+        "austria": 0.057,
+        "bahrain": -0.0348,
+        "monaco": 0.6801,
+        "monza": -0.0392,
+        "silverstone": -0.0383,
+        "global_fallback": -0.4634
+      },
+      {
+        "feature": "quali_pace_delta",
+        "austria": 0.0766,
+        "bahrain": 0.2118,
+        "monaco": 0.3143,
+        "monza": 0.4028,
+        "silverstone": 0.3535,
+        "global_fallback": 0.6029
+      },
+      {
+        "feature": "quali_position",
+        "austria": 0.9947,
+        "bahrain": 0.7475,
+        "monaco": 4.844,
+        "monza": 1.0087,
+        "silverstone": 1.1669,
+        "global_fallback": 3.4356
+      },
+      {
+        "feature": "quali_time_delta",
+        "austria": 1.0577,
+        "bahrain": 0.565,
+        "monaco": -0.9633,
+        "monza": 0.903,
+        "silverstone": 0.5899,
+        "global_fallback": 0.2179
+      },
+      {
+        "feature": "s1_delta",
+        "austria": -0.5293,
+        "bahrain": 0.1399,
+        "monaco": 1.033,
+        "monza": 0.1203,
+        "silverstone": -0.078,
+        "global_fallback": 0.0628
+      },
+      {
+        "feature": "s2_delta",
+        "austria": 0.1657,
+        "bahrain": 0.2239,
+        "monaco": -2.2334,
+        "monza": 0.3849,
+        "silverstone": 0.0734,
+        "global_fallback": -0.1789
+      },
+      {
+        "feature": "s3_delta",
+        "austria": 0.0463,
+        "bahrain": 0.4884,
+        "monaco": 1.6734,
+        "monza": 0.4912,
+        "silverstone": 0.4581,
+        "global_fallback": 0.9829
+      },
+      {
+        "feature": "slow_corner_delta",
+        "austria": -0.0734,
+        "bahrain": 0.1239,
+        "monaco": -0.5346,
+        "monza": -0.0822,
+        "silverstone": 0.2101,
+        "global_fallback": 0.6779
+      },
+      {
+        "feature": "speed_trap_delta",
+        "austria": -0.0881,
+        "bahrain": 0.1892,
+        "monaco": 1.6255,
+        "monza": 0.0335,
+        "silverstone": -0.193,
+        "global_fallback": -0.0623
+      },
+      {
+        "feature": "tire_deg_slope_delta",
+        "austria": -0.2458,
+        "bahrain": 0.0992,
+        "monaco": -0.5984,
+        "monza": -0.0656,
+        "silverstone": 0.0486,
+        "global_fallback": -0.2807
+      },
+      {
+        "feature": "top_speed_delta",
+        "austria": 0.4373,
+        "bahrain": 0.2817,
+        "monaco": -0.9164,
+        "monza": 0.0646,
+        "silverstone": -0.0568,
+        "global_fallback": 0.3054
+      }
+    ],
     "pooledQualiRidge": [
       {
         "feature": "s2_delta",
@@ -30043,6 +32868,96 @@
         "coef": -0.0396
       }
     ],
+    "pooledRacePostQualiRidge": [
+      {
+        "feature": "quali_position",
+        "coef": 2.0876
+      },
+      {
+        "feature": "quali_time_delta",
+        "coef": 0.8844
+      },
+      {
+        "feature": "fast_corner_delta",
+        "coef": 0.5964
+      },
+      {
+        "feature": "s3_delta",
+        "coef": 0.5785
+      },
+      {
+        "feature": "long_run_pace_delta",
+        "coef": 0.5697
+      },
+      {
+        "feature": "long_run_consistency_delta",
+        "coef": 0.3595
+      },
+      {
+        "feature": "pct_slow_corners__x__slow_corner_delta",
+        "coef": -0.3282
+      },
+      {
+        "feature": "slow_corner_delta",
+        "coef": 0.325
+      },
+      {
+        "feature": "quali_pace_delta",
+        "coef": 0.3106
+      },
+      {
+        "feature": "top_speed_delta",
+        "coef": 0.3063
+      },
+      {
+        "feature": "corners_per_km__x__long_run_pace_delta",
+        "coef": -0.206
+      },
+      {
+        "feature": "pct_fast_corners__x__fast_corner_delta",
+        "coef": 0.1735
+      },
+      {
+        "feature": "tire_deg_slope_delta",
+        "coef": -0.1565
+      },
+      {
+        "feature": "straight_fraction__x__top_speed_delta",
+        "coef": -0.1357
+      },
+      {
+        "feature": "pct_fast_corners__x__tire_deg_slope_delta",
+        "coef": 0.0969
+      },
+      {
+        "feature": "pct_slow_corners__x__quali_position",
+        "coef": 0.0493
+      },
+      {
+        "feature": "best_lap_delta",
+        "coef": -0.0463
+      },
+      {
+        "feature": "s2_delta",
+        "coef": -0.0454
+      },
+      {
+        "feature": "medium_corner_delta",
+        "coef": -0.0406
+      },
+      {
+        "feature": "speed_trap_delta",
+        "coef": 0.034
+      },
+      {
+        "feature": "corners_per_km__x__quali_position",
+        "coef": 0.0267
+      },
+      {
+        "feature": "s1_delta",
+        "coef": -0.02
+      }
+    ],
     "pooledEffectiveByCircuit": {
       "bahrain": {
         "full_throttle_pct_delta": 1.0764,
@@ -30067,10 +32982,10 @@
         "theoretical_best_delta": 0.166,
         "best_lap_delta": 0.1191,
         "speed_trap_delta": -0.026,
-        "slow_corner_delta": -0.0226,
-        "medium_corner_delta": -0.0066,
+        "slow_corner_delta": -0.0117,
         "top_speed_delta": 0.0047,
-        "fast_corner_delta": -0.0031
+        "fast_corner_delta": -0.0021,
+        "medium_corner_delta": -0.0005
       },
       "austria": {
         "full_throttle_pct_delta": 1.0764,

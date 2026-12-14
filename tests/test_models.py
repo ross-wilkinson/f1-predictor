@@ -151,3 +151,13 @@ def test_loyo_backtest_beats_simple_pace_baseline():
     assert summary.loc["within_track_ridge", "spearman_rho"] > summary.loc["fp_pace_baseline", "spearman_rho"]
     assert summary.loc["pooled_interaction_ridge", "spearman_rho"] > summary.loc["fp_pace_baseline", "spearman_rho"]
     assert summary.loc["pooled_interaction_ridge", "spearman_rho"] > 0.90
+
+
+def test_post_quali_race_mode_loyo_and_models():
+    df = _make_synthetic_f1_dataset()
+    bt = evaluate_models_loyo(df, target_kind="race_post_quali", min_circuit_samples=20)
+    summary = bt.summary_table.set_index("model")
+    assert "quali_grid_baseline" in summary.index
+    assert "within_track_ridge" in summary.index
+    assert "pooled_interaction_ridge" in summary.index
+    assert summary.loc["pooled_interaction_ridge", "spearman_rho"] > 0.70

@@ -229,3 +229,32 @@ def test_cross_era_normalization_and_missing_session_aggregation():
     ).set_index("Driver")
     assert agg.loc["VER", "quali_pace_delta"] == pytest.approx(-0.3)
     assert agg.loc["VER", "sessions_used"] == "FP1,FP2"
+
+
+def test_bounded_corner_windows_prevent_chicane_overlap_and_capture_shifted_apex():
+    # Two tight chicane corners 55m apart (would overlap with fixed ±50m!) + a wide sweeper
+    corners_df = pd.DataFrame(
+        {
+            "CornerId": ["1", "2", "3"],
+            "Number": [1, 2, 3],
+            "Letter": ["", "", ""],
+            "Distance": [900.0, 955.0, 2200.0],
+            "Angle": [90.0, -90.0, 45.0],
+            "X": [0.0, 1.0, 2.0],
+            "Y": [0.0, 1.0, 2.0],
+        }
+    )
+    # Driver A takes an early apex at T3 (2155m, 192 km/h); Driver B takes a late apex (2245m, 188 km/h)
+    driver_tel = {
+        "VER": [_make_lap_telemetry({900: 85, 955: 105, 2155: 192}, straight_speed=320)],
+        "LEC": [_make_lap_telemetry({900: 82, 955: 102, 2245: 188}, straight_speed=320)],
+    }
+    res = extract_corner_and_speed_features(corners_df, driver_tel, track_length_m=5000.0)
+    cat = res.corner_catalog.sort_values("Distance").reset_index(drop=True)
+    # Tight chicane corners must NOT overlap
+    assert float(cat.loc[0, "exit_distance_m"]) <= float(cat.loc[1, "entry_distance_m"])
+    # Both VER (early apex) and LEC (late apex) must have their true T3 minimum captured (<200 km/h)
+    df = res.driver_features.set_index("Driver")
+    assert df.loc["VER", "medium_corner_speed_kmh"] < 200.0
+    assert df.loc["LEC", "medium_corner_speed_kmh"] < 200.0
+    assert df.loc["VER", "medium_corner_delta"] > df.loc["LEC", "medium_corner_delta"]

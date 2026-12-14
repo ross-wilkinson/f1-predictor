@@ -3,8 +3,10 @@ __pycache__/
 *.pyc
 .pytest_cache/
 data/cache*/
+data/openf1_cache/
 *.egg-info/
 dist/
 build/
 web/node_modules/
 web/dist/
+web/.visual_checks/

@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 import requests
+
+from f1_predictor.config import PATHS
 
 logger = logging.getLogger(__name__)
 
@@ -25,17 +30,33 @@ class OpenF1Client:
     def __init__(
         self,
         base_url: str = OPENF1_BASE_URL,
-        timeout: float = 15.0,
-        max_retries: int = 3,
+        timeout: float = 20.0,
+        max_retries: int = 5,
+        min_interval: float = 0.45,
+        cache_dir: Path | str | None = None,
+        use_cache: bool = True,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
         self.max_retries = max_retries
+        self.use_cache = use_cache
+        self.cache_dir = Path(cache_dir) if cache_dir else PATHS.root / "data" / "openf1_cache"
+        if self.use_cache:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._session = requests.Session()
         self._session.headers.update({"Accept": "application/json"})
         self._sessions_cache: dict[int, pd.DataFrame] = {}
-        self._min_interval = 0.22
+        self._min_interval = min_interval
         self._last_req_ts = 0.0
+
+    def _cache_path(self, endpoint: str, params: dict[str, Any] | None, raw_query: str | None) -> Path:
+        key_payload = json.dumps(
+            {"endpoint": endpoint.lstrip("/"), "params": params or {}, "raw_query": raw_query or ""},
+            sort_keys=True,
+        )
+        digest = hashlib.sha256(key_payload.encode("utf-8")).hexdigest()[:24]
+        safe_ep = endpoint.lstrip("/").replace("/", "_")
+        return self.cache_dir / f"{safe_ep}_{digest}.json"
 
     def _get(
         self,
@@ -44,6 +65,16 @@ class OpenF1Client:
         *,
         raw_query: str | None = None,
     ) -> list[dict[str, Any]]:
+        cpath = self._cache_path(endpoint, params, raw_query) if self.use_cache else None
+        if cpath is not None and cpath.exists():
+            try:
+                with open(cpath, "r", encoding="utf-8") as f:
+                    cached = json.load(f)
+                if isinstance(cached, list):
+                    return cached
+            except Exception:
+                pass
+
         url = f"{self.base_url}/{endpoint.lstrip('/')}"
         if raw_query:
             url = f"{url}?{raw_query}"
@@ -56,7 +87,9 @@ class OpenF1Client:
                 self._last_req_ts = time.monotonic()
                 resp = self._session.get(url, params=None if raw_query else params, timeout=self.timeout)
                 if resp.status_code == 429:
-                    wait = 1.2 * (2**attempt)
+                    retry_after = resp.headers.get("Retry-After")
+                    wait = float(retry_after) if retry_after and retry_after.replace(".", "", 1).isdigit() else 1.5 * (2**attempt)
+                    wait = min(wait, 20.0)
                     logger.warning("OpenF1 rate limited (429); retrying in %.1fs", wait)
                     time.sleep(wait)
                     continue
@@ -66,11 +99,17 @@ class OpenF1Client:
                 data = resp.json()
                 if not isinstance(data, list):
                     raise OpenF1Error(f"Unexpected OpenF1 response format from {url}")
+                if cpath is not None:
+                    try:
+                        with open(cpath, "w", encoding="utf-8") as f:
+                            json.dump(data, f)
+                    except Exception:
+                        pass
                 return data
             except Exception as exc:
                 last_exc = exc
                 if attempt < self.max_retries - 1:
-                    time.sleep(0.5 * (2**attempt))
+                    time.sleep(0.8 * (2**attempt))
         raise OpenF1Error(f"OpenF1 GET {url} failed after {self.max_retries} attempts: {last_exc}")
 
     def get_sessions(

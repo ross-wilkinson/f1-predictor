@@ -35,9 +35,21 @@ export function BacktestPage() {
   const [circuitFilter, setCircuitFilter] = useState<string>('all');
 
   const summaryRows =
-    targetMode === 'quali' ? f1Data.backtest.qualiSummary : f1Data.backtest.raceSummary;
+    targetMode === 'quali'
+      ? f1Data.backtest.qualiSummary
+      : targetMode === 'race_post_quali'
+        ? f1Data.backtest.racePostQualiSummary
+        : f1Data.backtest.raceSummary;
   const perWeekendRows =
-    targetMode === 'quali' ? f1Data.backtest.qualiPerWeekend : f1Data.backtest.racePerWeekend;
+    targetMode === 'quali'
+      ? f1Data.backtest.qualiPerWeekend
+      : targetMode === 'race_post_quali'
+        ? f1Data.backtest.racePostQualiPerWeekend
+        : f1Data.backtest.racePerWeekend;
+
+  const effectiveScatterModel: ModelKey = summaryRows.some((r) => r.model === scatterModel)
+    ? scatterModel
+    : (summaryRows[0]?.model ?? 'within_track_elasticnet');
 
   const barData = useMemo(
     () =>
@@ -63,15 +75,21 @@ export function BacktestPage() {
     for (const w of f1Data.weekends) {
       if (circuitFilter !== 'all' && w.circuitKey !== circuitFilter) continue;
       for (const d of w.drivers) {
-        const pred =
-          targetMode === 'quali' ? d.qualiPreds[scatterModel] : d.racePreds[scatterModel];
+        const predMap =
+          targetMode === 'quali'
+            ? d.qualiPreds
+            : targetMode === 'race_post_quali'
+              ? d.racePostQualiPreds
+              : d.racePreds;
+        const pred = predMap?.[effectiveScatterModel] ?? null;
         const actual = targetMode === 'quali' ? d.actualQualiTimeDelta : d.actualRacePos;
+        const maxAbs = targetMode === 'quali' ? 4.5 : 25;
         if (
           pred !== null &&
           actual !== null &&
           Number.isFinite(pred) &&
           Number.isFinite(actual) &&
-          Math.abs(actual) < 25
+          Math.abs(actual) < maxAbs
         ) {
           pts.push({
             x: Number(pred.toFixed(3)),
@@ -84,18 +102,18 @@ export function BacktestPage() {
       }
     }
     return pts;
-  }, [targetMode, scatterModel, circuitFilter]);
+  }, [targetMode, effectiveScatterModel, circuitFilter]);
 
   const filteredWeekendMetrics = useMemo(
     () =>
       perWeekendRows
         .filter(
           (r) =>
-            r.model === scatterModel &&
+            r.model === effectiveScatterModel &&
             (circuitFilter === 'all' || r.circuit_key === circuitFilter)
         )
         .sort((a, b) => b.year - a.year || a.circuit_key.localeCompare(b.circuit_key)),
-    [perWeekendRows, scatterModel, circuitFilter]
+    [perWeekendRows, effectiveScatterModel, circuitFilter]
   );
 
   return (
@@ -118,27 +136,30 @@ export function BacktestPage() {
         <div
           role="radiogroup"
           aria-label="Backtest target"
-          className="inline-flex rounded-full border border-hairline bg-surface-subtle p-1"
+          className="grid w-full grid-cols-3 rounded-full border border-hairline bg-surface-subtle p-1 sm:inline-flex sm:w-auto"
         >
           {(
             [
-              ['quali', 'Qualifying'],
-              ['race', 'Grand Prix Race'],
+              ['quali', 'Qualifying', 'Qualifying'],
+              ['race', 'Race (Pre-Quali)', 'Pre-Q Race'],
+              ['race_post_quali', 'Race (Post-Quali)', 'Post-Q Race'],
             ] as const
-          ).map(([mode, label]) => (
+          ).map(([mode, fullLabel, mobileLabel]) => (
             <button
               key={mode}
               type="button"
               role="radio"
               aria-checked={targetMode === mode}
+              aria-label={fullLabel}
               onClick={() => setTargetMode(mode)}
-              className={`rounded-full px-4 py-1.5 text-[13px] font-semibold transition-colors ${
+              className={`rounded-full px-2.5 py-1.5 text-center text-[12px] font-semibold whitespace-nowrap transition-colors sm:px-4 sm:text-[13px] ${
                 targetMode === mode
                   ? 'bg-accent-fill text-white'
                   : 'text-ink-secondary hover:text-ink-primary'
               }`}
             >
-              {label}
+              <span className="sm:hidden">{mobileLabel}</span>
+              <span className="hidden sm:inline">{fullLabel}</span>
             </button>
           ))}
         </div>
@@ -148,7 +169,13 @@ export function BacktestPage() {
       <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
         <div className="border-b border-hairline px-5 py-3.5">
           <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
-            Aggregate LOYO Benchmark ({targetMode === 'quali' ? 'Qualifying' : 'Grand Prix Race'})
+            Aggregate LOYO Benchmark (
+            {targetMode === 'quali'
+              ? 'Qualifying'
+              : targetMode === 'race_post_quali'
+                ? 'Grand Prix Race — Post-Qualifying'
+                : 'Grand Prix Race — Pre-Qualifying'}
+            )
           </h2>
         </div>
         <div className="overflow-x-auto">
@@ -156,8 +183,12 @@ export function BacktestPage() {
             <thead>
               <tr className="border-b border-hairline bg-surface-subtle/60 text-[11px] font-bold tracking-wider text-ink-tertiary uppercase">
                 <th className="px-4 py-2.5">Model</th>
-                <th className="px-3 py-2.5 text-right">Spearman ρ</th>
-                <th className="px-3 py-2.5 text-right">Kendall τ</th>
+                <th className="px-3 py-2.5 text-right">
+                  Spearman <span className="normal-case">ρ</span>
+                </th>
+                <th className="px-3 py-2.5 text-right">
+                  Kendall <span className="normal-case">τ</span>
+                </th>
                 <th className="px-3 py-2.5 text-right">
                   {targetMode === 'quali' ? 'MAE (s)' : 'MAE (pos)'}
                 </th>
@@ -173,7 +204,7 @@ export function BacktestPage() {
                   key={row.model}
                   onClick={() => setScatterModel(row.model)}
                   className={`cursor-pointer transition-colors hover:bg-surface-subtle/70 ${
-                    scatterModel === row.model ? 'bg-accent/6' : ''
+                    effectiveScatterModel === row.model ? 'bg-accent/6' : ''
                   }`}
                 >
                   <td className="px-4 py-2.5 font-semibold text-ink-primary">
@@ -252,7 +283,7 @@ export function BacktestPage() {
                   {barData.map((entry) => (
                     <Cell
                       key={entry.modelKey}
-                      fill={entry.modelKey === scatterModel ? '#0071E3' : '#8E8E93'}
+                      fill={entry.modelKey === effectiveScatterModel ? '#0071E3' : '#8E8E93'}
                     />
                   ))}
                 </Bar>
@@ -265,7 +296,7 @@ export function BacktestPage() {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
-                Out-of-Fold Calibration: {MODEL_LABELS[scatterModel]}
+                Out-of-Fold Calibration: {MODEL_LABELS[effectiveScatterModel]}
               </h2>
               <p className="text-[12px] text-ink-secondary">
                 Predicted vs. actual{' '}
@@ -352,7 +383,7 @@ export function BacktestPage() {
       <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
         <div className="border-b border-hairline px-5 py-3.5">
           <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
-            Per-Weekend Breakdown — {MODEL_LABELS[scatterModel]}
+            Per-Weekend Breakdown — {MODEL_LABELS[effectiveScatterModel]}
           </h2>
         </div>
         <div className="overflow-x-auto">
@@ -361,7 +392,9 @@ export function BacktestPage() {
               <tr className="border-b border-hairline bg-surface-subtle/60 text-[11px] font-bold tracking-wider text-ink-tertiary uppercase">
                 <th className="px-4 py-2.5">Season</th>
                 <th className="px-3 py-2.5">Circuit</th>
-                <th className="px-3 py-2.5 text-right">Spearman ρ</th>
+                <th className="px-3 py-2.5 text-right">
+                  Spearman <span className="normal-case">ρ</span>
+                </th>
                 <th className="px-3 py-2.5 text-right">MAE</th>
                 <th className="px-3 py-2.5 text-right">Mean Pos Err</th>
                 <th className="px-3 py-2.5 text-right">Top-3</th>

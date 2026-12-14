@@ -23,7 +23,11 @@ const REGIME_BADGE: Record<CornerRegime, string> = {
   fast: 'bg-regime-fast-bg text-regime-fast',
 };
 
-type WeightView = 'withinTrackQualiRidge' | 'withinTrackQualiElasticNet' | 'withinTrackRaceRidge';
+type WeightView =
+  | 'withinTrackQualiRidge'
+  | 'withinTrackQualiElasticNet'
+  | 'withinTrackRaceRidge'
+  | 'withinTrackRacePostQualiRidge';
 
 export function CircuitLabPage() {
   const [circuitKey, setCircuitKey] = useState<string>('monaco');
@@ -62,16 +66,16 @@ export function CircuitLabPage() {
       <section className="space-y-4">
         <div className="space-y-1.5">
           <p className="text-[11px] font-bold tracking-[0.14em] text-accent uppercase">
-            CircuitInfo Spatial Slicing · ±50m Apex Telemetry
+            Bounded Entry-to-Exit Corner Corridors · Line-Independent Min Speed
           </p>
           <h1 className="text-[28px] leading-[1.12] font-bold tracking-[-0.025em] text-ink-primary sm:text-[36px]">
             Circuit Lab &amp; Corner Regime Explorer
           </h1>
           <p className="editorial-measure text-[15px] leading-relaxed text-ink-secondary">
-            Every numbered turn from FastF1&apos;s <code className="font-mono text-[13px]">get_circuit_info()</code> is
-            sliced in a ±50m window and classified into Slow (&lt;130 km/h), Medium (130–210 km/h),
-            or Fast (&gt;210 km/h) regimes. Click or hover any corner to inspect its apex window on
-            the speed trace.
+            Every numbered turn is bounded from braking entry to acceleration exit (clamped at
+            non-overlapping Voronoi midpoints between adjacent turns) so minimum corner speed is
+            captured regardless of early- or late-apex racing lines, then classified into Slow
+            (&lt;130 km/h), Medium (130–210 km/h), or Fast (&gt;210 km/h).
           </p>
         </div>
 
@@ -119,7 +123,9 @@ export function CircuitLabPage() {
             {activeCorner && (
               <div className="rounded-xl border border-hairline bg-surface-subtle px-3 py-1.5 text-right">
                 <p className="text-[11px] font-bold tracking-wider text-ink-tertiary uppercase">
-                  Turn {activeCorner.id} · {activeCorner.distance.toFixed(0)} m
+                  Turn {activeCorner.id} · {Math.round(activeCorner.entryDistance)}–
+                  {Math.round(activeCorner.exitDistance)} m (
+                  {Math.round(activeCorner.exitDistance - activeCorner.entryDistance)}m)
                 </p>
                 <p className="text-[14px] font-bold tabular-nums text-ink-primary">
                   {activeCorner.medianApexSpeed.toFixed(1)} km/h{' '}
@@ -148,10 +154,11 @@ export function CircuitLabPage() {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
-                  Lap Speed Trace &amp; ±50m Apex Window
+                  Lap Speed Trace &amp; Entry-to-Exit Corner Bounds
                 </h2>
                 <p className="text-[12px] text-ink-secondary">
-                  Dashed thresholds mark Slow (130 km/h) and Fast (210 km/h) regime boundaries.
+                  Shaded corridor shows the data-driven entry-to-exit zone; dashed lines mark Slow
+                  (130) &amp; Fast (210 km/h).
                 </p>
               </div>
             </div>
@@ -204,8 +211,8 @@ export function CircuitLabPage() {
                   />
                   {activeCorner && (
                     <ReferenceArea
-                      x1={Math.max(0, activeCorner.distance - 50)}
-                      x2={Math.min(circuit.trackLengthM, activeCorner.distance + 50)}
+                      x1={Math.max(0, activeCorner.entryDistance)}
+                      x2={Math.min(circuit.trackLengthM, activeCorner.exitDistance)}
                       fill="#0071E3"
                       fillOpacity={0.22}
                       stroke="#0071E3"
@@ -229,7 +236,7 @@ export function CircuitLabPage() {
           {/* Interactive Corner Chips */}
           <div className="space-y-2">
             <p className="text-[11px] font-bold tracking-wider text-ink-tertiary uppercase">
-              Classified Corner Apexes (Click to highlight ±50m slice)
+              Classified Corners (Click to highlight entry–exit corridor)
             </p>
             <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pr-1">
               {circuit.corners.map((c) => {
@@ -270,12 +277,13 @@ export function CircuitLabPage() {
             </p>
           </div>
 
-          <div className="inline-flex rounded-full border border-hairline bg-surface-subtle p-0.5 text-[12px]">
+          <div className="inline-flex flex-wrap rounded-2xl border border-hairline bg-surface-subtle p-0.5 text-[12px] sm:rounded-full">
             {(
               [
                 ['withinTrackQualiRidge', 'Quali Ridge'],
                 ['withinTrackQualiElasticNet', 'Quali ElasticNet'],
-                ['withinTrackRaceRidge', 'Race Ridge'],
+                ['withinTrackRaceRidge', 'Race (Pre-Q)'],
+                ['withinTrackRacePostQualiRidge', 'Race (Post-Q)'],
               ] as const
             ).map(([view, label]) => (
               <button

@@ -3,10 +3,11 @@ export type ModelKey =
   | 'within_track_ridge'
   | 'pooled_interaction_elasticnet'
   | 'pooled_interaction_ridge'
-  | 'fp_pace_baseline';
+  | 'fp_pace_baseline'
+  | 'quali_grid_baseline';
 
 export type CornerRegime = 'slow' | 'medium' | 'fast';
-export type TargetMode = 'quali' | 'race';
+export type TargetMode = 'quali' | 'race' | 'race_post_quali';
 
 export interface TrackOutlinePoint {
   x: number;
@@ -28,6 +29,8 @@ export interface CornerMarker {
   id: string;
   number: number;
   distance: number;
+  entryDistance: number;
+  exitDistance: number;
   medianApexSpeed: number;
   regime: CornerRegime;
   x: number;
@@ -81,8 +84,9 @@ export interface DriverWeekendRow {
   actualQualiPos: number | null;
   actualRacePos: number | null;
   raceStatus: string | null;
-  qualiPreds: Record<ModelKey, number | null>;
-  racePreds: Record<ModelKey, number | null>;
+  qualiPreds: Partial<Record<ModelKey, number | null>>;
+  racePreds: Partial<Record<ModelKey, number | null>>;
+  racePostQualiPreds: Partial<Record<ModelKey, number | null>>;
 }
 
 export interface WeekendData {
@@ -134,16 +138,20 @@ export interface F1DatasetPayload {
   backtest: {
     qualiSummary: ModelMetricRow[];
     raceSummary: ModelMetricRow[];
+    racePostQualiSummary: ModelMetricRow[];
     qualiPerWeekend: PerWeekendMetricRow[];
     racePerWeekend: PerWeekendMetricRow[];
+    racePostQualiPerWeekend: PerWeekendMetricRow[];
   };
   weights: {
     withinTrackQualiRidge: WeightMatrixRow[];
     withinTrackQualiElasticNet: WeightMatrixRow[];
     withinTrackRaceRidge: WeightMatrixRow[];
+    withinTrackRacePostQualiRidge: WeightMatrixRow[];
     pooledQualiRidge: PooledCoefRow[];
     pooledQualiElasticNet: PooledCoefRow[];
     pooledRaceRidge: PooledCoefRow[];
+    pooledRacePostQualiRidge: PooledCoefRow[];
     pooledEffectiveByCircuit: Record<string, Record<string, number | null>>;
   };
 }
@@ -154,6 +162,7 @@ export const MODEL_LABELS: Record<ModelKey, string> = {
   pooled_interaction_elasticnet: 'Pooled Interaction ElasticNet',
   pooled_interaction_ridge: 'Pooled Interaction Ridge',
   fp_pace_baseline: 'FP Pace Baseline',
+  quali_grid_baseline: 'Qualifying Grid Baseline',
 };
 
 export const MODEL_SHORT_LABELS: Record<ModelKey, string> = {
@@ -162,9 +171,12 @@ export const MODEL_SHORT_LABELS: Record<ModelKey, string> = {
   pooled_interaction_elasticnet: 'Pooled ElasticNet',
   pooled_interaction_ridge: 'Pooled Ridge',
   fp_pace_baseline: 'FP Baseline',
+  quali_grid_baseline: 'Grid Baseline',
 };
 
 export const FEATURE_LABELS: Record<string, string> = {
+  quali_position: 'Starting Grid Pos (Q)',
+  quali_time_delta: 'Qualifying Time Δ (s)',
   quali_pace_delta: 'FP Quali Pace Δ (s)',
   best_lap_delta: 'Best Lap Δ (s)',
   theoretical_best_delta: 'Theoretical Best Δ (s)',
