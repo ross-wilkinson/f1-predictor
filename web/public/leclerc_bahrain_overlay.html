@@ -543,12 +543,12 @@
             <input type="range" id="mix-exhaust" min="0" max="1" step="0.02" value="0.92" />
           </div>
           <div class="mix-item">
-            <label><span>Turbo / Gearbox</span><span class="tabular" id="val-turbo">14%</span></label>
-            <input type="range" id="mix-turbo" min="0" max="1" step="0.02" value="0.14" />
+            <label><span>Mechanical / MGU-K Grit</span><span class="tabular" id="val-grit">78%</span></label>
+            <input type="range" id="mix-grit" min="0" max="1" step="0.02" value="0.78" />
           </div>
           <div class="mix-item">
-            <label><span>Aero Wind &amp; Grit</span><span class="tabular" id="val-wind">32%</span></label>
-            <input type="range" id="mix-wind" min="0" max="1" step="0.02" value="0.32" />
+            <label><span>Turbo &amp; Aero Wind</span><span class="tabular" id="val-wind">30%</span></label>
+            <input type="range" id="mix-wind" min="0" max="1" step="0.02" value="0.30" />
           </div>
         </div>
 
@@ -590,18 +590,15 @@
     let lastLapTime = 0;
     let lastRaf = performance.now();
 
-    const mix = { master: 0.65, exhaust: 0.92, turbo: 0.14, wind: 0.32 };
+    const mix = { master: 0.65, exhaust: 0.92, grit: 0.78, wind: 0.30 };
 
     // =========================================================================
-    // WEB AUDIO API: FFT-CALIBRATED FERRARI 066/7 V6 TURBO-HYBRID SYNTH (v3)
-    // Tuned directly from STFT order-tracking of videoplayback.m4a:
-    //   Measured Full-Throttle orders (dB rel 3.0x):
-    //     2.0x (+2.8 dB), 3.0x (0.0 dB), 1.5x (-1.8 dB), 4.5x (-6.6 dB),
-    //     2.5x (-8.3 dB), 9.0x (-11.3 dB), 0.5x (-12.4 dB), 1.0x (-15.8 dB)
-    //   Measured Braking Overrun: 2.0x (+14.9 dB) & 1.5x (+5.7 dB) dominate!
-    //   Measured Formant EQ: 63-125Hz bass weight, 250Hz & 400Hz exhaust peaks,
-    //     -10 dB mid-scoop @ 1000Hz (eliminates auto-tune/kazoo honk),
-    //     +4 dB presence @ 2600Hz, clean rolloff above 4200Hz.
+    // WEB AUDIO API: FFT-CALIBRATED FERRARI 066/7 V6 TURBO-HYBRID SYNTH (v4)
+    // Adds 4 physical imperfections on top of the measured FFT order & formant curve:
+    //   1. Cycle-to-cycle combustion micro-jitter (low-passed random FM breaks "crystal oscillator" sheen)
+    //   2. MGU-K harvest / exhaust flutter AM (chewy 0.5x sub-crank & ragged overrun modulation)
+    //   3. Physical tailpipe & carbon-tub comb resonance (2.4ms feedback delay standing wave)
+    //   4. Intermittent off-throttle cylinder-cut crackle & wastegate micro-pops
     // =========================================================================
     class F1V6Synth {
       constructor() {
@@ -621,73 +618,81 @@
         this.compressor = ctx.createDynamicsCompressor();
         this.compressor.threshold.value = -11;
         this.compressor.knee.value = 14;
-        this.compressor.ratio.value = 6;
+        this.compressor.ratio.value = 6.5;
         this.compressor.attack.value = 0.002;
-        this.compressor.release.value = 0.06;
+        this.compressor.release.value = 0.055;
 
         this.masterGain = ctx.createGain();
         this.masterGain.gain.value = 0.0001;
         this.masterGain.connect(this.compressor);
         this.compressor.connect(ctx.destination);
 
-        // Mild asymmetric manifold saturation (adds organic warmth without sawtooth buzz)
+        // Asymmetric manifold saturation (stronger nonlinear bite for raw metallic grain)
         this.shaper = ctx.createWaveShaper();
         const curve = new Float32Array(2048);
         for (let i = 0; i < 2048; i++) {
           const x = (i * 2) / 2048 - 1;
-          curve[i] = Math.tanh(2.4 * (x + 0.10)) - Math.tanh(2.4 * 0.10);
+          curve[i] = Math.tanh(3.1 * (x + 0.13)) - Math.tanh(3.1 * 0.13);
         }
         this.shaper.curve = curve;
         this.shaper.oversample = "2x";
 
-        // Measured Ferrari 066/7 Formant EQ Curve from videoplayback.m4a FFT:
-        // 1) Low-shelf body @ 130 Hz (+5 dB)
+        // Measured Ferrari 066/7 Formant EQ Curve from videoplayback.m4a FFT
         this.eqBass = ctx.createBiquadFilter();
         this.eqBass.type = "lowshelf";
         this.eqBass.frequency.value = 135;
         this.eqBass.gain.value = 5.5;
 
-        // 2) Primary exhaust grunt resonance @ 265 Hz (+5 dB)
         this.eqGrunt = ctx.createBiquadFilter();
         this.eqGrunt.type = "peaking";
         this.eqGrunt.frequency.value = 265;
         this.eqGrunt.Q.value = 1.1;
         this.eqGrunt.gain.value = 5.0;
 
-        // 3) Secondary chest formant @ 410 Hz (+3.5 dB)
         this.eqChest = ctx.createBiquadFilter();
         this.eqChest.type = "peaking";
         this.eqChest.frequency.value = 410;
         this.eqChest.Q.value = 1.4;
         this.eqChest.gain.value = 3.5;
 
-        // 4) Critical -10 dB mid-scoop @ 1000 Hz (measured -15.6 dB in real onboard!)
         this.eqScoop = ctx.createBiquadFilter();
         this.eqScoop.type = "peaking";
         this.eqScoop.frequency.value = 1000;
         this.eqScoop.Q.value = 0.9;
         this.eqScoop.gain.value = -9.5;
 
-        // 5) Metallic upper presence @ 2700 Hz (+4 dB, measured -9.7 dB peak vs -17 dB rolloff)
         this.eqPresence = ctx.createBiquadFilter();
         this.eqPresence.type = "peaking";
         this.eqPresence.frequency.value = 2700;
         this.eqPresence.Q.value = 1.2;
         this.eqPresence.gain.value = 4.0;
 
-        // 6) Dynamic lowpass ceiling (1,700 Hz off-throttle -> 4,300 Hz full throttle)
         this.exhaustLP = ctx.createBiquadFilter();
         this.exhaustLP.type = "lowpass";
         this.exhaustLP.frequency.value = 3800;
-        this.exhaustLP.Q.value = 0.8;
+        this.exhaustLP.Q.value = 0.85;
 
         this.exhaustGain = ctx.createGain();
         this.exhaustGain.gain.value = 0.5;
 
-        this.preDrive = ctx.createGain();
-        this.preDrive.gain.value = 0.72;
+        // AM flutter stage: real exhaust & MGU-K torque ripple modulates engine body continuously!
+        this.amStage = ctx.createGain();
+        this.amStage.gain.value = 0.82;
 
-        // Additive crankshaft order bank (clean triangle/sine partials -> zero unwanted harsh harmonics!)
+        // Short metallic exhaust tailpipe / carbon-tub comb resonator (2.4ms feedback bounce)
+        this.pipeDelay = ctx.createDelay(0.02);
+        this.pipeDelay.delayTime.value = 0.0024;
+        this.pipeDamp = ctx.createBiquadFilter();
+        this.pipeDamp.type = "lowpass";
+        this.pipeDamp.frequency.value = 1750;
+        this.pipeFb = ctx.createGain();
+        this.pipeFb.gain.value = 0.26;
+        this.pipeWet = ctx.createGain();
+        this.pipeWet.gain.value = 0.24;
+
+        this.preDrive = ctx.createGain();
+        this.preDrive.gain.value = 0.78;
+
         const makeOrder = (type, gainVal, detuneCents) => {
           const osc = ctx.createOscillator();
           osc.type = type;
@@ -698,29 +703,30 @@
           return { osc, g };
         };
 
-        // Exact FFT-measured relative levels (dB -> linear):
-        this.o05 = makeOrder("sine",     0.18,  0);   // -12.4 dB
-        this.o10 = makeOrder("triangle", 0.16, -3);   // -15.8 dB (rises on overrun)
-        this.o15 = makeOrder("triangle", 0.62,  6);   // -1.8 dB (massive bank pulse!)
-        this.o20 = makeOrder("triangle", 0.95, -5);   // +2.8 dB (DOMINANT Ferrari 066/7 order!)
-        this.o25 = makeOrder("sine",     0.26,  4);   // -8.3 dB
-        this.o30 = makeOrder("sawtooth", 0.58,  2);   //  0.0 dB (core V6 firing order)
-        this.o45 = makeOrder("triangle", 0.34, -7);   // -6.6 dB (upper bank harmonic)
-        this.o90 = makeOrder("sine",     0.16,  8);   // -11.3 dB (metallic top edge)
+        this.o05 = makeOrder("sine",     0.18,  0);
+        this.o10 = makeOrder("triangle", 0.16, -3);
+        this.o15 = makeOrder("triangle", 0.62,  6);
+        this.o20 = makeOrder("triangle", 0.95, -5);
+        this.o25 = makeOrder("sine",     0.26,  4);
+        this.o30 = makeOrder("sawtooth", 0.58,  2);
+        this.o45 = makeOrder("triangle", 0.34, -7);
+        this.o90 = makeOrder("sine",     0.16,  8);
 
-        // Subtle organic FM roughness on 2.0x & 3.0x (12-20 Hz depth, just enough combustion texture!)
+        // Cross-order FM texture
         this.fm20 = ctx.createGain();
-        this.fm20.gain.value = 14;
+        this.fm20.gain.value = 18;
         this.o05.osc.connect(this.fm20).connect(this.o20.osc.frequency);
 
         this.fm30 = ctx.createGain();
-        this.fm30.gain.value = 22;
+        this.fm30.gain.value = 28;
         this.o15.osc.connect(this.fm30).connect(this.o30.osc.frequency);
 
-        // Pink/brown noise buffer for chassis bass rumble (63-160 Hz) + exhaust combustion grit + wind
+        // Buffers: (1) pink/brown broadband noise, (2) sparse stochastic cylinder-cut crackle impulses
         const bufSize = ctx.sampleRate * 2;
         const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+        const crackleBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
         const out = noiseBuf.getChannelData(0);
+        const crk = crackleBuf.getChannelData(0);
         let b0 = 0, b1 = 0, b2 = 0, b3 = 0;
         for (let i = 0; i < bufSize; i++) {
           const w = Math.random() * 2 - 1;
@@ -728,10 +734,55 @@
           b1 = 0.96300 * b1 + w * 0.2965164;
           b2 = 0.57000 * b2 + w * 1.0526913;
           b3 = 0.992 * b3 + w * 0.05;
-          out[i] = (b0 + b1 + b2 + b3 + w * 0.12) * 0.22;
+          out[i] = (b0 + b1 + b2 + b3 + w * 0.14) * 0.24;
+          // Sparse micro-combustion pops & ragged exhaust crackles (~1.5% impulse density)
+          const r = Math.random();
+          crk[i] = r < 0.008 ? (Math.random() * 2 - 1) * 1.4 : (r < 0.03 ? (Math.random() * 2 - 1) * 0.35 : 0.0);
         }
 
-        // Layer A: Sub-chassis / exhaust bass rumble (63-160 Hz, measured +0 dB peak in videoplayback.m4a!)
+        // Imperfection 1: Cycle-to-cycle combustion micro-jitter (low-passed random noise -> osc frequencies!)
+        this.jitterSrc = ctx.createBufferSource();
+        this.jitterSrc.buffer = noiseBuf;
+        this.jitterSrc.loop = true;
+        this.jitterLP = ctx.createBiquadFilter();
+        this.jitterLP.type = "lowpass";
+        this.jitterLP.frequency.value = 48;
+        this.jitterDepth20 = ctx.createGain();
+        this.jitterDepth20.gain.value = 14;
+        this.jitterDepth30 = ctx.createGain();
+        this.jitterDepth30.gain.value = 24;
+        this.jitterDepth45 = ctx.createGain();
+        this.jitterDepth45.gain.value = 34;
+        this.jitterSrc.connect(this.jitterLP);
+        this.jitterLP.connect(this.jitterDepth20).connect(this.o20.osc.frequency);
+        this.jitterLP.connect(this.jitterDepth30).connect(this.o30.osc.frequency);
+        this.jitterLP.connect(this.jitterDepth45).connect(this.o45.osc.frequency);
+
+        // Imperfection 2: MGU-K / Exhaust Flutter AM (sub-crank pulse + random flutter modulating amStage.gain!)
+        this.flutterOsc = ctx.createOscillator();
+        this.flutterOsc.type = "triangle";
+        this.flutterOsc.frequency.value = 42;
+        this.flutterGain = ctx.createGain();
+        this.flutterGain.gain.value = 0.14;
+        this.flutterOsc.connect(this.flutterGain).connect(this.amStage.gain);
+
+        this.flutterNoiseGain = ctx.createGain();
+        this.flutterNoiseGain.gain.value = 0.18;
+        this.jitterLP.connect(this.flutterNoiseGain).connect(this.amStage.gain);
+
+        // Imperfection 3: Off-throttle cylinder-cut crackle & wastegate chatter fed into manifold shaper
+        this.crackleSrc = ctx.createBufferSource();
+        this.crackleSrc.buffer = crackleBuf;
+        this.crackleSrc.loop = true;
+        this.crackleBP = ctx.createBiquadFilter();
+        this.crackleBP.type = "bandpass";
+        this.crackleBP.frequency.value = 950;
+        this.crackleBP.Q.value = 0.9;
+        this.crackleGain = ctx.createGain();
+        this.crackleGain.gain.value = 0.18;
+        this.crackleSrc.connect(this.crackleBP).connect(this.crackleGain).connect(this.preDrive);
+
+        // Sub-chassis / exhaust bass rumble (63-155 Hz)
         this.chassisSrc = ctx.createBufferSource();
         this.chassisSrc.buffer = noiseBuf;
         this.chassisSrc.loop = true;
@@ -739,10 +790,10 @@
         this.chassisLP.type = "lowpass";
         this.chassisLP.frequency.value = 155;
         this.chassisGain = ctx.createGain();
-        this.chassisGain.gain.value = 0.42;
+        this.chassisGain.gain.value = 0.44;
         this.chassisSrc.connect(this.chassisLP).connect(this.chassisGain).connect(this.masterGain);
 
-        // Layer B: Exhaust combustion turbulence (fed into shaper + formant chain)
+        // Broadband exhaust combustion turbulence
         this.combSrc = ctx.createBufferSource();
         this.combSrc.buffer = noiseBuf;
         this.combSrc.loop = true;
@@ -751,32 +802,44 @@
         this.combBP.frequency.value = 480;
         this.combBP.Q.value = 0.7;
         this.combGain = ctx.createGain();
-        this.combGain.gain.value = 0.28;
+        this.combGain.gain.value = 0.34;
         this.combSrc.connect(this.combBP).connect(this.combGain).connect(this.preDrive);
 
+        // Wire main exhaust path + parallel 2.4ms metallic pipe comb resonator
         this.preDrive
+          .connect(this.amStage)
           .connect(this.shaper)
           .connect(this.eqBass)
           .connect(this.eqGrunt)
           .connect(this.eqChest)
           .connect(this.eqScoop)
           .connect(this.eqPresence)
-          .connect(this.exhaustLP)
-          .connect(this.exhaustGain)
-          .connect(this.masterGain);
+          .connect(this.exhaustLP);
 
-        // Layer C: Subtle Turbo / Straight-cut Gearbox whistle
+        // Dry path
+        this.exhaustLP.connect(this.exhaustGain).connect(this.masterGain);
+        // Resonant exhaust-pipe / carbon-tub comb path
+        this.exhaustLP.connect(this.pipeDelay);
+        this.pipeDelay.connect(this.pipeDamp);
+        this.pipeDamp.connect(this.pipeFb).connect(this.pipeDelay);
+        this.pipeDamp.connect(this.pipeWet).connect(this.exhaustGain);
+
+        // Subtle MGU-H Turbo & MGU-K Electrical Whine (two subtle slightly detuned tones!)
         this.oscTurbo = ctx.createOscillator();
         this.oscTurbo.type = "sine";
+        this.oscMguk = ctx.createOscillator();
+        this.oscMguk.type = "triangle";
         this.turboFilter = ctx.createBiquadFilter();
         this.turboFilter.type = "bandpass";
-        this.turboFilter.frequency.value = 2800;
-        this.turboFilter.Q.value = 5.0;
+        this.turboFilter.frequency.value = 2600;
+        this.turboFilter.Q.value = 4.2;
         this.turboGain = ctx.createGain();
         this.turboGain.gain.value = 0.0;
-        this.oscTurbo.connect(this.turboFilter).connect(this.turboGain).connect(this.masterGain);
+        this.oscTurbo.connect(this.turboFilter);
+        this.oscMguk.connect(this.turboFilter);
+        this.turboFilter.connect(this.turboGain).connect(this.masterGain);
 
-        // Layer D: Cockpit aero wind rush (∝ v²)
+        // Cockpit aero wind rush ∝ v²
         this.windSrc = ctx.createBufferSource();
         this.windSrc.buffer = noiseBuf;
         this.windSrc.loop = true;
@@ -790,7 +853,11 @@
 
         const now = ctx.currentTime;
         [this.o05, this.o10, this.o15, this.o20, this.o25, this.o30, this.o45, this.o90].forEach((o) => o.osc.start(now));
+        this.flutterOsc.start(now);
         this.oscTurbo.start(now);
+        this.oscMguk.start(now);
+        this.jitterSrc.start(now);
+        this.crackleSrc.start(now);
         this.chassisSrc.start(now);
         this.combSrc.start(now);
         this.windSrc.start(now);
@@ -800,18 +867,15 @@
       triggerUpshift() {
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
-        // Real F1 seamless-shift: ultra-brief 14ms transient pop, NO dead-air drop-off!
         this.upshiftPopUntil = now + 0.016;
         this.exhaustGain.gain.cancelScheduledValues(now);
         this.exhaustGain.gain.setValueAtTime(mix.exhaust * 0.42, now);
-        this.exhaustGain.gain.linearRampToValueAtTime(mix.exhaust * 0.78, now + 0.016);
+        this.exhaustGain.gain.linearRampToValueAtTime(mix.exhaust * 0.80, now + 0.016);
       }
 
       triggerDownshifts(count) {
         if (!this.ctx) return;
         const now = this.ctx.currentTime;
-        // Because the 25 Hz gear sequence is now de-aliased into every sequential click (8->7->6->5->4->3->2),
-        // each click triggers a single smooth, musical raised-cosine rev-match swell (110ms total, zero chop!).
         const n = Math.max(1, Math.min(2, count));
         for (let k = 0; k < n; k++) {
           this.blipQueue.push({ start: now + k * 0.17, dur: 0.115 });
@@ -829,13 +893,11 @@
         this.masterGain.gain.setTargetAtTime(targetMaster, now, 0.02);
         if (!isActive || !audioEnabled) return;
 
-        // Smooth raised-cosine rev-match envelope [0..1]: fast organic attack (20ms), smooth decay (95ms)
         this.blipQueue = this.blipQueue.filter((b) => now < b.start + b.dur);
         let blipEnv = 0.0;
         for (const b of this.blipQueue) {
           if (now >= b.start && now <= b.start + b.dur) {
             const u = (now - b.start) / b.dur;
-            // Asymmetric smooth swell: peaks at u = 0.22 (~25ms), glides smoothly back to 0
             const env = u < 0.22
               ? Math.sin((u / 0.22) * (Math.PI / 2))
               : Math.cos(((u - 0.22) / 0.78) * (Math.PI / 2));
@@ -845,11 +907,9 @@
 
         const rpm = Math.max(4800, Math.min(12900, sample.rpm || 7500));
         const pitchScale = rate < 0.99 ? 0.72 + 0.28 * rate : 1.0;
-        // Gentle +5.5% rev-match pitch kiss riding smoothly on top of the new lower gear's higher RPM!
         const blipPitch = 1.0 + 0.055 * blipEnv;
         const fc = (rpm / 60.0) * pitchScale * blipPitch;
 
-        // Smooth 14ms pitch glide on downshifts (silky rev-match!) vs crisp 5ms snap on upshifts
         const tau = isGearStep ? (sample.brk ? 0.014 : 0.005) : 0.012;
         this.o05.osc.frequency.setTargetAtTime(fc * 0.5, now, tau);
         this.o10.osc.frequency.setTargetAtTime(fc * 1.0, now, tau);
@@ -863,8 +923,9 @@
         const thr = Math.max(0, Math.min(1, sample.thr / 100.0));
         const effThr = Math.max(thr, 0.55 * blipEnv);
         const overrunBlend = Math.max(0, Math.min(1, (0.20 - effThr) / 0.20));
+        const gAmt = mix.grit;
 
-        // Smooth continuous morph between measured Full-Throttle and measured Braking-Overrun FFT profiles!
+        // Smooth morph between measured Full-Throttle & Braking-Overrun FFT order ratios
         const g15 = 0.62 + 0.16 * overrunBlend;
         const g20 = 0.95 + 0.33 * overrunBlend;
         const g30 = (0.42 + 0.26 * effThr) * (1 - 0.58 * overrunBlend) + 0.14 * blipEnv;
@@ -877,29 +938,51 @@
         this.o45.g.gain.setTargetAtTime(g45, now, 0.016);
         this.o90.g.gain.setTargetAtTime(g90, now, 0.020);
 
-        // Smooth continuous lowpass & gain modulation (zero choppy on/off gating!)
+        // Scale the 4 mechanical imperfection layers dynamically with RPM, load & MGU-K harvest!
+        // 1) Combustion micro-jitter intensifies at lower RPM corner exits & under braking overrun
+        const lowRpmGrit = rpm < 9800 ? 1.35 : 0.95;
+        this.jitterDepth20.gain.setTargetAtTime(gAmt * 15 * lowRpmGrit, now, 0.03);
+        this.jitterDepth30.gain.setTargetAtTime(gAmt * 26 * lowRpmGrit, now, 0.03);
+        this.jitterDepth45.gain.setTargetAtTime(gAmt * 38 * lowRpmGrit, now, 0.03);
+
+        // 2) Sub-crank exhaust / MGU-K harvest flutter (~0.33x crank = ragged cylinder-cut & harvest ripple!)
+        this.flutterOsc.frequency.setTargetAtTime(Math.max(22, fc * 0.33), now, 0.02);
+        this.flutterGain.gain.setTargetAtTime(gAmt * (0.11 + 0.17 * overrunBlend + 0.06 * (1 - thr)), now, 0.02);
+        this.flutterNoiseGain.gain.setTargetAtTime(gAmt * (0.14 + 0.16 * overrunBlend), now, 0.02);
+
+        // 3) Exhaust crackle / cylinder-cut pops peak on off-throttle overrun, braking & rev-match blips!
+        this.crackleBP.frequency.setTargetAtTime(750 + fc * 3.5, now, 0.02);
+        const crackleLvl = gAmt * (0.09 + 0.28 * overrunBlend + 0.22 * blipEnv + 0.07 * (sample.brk ? 1 : 0));
+        this.crackleGain.gain.setTargetAtTime(crackleLvl, now, 0.016);
+
+        // 4) Metallic tailpipe/carbon-tub comb resonance
+        this.pipeWet.gain.setTargetAtTime(gAmt * 0.28, now, 0.03);
+        this.pipeFb.gain.setTargetAtTime(0.14 + gAmt * 0.18, now, 0.03);
+
         const lpFreq = 1700 + Math.pow(effThr, 0.7) * 2400 + 600 * blipEnv;
         this.exhaustLP.frequency.setTargetAtTime(lpFreq, now, 0.018);
 
         this.combBP.frequency.setTargetAtTime(340 + fc * 2.4, now, 0.02);
-        this.combGain.gain.setTargetAtTime(0.24 + 0.16 * effThr + 0.12 * blipEnv + 0.08 * overrunBlend, now, 0.018);
+        this.combGain.gain.setTargetAtTime((0.22 + 0.16 * effThr + 0.14 * blipEnv + 0.10 * overrunBlend) * (0.5 + 0.65 * gAmt), now, 0.018);
 
         if (now >= this.upshiftPopUntil) {
           const loadGain = 0.52 + 0.34 * Math.pow(effThr, 0.7) + 0.16 * blipEnv;
           this.exhaustGain.gain.setTargetAtTime(mix.exhaust * loadGain * 0.78, now, 0.016);
         }
 
-        // Low-frequency chassis/exhaust bass bed (63–155 Hz, scales with speed & load)
         const vNorm = Math.max(0, Math.min(1.1, sample.spd / 320.0));
-        this.chassisGain.gain.setTargetAtTime(mix.exhaust * (0.24 + 0.32 * vNorm + 0.16 * thr), now, 0.03);
+        this.chassisGain.gain.setTargetAtTime(mix.exhaust * (0.26 + 0.34 * vNorm + 0.14 * thr), now, 0.03);
 
-        // Subtle turbo / gearbox sheen
+        // Subtle MGU-H turbo + MGU-K harvest/deploy electrical whine (shifts character under braking harvest!)
         const turboFreq = (2100 + (rpm / 12500) * 1900) * pitchScale;
+        const mgukFreq = (1150 + (rpm / 12500) * 1650 + (sample.brk ? 320 : 0)) * pitchScale;
         this.oscTurbo.frequency.setTargetAtTime(turboFreq, now, 0.03);
-        this.turboFilter.frequency.setTargetAtTime(turboFreq, now, 0.03);
-        this.turboGain.gain.setTargetAtTime(mix.turbo * (0.03 + 0.09 * thr), now, 0.03);
+        this.oscMguk.frequency.setTargetAtTime(mgukFreq, now, 0.025);
+        this.turboFilter.frequency.setTargetAtTime(sample.brk ? mgukFreq : turboFreq, now, 0.03);
+        const elecLvl = mix.wind * 0.45 * (0.04 + 0.09 * thr + 0.08 * overrunBlend);
+        this.turboGain.gain.setTargetAtTime(elecLvl, now, 0.03);
 
-        // Aero wind rush ∝ v²
+        // Cockpit aero wind rush ∝ v²
         this.windBP.frequency.setTargetAtTime(550 + vNorm * 1350, now, 0.04);
         this.windGain.gain.setTargetAtTime(mix.wind * (vNorm * vNorm) * 0.34, now, 0.04);
       }
@@ -1243,7 +1326,7 @@
     });
 
     // Mixer sliders
-    ["master", "exhaust", "turbo", "wind"].forEach((k) => {
+    ["master", "exhaust", "grit", "wind"].forEach((k) => {
       const inp = document.getElementById("mix-" + k);
       const lbl = document.getElementById("val-" + k);
       inp.addEventListener("input", () => {
