@@ -1253,7 +1253,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     <header class="topbar">
       <div class="brand">
         <span>F1 Telemetry</span>
-        <span class="brand-sub">FastF1 · Pole Lap Replay</span>
+        <span class="brand-sub">FastF1</span>
       </div>
       <div class="controls">
         <a class="btn" href="https://www.youtube.com/watch?v={meta['youtubeId']}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
@@ -1282,7 +1282,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
               <span class="sel-lbl">Track</span>
               <span class="sel-wrap">
                 <select id="sel-track" aria-label="Circuit">
-                  <option value="{meta['eventName']}" selected>{meta['eventName'].replace('Grand Prix', 'GP')}</option>
+                  <option value="{meta['eventName']}" selected>{meta['eventName'].replace(' Grand Prix', '')}</option>
                 </select>
                 <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </span>
@@ -2138,11 +2138,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           }}, g);
           el("rect", {{
             x: sec.lx - 15, y: sec.ly - 10, width: 30, height: 20, rx: 10,
-            fill: "#111115", stroke: col, "stroke-width": 1.6,
+            fill: "#111115", stroke: "rgba(245,245,247,0.7)", "stroke-width": 1.4,
           }}, g);
           const pillTxt = el("text", {{
             x: sec.lx, y: sec.ly + 3.5, "text-anchor": "middle",
-            "font-size": 9.5, "font-weight": 800, fill: col,
+            "font-size": 9.5, "font-weight": 800, fill: "#f5f5f7",
           }}, g);
           pillTxt.textContent = sec.label;
         }}
@@ -2253,12 +2253,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         el("text", {{ x: gx, y: 219, "text-anchor": "middle", "font-size": 9.5, "font-weight": 600, fill: "#8e8e93" }}, traceSvg).textContent = ts + "s";
       }}
 
-      // FIA Sector 1 & 2 dashed boundaries — labels placed cleanly in the open band between PEDAL and TOTAL G (y=143)
+      // Sector 1 & 2 dashed boundaries — neutral white matching S/F · S3 (FIA green/purple reserved for sector pebbles)
       sectors.filter((sec) => sec.num < 3).forEach((sec) => {{
         const sx = tx(sec.tEnd);
-        const col = FIA_HEX[sec.status] || "#ffffff";
-        el("line", {{ x1: sx, y1: 14, x2: sx, y2: 206, stroke: col, "stroke-width": 1.15, "stroke-dasharray": "4 3", opacity: 0.5 }}, traceSvg);
-        el("text", {{ x: sx + 4, y: 143, "font-size": 8.5, "font-weight": 800, fill: col, opacity: 0.92 }}, traceSvg).textContent = sec.label;
+        el("line", {{ x1: sx, y1: 14, x2: sx, y2: 206, stroke: "rgba(245,245,247,0.42)", "stroke-width": 1.1, "stroke-dasharray": "4 3" }}, traceSvg);
+        el("text", {{ x: sx + 4, y: 143, "font-size": 8.5, "font-weight": 800, fill: "#f5f5f7", opacity: 0.9 }}, traceSvg).textContent = sec.label;
       }});
 
       // PANEL 1: SPEED (y: 16..76) — Exact track-map speed-zone coloring + 275/210/130/0 ticks + crisp white label
