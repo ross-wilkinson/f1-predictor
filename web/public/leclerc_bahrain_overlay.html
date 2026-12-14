@@ -1,0 +1,976 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231D1D1F'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23E8002D'/%3E%3C/svg%3E"
+  />
+  <title>Onboard Telemetry Overlay — LEC 2022 Bahrain Grand Prix Pole Lap</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --rail: #0d0d0f;
+      --card: #161618;
+      --subtle: #1f1f23;
+      --border: #2c2c30;
+      --ink: #f5f5f7;
+      --muted: #98989d;
+      --accent: #2997ff;
+      --ferrari: #e8002d;
+      --slow: #ff453a;
+      --med: #ffb340;
+      --fast: #30d158;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    /* Top broadcast header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 18px;
+      background: rgba(13, 13, 15, 0.92);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      backdrop-filter: blur(14px);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+    .brand-bar { width: 4px; height: 22px; border-radius: 3px; background: var(--ferrari); }
+    .brand-sub { font-size: 12px; font-weight: 500; color: var(--muted); }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .seg {
+      display: inline-flex;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: #0071e3;
+      color: #ffffff;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary { background: #0071e3; border-color: #0071e3; color: #fff; }
+    .btn.primary:hover { background: #0077ed; }
+    .btn.danger { background: rgba(232, 0, 45, 0.16); border-color: rgba(232, 0, 45, 0.5); color: #ff6961; }
+
+    /* Main split cockpit: Left Telemetry Rail + Right Video Stage */
+    .cockpit {
+      display: grid;
+      grid-template-columns: 380px minmax(0, 1fr);
+      min-height: calc(100vh - 53px);
+    }
+    @media (max-width: 1040px) {
+      .cockpit { grid-template-columns: 1fr; }
+    }
+
+    /* Left Telemetry Sidebar */
+    .rail {
+      background: var(--rail);
+      border-right: 1px solid var(--border);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    @media (max-width: 1040px) {
+      .rail { border-right: 0; border-top: 1px solid var(--border); order: 2; }
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 13px;
+    }
+    .panel-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    /* Live Speed + Gear + Pedals HUD */
+    .hud-top {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 10px;
+    }
+    .speed-val {
+      font-size: 44px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.04em;
+    }
+    .speed-unit { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+    .gear-box {
+      width: 58px;
+      height: 58px;
+      border-radius: 13px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .gear-lbl { font-size: 9px; font-weight: 700; color: var(--muted); letter-spacing: 0.08em; }
+    .gear-num { font-size: 26px; font-weight: 800; line-height: 1.05; color: var(--accent); }
+
+    .rpm-row { margin-top: 8px; }
+    .rpm-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .bar-track {
+      height: 7px;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--subtle);
+      overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 40ms linear; }
+
+    .pedal-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .pedal-lbl { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; margin-bottom: 4px; }
+    .brake-pill {
+      height: 22px;
+      border-radius: 7px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .brake-pill.on {
+      background: rgba(255, 69, 58, 0.25);
+      border-color: var(--slow);
+      color: #ff6961;
+      box-shadow: 0 0 12px rgba(255, 69, 58, 0.35);
+    }
+
+    /* Bi-directional Longitudinal G bar */
+    .g-wrap { margin-top: 10px; }
+    .g-track {
+      position: relative;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--subtle);
+      overflow: hidden;
+    }
+    .g-zero {
+      position: absolute;
+      left: 72%;
+      top: 0;
+      bottom: 0;
+      width: 1.5px;
+      background: var(--muted);
+    }
+    .g-fill-neg {
+      position: absolute;
+      right: 28%;
+      top: 0;
+      bottom: 0;
+      background: var(--slow);
+    }
+    .g-fill-pos {
+      position: absolute;
+      left: 72%;
+      top: 0;
+      bottom: 0;
+      background: var(--fast);
+    }
+
+    /* Active Corner Callout */
+    .corner-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: var(--subtle);
+      border: 1px solid var(--border);
+    }
+    .corner-banner.slow { border-color: rgba(255, 69, 58, 0.55); background: rgba(255, 69, 58, 0.10); }
+    .corner-banner.medium { border-color: rgba(255, 179, 64, 0.55); background: rgba(255, 179, 64, 0.10); }
+    .corner-banner.fast { border-color: rgba(48, 209, 88, 0.55); background: rgba(48, 209, 88, 0.10); }
+    .corner-title { font-size: 13px; font-weight: 800; }
+    .corner-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .corner-stat { text-align: right; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+
+    /* Mini Track Map & Stacked Time-Series Traces */
+    svg.mini-map { width: 100%; height: auto; display: block; }
+    svg.trace { width: 100%; height: auto; display: block; cursor: pointer; user-select: none; }
+    .jump-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 7px;
+    }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--ink);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 7px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+    .chip.heavy { border-color: rgba(255, 69, 58, 0.45); }
+
+    /* Right Video Stage */
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      padding: 16px 20px;
+      gap: 12px;
+      background: radial-gradient(circle at top right, rgba(232, 0, 45, 0.08), transparent 45%);
+    }
+    .video-shell {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #0a0a0c;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    }
+    .video-shell iframe, .video-shell video {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #000;
+    }
+    .fallback-overlay {
+      position: absolute;
+      inset: 0;
+      background: #0b0b0e;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      gap: 12px;
+    }
+    .fallback-overlay.show { display: flex; }
+    .fallback-overlay h3 { margin: 0; font-size: 18px; }
+    .fallback-overlay p { margin: 0; font-size: 13px; color: var(--muted); max-width: 54ch; line-height: 1.5; }
+    .fallback-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 6px; }
+
+    /* Sync Bar beneath video */
+    .sync-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      font-size: 12.5px;
+    }
+    .sync-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .sync-input {
+      width: 72px;
+      background: var(--subtle);
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: right;
+    }
+    .scrubber { width: 100%; accent-color: #0071e3; cursor: pointer; }
+    .sim-bar {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    .sim-bar.show { display: flex; }
+    .hint-box {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(22, 22, 24, 0.7);
+    }
+    a.yt-link { color: var(--accent); text-decoration: none; font-weight: 600; }
+    a.yt-link:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-bar"></span>
+      <div>
+        <div>LEC · 2022 Bahrain Grand Prix Pole Lap (1:30.558)</div>
+        <div class="brand-sub">Ferrari · SOFT · Time-Synced Raw &amp; Derived Telemetry Cockpit</div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="seg" role="radiogroup" aria-label="Playback source">
+        <button type="button" id="mode-yt" class="active">YouTube Onboard</button>
+        <button type="button" id="mode-local">Local Video</button>
+        <button type="button" id="mode-sim">Telemetry Replay</button>
+      </div>
+      <a class="btn" href="http://127.0.0.1:5174/" style="text-decoration:none">← Main App</a>
+    </div>
+  </header>
+
+  <main class="cockpit">
+    <!-- LEFT-HAND TIME-SYNCED TELEMETRY PANEL -->
+    <aside class="rail" aria-label="Time-synced telemetry overlay">
+      <!-- 1. Live HUD -->
+      <section class="panel">
+        <div class="panel-title">
+          <span>Live Car Telemetry</span>
+          <span class="tabular" id="hud-clock">t = 0:00.00 / 1:30.558</span>
+        </div>
+        <div class="hud-top">
+          <div>
+            <span class="speed-val tabular" id="hud-speed">0</span>
+            <span class="speed-unit">km/h</span>
+            <div style="font-size:11px;color:var(--muted);margin-top:3px" class="tabular">
+              Dist: <strong style="color:var(--ink)" id="hud-dist">0 m</strong> / 5362 m
+            </div>
+          </div>
+          <div class="gear-box">
+            <span class="gear-lbl">GEAR</span>
+            <span class="gear-num tabular" id="hud-gear">-</span>
+          </div>
+        </div>
+
+        <div class="rpm-row">
+          <div class="rpm-meta tabular">
+            <span>Engine RPM</span>
+            <strong id="hud-rpm" style="color:var(--ink)">0 rpm</strong>
+          </div>
+          <div class="bar-track"><div id="bar-rpm" class="bar-fill" style="width:0%;background:#30d158"></div></div>
+        </div>
+
+        <div class="pedal-grid">
+          <div>
+            <div class="pedal-lbl tabular">
+              <span style="color:var(--fast)">Throttle</span>
+              <span id="hud-thr">0%</span>
+            </div>
+            <div class="bar-track" style="height:22px;border-radius:7px;border:1px solid var(--border)">
+              <div id="bar-thr" class="bar-fill" style="width:0%;background:#30d158;border-radius:6px"></div>
+            </div>
+          </div>
+          <div>
+            <div class="pedal-lbl">
+              <span style="color:var(--slow)">Brake Switch</span>
+              <span id="hud-brk-txt" class="tabular">0</span>
+            </div>
+            <div id="hud-brk" class="brake-pill">OFF</div>
+          </div>
+        </div>
+
+        <div class="g-wrap">
+          <div class="pedal-lbl tabular">
+            <span>Longitudinal aₓ (Derived)</span>
+            <strong id="hud-ax">0.00 g</strong>
+          </div>
+          <div class="g-track">
+            <div class="g-zero"></div>
+            <div id="g-neg" class="g-fill-neg" style="width:0%"></div>
+            <div id="g-pos" class="g-fill-pos" style="width:0%"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:9.5px;color:var(--muted);margin-top:2px" class="tabular">
+            <span>-5.0g Braking</span><span>0g</span><span>+2.0g Accel</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Active Corner Callout -->
+      <section id="corner-banner" class="corner-banner">
+        <div>
+          <div class="corner-title" id="c-title">Start / Finish Straight</div>
+          <div class="corner-sub" id="c-sub">Press Play or click any turn trace below</div>
+        </div>
+        <div class="corner-stat tabular" id="c-stat"></div>
+      </section>
+
+      <!-- 3. Live Mini Bahrain Track Map -->
+      <section class="panel" style="padding:10px">
+        <div class="panel-title">
+          <span>Bahrain Track Position</span>
+          <span>15 Turns · Live GPS</span>
+        </div>
+        <svg id="mini-map" class="mini-map" viewBox="0 0 320 200"></svg>
+      </section>
+
+      <!-- 4. Stacked Live Traces (Click to Seek!) -->
+      <section class="panel" style="padding:10px 12px">
+        <div class="panel-title">
+          <span>Traces (Click to Seek)</span>
+          <span>Speed · Pedals · g</span>
+        </div>
+        <svg id="trace-stack" class="trace" viewBox="0 0 350 225"></svg>
+        <div class="jump-chips" id="jump-chips"></div>
+      </section>
+    </aside>
+
+    <!-- RIGHT-HAND VIDEO STAGE + SYNC CONTROLS -->
+    <section class="stage-col">
+      <div class="video-shell" id="video-shell">
+        <div id="yt-player"></div>
+        <video id="local-video" controls playsinline style="display:none"></video>
+
+        <!-- Standalone / Fallback Overlay -->
+        <div id="fallback-overlay" class="fallback-overlay">
+          <h3 id="fb-title">YouTube Embedding Restricted by Formula 1</h3>
+          <p id="fb-desc">
+            The official FORMULA 1 YouTube channel blocks third-party iframe playback on some onboard
+            clips (YouTube Error 150/101). You can still run the exact 60 fps time-synced telemetry
+            overlay by loading a local video file or using Telemetry Replay mode alongside the YouTube clip.
+          </p>
+          <div class="fallback-actions">
+            <button type="button" class="btn primary" id="fb-sim-btn">Launch 60fps Telemetry Replay</button>
+            <button type="button" class="btn" id="fb-local-btn">Drop / Load Local MP4</button>
+            <a
+              class="btn"
+              href="https://www.youtube.com/watch?v=jSIAT0UYotQ"
+              target="_blank"
+              rel="noopener noreferrer"
+              style="text-decoration:none"
+            >
+              Open on YouTube ↗
+            </a>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;margin-top:8px;max-width:440px;width:100%">
+            <input
+              type="text"
+              id="custom-yt-input"
+              placeholder="Or paste any embeddable YouTube URL / ID…"
+              style="flex:1;background:var(--subtle);color:var(--ink);border:1px solid var(--border);border-radius:9px;padding:6px 10px;font-size:12px"
+            />
+            <button type="button" class="btn" id="custom-yt-load">Load YT</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hidden local file input -->
+      <input type="file" id="file-input" accept="video/*" style="display:none" />
+
+      <!-- Sync Calibration Bar -->
+      <div class="sync-bar">
+        <div class="sync-group">
+          <strong style="font-size:12px">Video Sync Offset:</strong>
+          <button type="button" class="btn" id="nudge-m05">-0.5s</button>
+          <button type="button" class="btn" id="nudge-m01">-0.1s</button>
+          <input type="number" step="0.1" id="offset-input" class="sync-input" value="7.0" aria-label="Lap start offset in seconds" />
+          <span style="color:var(--muted)">s</span>
+          <button type="button" class="btn" id="nudge-p01">+0.1s</button>
+          <button type="button" class="btn" id="nudge-p05">+0.5s</button>
+        </div>
+        <div class="sync-group">
+          <button type="button" class="btn primary" id="mark-sf-btn" title="Set current video timestamp as Lap Start (t = 0.00s)">
+            Mark S/F Line Now (t = 0.0s)
+          </button>
+          <button type="button" class="btn" id="pick-file-btn">Load Local Video…</button>
+        </div>
+      </div>
+
+      <!-- Built-in Telemetry Replay Transport (shown in Telemetry Replay mode) -->
+      <div class="sim-bar" id="sim-bar">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+          <div class="sync-group">
+            <button type="button" class="btn primary" id="sim-play">▶ Play Lap</button>
+            <button type="button" class="btn" id="sim-reset">↺ Reset</button>
+            <span style="color:var(--muted);font-size:12px;margin-left:6px">Speed:</span>
+            <button type="button" class="btn sim-rate" data-rate="0.25">0.25×</button>
+            <button type="button" class="btn sim-rate" data-rate="0.5">0.5×</button>
+            <button type="button" class="btn sim-rate primary" data-rate="1">1×</button>
+          </div>
+          <span class="tabular" id="sim-time-lbl" style="font-size:12px;color:var(--muted)">0:00.00 / 1:30.558</span>
+        </div>
+        <input type="range" id="sim-scrub" class="scrubber" min="0" max="90.558" step="0.05" value="0" />
+      </div>
+
+      <div class="hint-box">
+        <strong>How to nail exact frame sync:</strong> Pause the onboard video right as Leclerc crosses the
+        <strong>Start/Finish gantry</strong> at the beginning of the flying lap and click
+        <strong>Mark S/F Line Now</strong> (or fine-tune with <code>±0.1s</code>). Click anywhere on the
+        left-hand telemetry traces—or any heavy-braking corner chip—to jump straight to that braking zone.
+        Source clip:
+        <a class="yt-link" href="https://www.youtube.com/watch?v=jSIAT0UYotQ" target="_blank" rel="noopener noreferrer">
+          youtube.com/watch?v=jSIAT0UYotQ
+        </a>.
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const DATA = {"meta": {"year": 2022, "eventName": "Bahrain Grand Prix", "circuit": "Sakhir", "session": "Q", "driver": "LEC", "team": "Ferrari", "lapTime": "1:30.558", "lapDurationSec": 90.558, "compound": "SOFT", "trackLengthM": 5361.9, "youtubeId": "jSIAT0UYotQ", "defaultOffsetSec": 7.0}, "samples": [{"t": 0.0, "d": 0.0, "spd": 292.7, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10508, "ax": 0.13, "x": 106.8, "y": 115.8}, {"t": 0.084, "d": 6.9, "spd": 293.4, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10492, "ax": 0.17, "x": 106.9, "y": 114.9}, {"t": 0.152, "d": 12.5, "spd": 294.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10478, "ax": 0.2, "x": 106.9, "y": 114.0}, {"t": 0.384, "d": 31.5, "spd": 295.9, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10557, "ax": 0.22, "x": 107.1, "y": 110.6}, {"t": 0.392, "d": 32.2, "spd": 296.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10560, "ax": 0.21, "x": 107.1, "y": 110.4}, {"t": 0.784, "d": 64.8, "spd": 298.9, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10693, "ax": 0.21, "x": 107.3, "y": 105.5}, {"t": 0.792, "d": 65.4, "spd": 299.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10696, "ax": 0.2, "x": 107.3, "y": 105.4}, {"t": 0.952, "d": 78.8, "spd": 300.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10696, "ax": 0.19, "x": 107.3, "y": 104.6}, {"t": 1.024, "d": 84.8, "spd": 300.5, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10715, "ax": 0.19, "x": 107.4, "y": 104.1}, {"t": 1.324, "d": 110.0, "spd": 302.5, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10794, "ax": 0.17, "x": 107.5, "y": 100.6}, {"t": 1.392, "d": 115.8, "spd": 303.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10812, "ax": 0.16, "x": 107.5, "y": 99.6}, {"t": 1.552, "d": 129.3, "spd": 304.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10819, "ax": 0.15, "x": 107.6, "y": 97.1}, {"t": 1.604, "d": 133.7, "spd": 304.2, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10828, "ax": 0.14, "x": 107.7, "y": 96.4}, {"t": 1.792, "d": 149.6, "spd": 305.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10862, "ax": 0.13, "x": 107.8, "y": 94.9}, {"t": 1.904, "d": 159.1, "spd": 305.5, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10886, "ax": 0.11, "x": 107.8, "y": 93.9}, {"t": 2.032, "d": 170.0, "spd": 306.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10914, "ax": 0.14, "x": 107.9, "y": 92.3}, {"t": 2.125, "d": 177.9, "spd": 306.3, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10918, "ax": 0.16, "x": 107.9, "y": 91.2}, {"t": 2.345, "d": 196.7, "spd": 307.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10927, "ax": 0.14, "x": 108.0, "y": 88.5}, {"t": 2.352, "d": 197.3, "spd": 307.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10927, "ax": 0.12, "x": 108.0, "y": 88.4}, {"t": 2.512, "d": 211.1, "spd": 309.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10995, "ax": 0.12, "x": 108.2, "y": 85.3}, {"t": 2.585, "d": 217.3, "spd": 309.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10999, "ax": 0.14, "x": 108.2, "y": 84.0}, {"t": 2.752, "d": 231.7, "spd": 309.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11009, "ax": 0.16, "x": 108.3, "y": 82.1}, {"t": 2.951, "d": 248.7, "spd": 309.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11040, "ax": 0.13, "x": 108.3, "y": 81.0}, {"t": 3.065, "d": 258.6, "spd": 309.9, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11056, "ax": 0.11, "x": 108.4, "y": 80.0}, {"t": 3.225, "d": 272.5, "spd": 311.3, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11079, "ax": 0.12, "x": 108.5, "y": 78.1}, {"t": 3.311, "d": 279.9, "spd": 312.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11091, "ax": 0.12, "x": 108.5, "y": 77.1}, {"t": 3.525, "d": 298.5, "spd": 312.5, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11115, "ax": 0.1, "x": 108.6, "y": 74.5}, {"t": 3.685, "d": 312.4, "spd": 312.9, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11132, "ax": 0.06, "x": 108.7, "y": 71.8}, {"t": 3.711, "d": 314.7, "spd": 313.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11135, "ax": 0.03, "x": 108.7, "y": 71.4}, {"t": 3.911, "d": 332.1, "spd": 313.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11118, "ax": 0.05, "x": 108.8, "y": 68.5}, {"t": 4.144, "d": 352.3, "spd": 312.5, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11116, "ax": 0.06, "x": 108.9, "y": 65.4}, {"t": 4.352, "d": 370.3, "spd": 312.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11114, "ax": 0.05, "x": 109.0, "y": 62.7}, {"t": 4.504, "d": 383.6, "spd": 313.3, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11157, "ax": 0.06, "x": 109.0, "y": 61.1}, {"t": 4.712, "d": 401.8, "spd": 315.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11215, "ax": 0.09, "x": 109.1, "y": 59.7}, {"t": 4.844, "d": 413.4, "spd": 315.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11230, "ax": 0.1, "x": 109.1, "y": 58.7}, {"t": 4.912, "d": 419.3, "spd": 315.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11238, "ax": 0.09, "x": 109.1, "y": 58.0}, {"t": 5.112, "d": 436.9, "spd": 316.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11225, "ax": 0.06, "x": 109.2, "y": 55.5}, {"t": 5.124, "d": 437.9, "spd": 316.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11227, "ax": 0.05, "x": 109.2, "y": 55.3}, {"t": 5.324, "d": 455.5, "spd": 316.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11258, "ax": 0.06, "x": 109.3, "y": 52.9}, {"t": 5.432, "d": 465.0, "spd": 316.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11275, "ax": 0.05, "x": 109.4, "y": 51.6}, {"t": 5.564, "d": 476.6, "spd": 316.4, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11288, "ax": 0.03, "x": 109.4, "y": 50.0}, {"t": 5.752, "d": 493.1, "spd": 317.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11306, "ax": 0.05, "x": 109.5, "y": 47.5}, {"t": 5.784, "d": 496.0, "spd": 317.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11303, "ax": 0.07, "x": 109.5, "y": 47.1}, {"t": 6.044, "d": 518.8, "spd": 317.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11276, "ax": 0.03, "x": 109.6, "y": 44.1}, {"t": 6.072, "d": 521.3, "spd": 317.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11273, "ax": -0.0, "x": 109.6, "y": 43.8}, {"t": 6.272, "d": 539.0, "spd": 318.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11245, "ax": -0.02, "x": 109.6, "y": 41.3}, {"t": 6.284, "d": 540.0, "spd": 317.9, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11245, "ax": -0.02, "x": 109.6, "y": 41.2}, {"t": 6.504, "d": 559.4, "spd": 316.6, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11252, "ax": -0.15, "x": 109.7, "y": 38.5}, {"t": 6.592, "d": 567.1, "spd": 316.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 11255, "ax": -0.43, "x": 109.8, "y": 37.0}, {"t": 6.824, "d": 587.4, "spd": 316.0, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 11240, "ax": -1.35, "x": 109.9, "y": 33.1}, {"t": 6.872, "d": 591.7, "spd": 316.0, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 11237, "ax": -2.22, "x": 109.9, "y": 32.7}, {"t": 7.072, "d": 608.8, "spd": 308.0, "thr": 14.0, "brk": 1, "gear": 8, "rpm": 10828, "ax": -2.93, "x": 109.9, "y": 31.5}, {"t": 7.104, "d": 611.2, "spd": 300.9, "thr": 13.0, "brk": 1, "gear": 8, "rpm": 10678, "ax": -3.55, "x": 109.9, "y": 31.3}, {"t": 7.304, "d": 624.5, "spd": 256.5, "thr": 7.0, "brk": 1, "gear": 8, "rpm": 9739, "ax": -4.01, "x": 110.0, "y": 29.2}, {"t": 7.392, "d": 629.8, "spd": 237.0, "thr": 4.0, "brk": 1, "gear": 8, "rpm": 9326, "ax": -4.26, "x": 110.1, "y": 28.3}, {"t": 7.524, "d": 637.5, "spd": 216.5, "thr": 5.0, "brk": 1, "gear": 8, "rpm": 9158, "ax": -4.38, "x": 110.1, "y": 27.2}, {"t": 7.592, "d": 641.3, "spd": 206.0, "thr": 5.0, "brk": 1, "gear": 7, "rpm": 9071, "ax": -3.89, "x": 110.1, "y": 26.6}, {"t": 7.724, "d": 648.2, "spd": 193.7, "thr": 5.0, "brk": 1, "gear": 7, "rpm": 9115, "ax": -3.39, "x": 110.2, "y": 25.6}, {"t": 7.872, "d": 655.3, "spd": 180.0, "thr": 4.0, "brk": 1, "gear": 7, "rpm": 9164, "ax": -3.0, "x": 110.2, "y": 24.9}, {"t": 7.924, "d": 657.6, "spd": 174.8, "thr": 4.0, "brk": 1, "gear": 7, "rpm": 9072, "ax": -2.71, "x": 110.3, "y": 24.6}, {"t": 8.224, "d": 669.2, "spd": 144.8, "thr": 2.0, "brk": 1, "gear": 7, "rpm": 8543, "ax": -2.49, "x": 110.4, "y": 22.9}, {"t": 8.272, "d": 670.8, "spd": 140.0, "thr": 2.0, "brk": 1, "gear": 5, "rpm": 8458, "ax": -2.24, "x": 110.4, "y": 22.6}, {"t": 8.424, "d": 675.8, "spd": 127.7, "thr": 1.0, "brk": 1, "gear": 5, "rpm": 8893, "ax": -1.99, "x": 110.5, "y": 21.9}, {"t": 8.592, "d": 681.0, "spd": 114.0, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 9373, "ax": -1.77, "x": 110.7, "y": 21.2}, {"t": 8.705, "d": 684.3, "spd": 110.5, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 9019, "ax": -1.53, "x": 110.8, "y": 20.7}, {"t": 8.905, "d": 690.0, "spd": 104.2, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 8393, "ax": -1.29, "x": 111.2, "y": 19.8}, {"t": 8.912, "d": 690.2, "spd": 104.0, "thr": 0.0, "brk": 1, "gear": 2, "rpm": 8371, "ax": -1.06, "x": 111.2, "y": 19.8}, {"t": 9.232, "d": 698.1, "spd": 89.0, "thr": 0.0, "brk": 1, "gear": 2, "rpm": 7403, "ax": -0.89, "x": 111.7, "y": 19.0}, {"t": 9.325, "d": 700.3, "spd": 86.7, "thr": 0.0, "brk": 1, "gear": 2, "rpm": 7198, "ax": -0.85, "x": 111.9, "y": 18.8}, {"t": 9.472, "d": 703.7, "spd": 83.0, "thr": 0.0, "brk": 1, "gear": 2, "rpm": 6875, "ax": -0.74, "x": 112.4, "y": 18.4}, {"t": 9.525, "d": 704.8, "spd": 81.9, "thr": 0.0, "brk": 1, "gear": 2, "rpm": 6813, "ax": -0.58, "x": 112.6, "y": 18.3}, {"t": 9.951, "d": 713.4, "spd": 73.0, "thr": 0.0, "brk": 0, "gear": 2, "rpm": 6314, "ax": -0.44, "x": 113.9, "y": 18.0}, {"t": 9.965, "d": 713.6, "spd": 72.9, "thr": 0.0, "brk": 0, "gear": 2, "rpm": 6298, "ax": -0.35, "x": 113.9, "y": 18.0}, {"t": 10.151, "d": 717.4, "spd": 72.0, "thr": 0.0, "brk": 0, "gear": 2, "rpm": 6082, "ax": -0.2, "x": 114.1, "y": 18.0}, {"t": 10.205, "d": 718.4, "spd": 71.5, "thr": 7.0, "brk": 0, "gear": 2, "rpm": 6186, "ax": -0.06, "x": 114.2, "y": 18.0}, {"t": 10.391, "d": 722.0, "spd": 70.0, "thr": 32.0, "brk": 0, "gear": 2, "rpm": 6544, "ax": 0.08, "x": 114.6, "y": 18.2}, {"t": 10.484, "d": 723.9, "spd": 71.2, "thr": 34.0, "brk": 0, "gear": 2, "rpm": 6625, "ax": 0.17, "x": 114.9, "y": 18.3}, {"t": 10.631, "d": 726.9, "spd": 73.0, "thr": 37.0, "brk": 0, "gear": 2, "rpm": 6754, "ax": 0.26, "x": 115.2, "y": 18.4}, {"t": 10.744, "d": 729.3, "spd": 74.7, "thr": 38.0, "brk": 0, "gear": 2, "rpm": 6926, "ax": 0.42, "x": 115.6, "y": 18.7}, {"t": 10.831, "d": 731.1, "spd": 76.0, "thr": 39.0, "brk": 0, "gear": 2, "rpm": 7059, "ax": 0.58, "x": 115.9, "y": 18.9}, {"t": 11.004, "d": 734.9, "spd": 78.9, "thr": 45.0, "brk": 0, "gear": 2, "rpm": 7289, "ax": 0.66, "x": 116.5, "y": 19.4}, {"t": 11.072, "d": 736.5, "spd": 80.0, "thr": 48.0, "brk": 0, "gear": 2, "rpm": 7379, "ax": 0.74, "x": 116.6, "y": 19.5}, {"t": 11.224, "d": 740.2, "spd": 85.7, "thr": 52.0, "brk": 0, "gear": 2, "rpm": 8056, "ax": 0.81, "x": 116.7, "y": 19.6}, {"t": 11.312, "d": 742.4, "spd": 89.0, "thr": 54.0, "brk": 0, "gear": 2, "rpm": 8448, "ax": 0.88, "x": 116.8, "y": 19.7}, {"t": 11.584, "d": 749.8, "spd": 97.7, "thr": 56.0, "brk": 0, "gear": 2, "rpm": 8605, "ax": 0.99, "x": 117.6, "y": 20.5}, {"t": 11.592, "d": 750.0, "spd": 98.0, "thr": 56.0, "brk": 0, "gear": 2, "rpm": 8610, "ax": 1.05, "x": 117.6, "y": 20.5}, {"t": 11.824, "d": 756.8, "spd": 105.7, "thr": 70.0, "brk": 0, "gear": 2, "rpm": 8326, "ax": 1.06, "x": 118.2, "y": 21.1}, {"t": 11.832, "d": 757.1, "spd": 106.0, "thr": 71.0, "brk": 0, "gear": 3, "rpm": 8316, "ax": 1.08, "x": 118.2, "y": 21.2}, {"t": 12.004, "d": 762.7, "spd": 113.7, "thr": 73.0, "brk": 0, "gear": 3, "rpm": 8875, "ax": 1.09, "x": 119.0, "y": 21.9}, {"t": 12.232, "d": 770.9, "spd": 124.0, "thr": 76.0, "brk": 0, "gear": 3, "rpm": 9616, "ax": 1.04, "x": 119.5, "y": 22.5}, {"t": 12.384, "d": 776.6, "spd": 129.5, "thr": 73.0, "brk": 0, "gear": 3, "rpm": 9293, "ax": 1.0, "x": 120.0, "y": 22.9}, {"t": 12.592, "d": 784.6, "spd": 137.0, "thr": 70.0, "brk": 0, "gear": 4, "rpm": 8851, "ax": 0.96, "x": 121.5, "y": 23.8}, {"t": 12.604, "d": 785.0, "spd": 137.3, "thr": 70.0, "brk": 0, "gear": 4, "rpm": 8868, "ax": 0.88, "x": 121.6, "y": 23.9}, {"t": 12.872, "d": 795.7, "spd": 143.0, "thr": 73.0, "brk": 0, "gear": 4, "rpm": 9243, "ax": 0.8, "x": 123.0, "y": 24.4}, {"t": 12.964, "d": 799.5, "spd": 146.1, "thr": 74.0, "brk": 0, "gear": 4, "rpm": 9391, "ax": 0.8, "x": 123.4, "y": 24.5}, {"t": 13.112, "d": 805.8, "spd": 151.0, "thr": 76.0, "brk": 0, "gear": 4, "rpm": 9629, "ax": 0.81, "x": 123.9, "y": 24.6}, {"t": 13.384, "d": 817.6, "spd": 156.8, "thr": 80.0, "brk": 0, "gear": 4, "rpm": 9683, "ax": 0.88, "x": 125.1, "y": 24.7}, {"t": 13.392, "d": 818.0, "spd": 157.0, "thr": 80.0, "brk": 0, "gear": 4, "rpm": 9685, "ax": 0.93, "x": 125.1, "y": 24.7}, {"t": 13.584, "d": 826.8, "spd": 164.2, "thr": 84.0, "brk": 0, "gear": 4, "rpm": 10565, "ax": 0.95, "x": 126.3, "y": 24.7}, {"t": 13.632, "d": 829.0, "spd": 166.0, "thr": 85.0, "brk": 0, "gear": 4, "rpm": 10785, "ax": 0.97, "x": 126.6, "y": 24.6}, {"t": 13.744, "d": 834.5, "spd": 170.2, "thr": 89.0, "brk": 0, "gear": 4, "rpm": 11047, "ax": 1.01, "x": 127.4, "y": 24.5}, {"t": 13.964, "d": 845.7, "spd": 178.4, "thr": 97.0, "brk": 0, "gear": 4, "rpm": 11560, "ax": 1.02, "x": 128.9, "y": 24.3}, {"t": 14.032, "d": 849.2, "spd": 181.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11719, "ax": 1.02, "x": 129.3, "y": 24.2}, {"t": 14.224, "d": 859.1, "spd": 186.8, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11739, "ax": 1.01, "x": 130.7, "y": 24.0}, {"t": 14.232, "d": 859.5, "spd": 187.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11740, "ax": 0.96, "x": 130.7, "y": 23.9}, {"t": 14.484, "d": 873.4, "spd": 196.9, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 10919, "ax": 0.91, "x": 132.5, "y": 23.5}, {"t": 14.512, "d": 874.9, "spd": 198.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 10828, "ax": 0.91, "x": 132.7, "y": 23.4}, {"t": 14.524, "d": 875.6, "spd": 198.3, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 10836, "ax": 0.91, "x": 132.8, "y": 23.4}, {"t": 14.744, "d": 888.1, "spd": 203.8, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 10981, "ax": 0.86, "x": 134.4, "y": 22.9}, {"t": 14.752, "d": 888.5, "spd": 204.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 10986, "ax": 0.78, "x": 134.5, "y": 22.8}, {"t": 15.032, "d": 905.1, "spd": 213.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11721, "ax": 0.69, "x": 137.5, "y": 22.1}, {"t": 15.125, "d": 910.7, "spd": 215.3, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11768, "ax": 0.66, "x": 138.4, "y": 21.9}, {"t": 15.312, "d": 922.2, "spd": 220.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11862, "ax": 0.67, "x": 139.4, "y": 21.8}, {"t": 15.465, "d": 931.7, "spd": 222.1, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11278, "ax": 0.66, "x": 140.2, "y": 21.8}, {"t": 15.672, "d": 944.7, "spd": 225.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10487, "ax": 0.62, "x": 141.9, "y": 21.8}, {"t": 15.705, "d": 946.8, "spd": 225.9, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10520, "ax": 0.6, "x": 142.3, "y": 21.9}, {"t": 15.885, "d": 958.5, "spd": 231.1, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10698, "ax": 0.62, "x": 145.3, "y": 22.1}, {"t": 15.952, "d": 962.8, "spd": 233.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10765, "ax": 0.7, "x": 146.0, "y": 22.1}, {"t": 16.285, "d": 985.1, "spd": 239.7, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11073, "ax": 0.71, "x": 147.6, "y": 22.3}, {"t": 16.351, "d": 989.6, "spd": 241.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11134, "ax": 0.67, "x": 148.2, "y": 22.4}, {"t": 16.425, "d": 994.6, "spd": 243.3, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11247, "ax": 0.62, "x": 148.9, "y": 22.6}, {"t": 16.511, "d": 1000.5, "spd": 246.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11378, "ax": 0.62, "x": 150.0, "y": 22.8}, {"t": 16.765, "d": 1018.2, "spd": 250.2, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11612, "ax": 0.62, "x": 153.2, "y": 23.4}, {"t": 16.871, "d": 1025.7, "spd": 252.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11709, "ax": 0.61, "x": 153.9, "y": 23.6}, {"t": 17.024, "d": 1036.5, "spd": 255.1, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11694, "ax": 0.53, "x": 154.6, "y": 23.7}, {"t": 17.071, "d": 1039.9, "spd": 256.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11690, "ax": 0.49, "x": 154.9, "y": 23.8}, {"t": 17.304, "d": 1056.9, "spd": 261.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10696, "ax": 0.49, "x": 157.3, "y": 24.2}, {"t": 17.351, "d": 1060.3, "spd": 262.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10496, "ax": 0.49, "x": 157.8, "y": 24.3}, {"t": 17.552, "d": 1075.0, "spd": 264.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10762, "ax": 0.48, "x": 159.8, "y": 24.7}, {"t": 17.564, "d": 1075.9, "spd": 264.2, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10768, "ax": 0.46, "x": 159.9, "y": 24.8}, {"t": 17.744, "d": 1089.4, "spd": 267.5, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10855, "ax": 0.42, "x": 161.7, "y": 25.1}, {"t": 17.984, "d": 1107.7, "spd": 271.9, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10972, "ax": 0.43, "x": 165.0, "y": 25.8}, {"t": 17.992, "d": 1108.3, "spd": 272.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10976, "ax": 0.44, "x": 165.0, "y": 25.8}, {"t": 18.324, "d": 1133.8, "spd": 276.6, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11147, "ax": 0.41, "x": 167.6, "y": 26.3}, {"t": 18.352, "d": 1136.0, "spd": 277.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11161, "ax": 0.4, "x": 167.9, "y": 26.4}, {"t": 18.484, "d": 1146.3, "spd": 278.6, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11217, "ax": 0.4, "x": 169.3, "y": 26.7}, {"t": 18.704, "d": 1163.6, "spd": 281.4, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11311, "ax": 0.37, "x": 171.6, "y": 27.1}, {"t": 18.832, "d": 1173.7, "spd": 283.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11366, "ax": 0.32, "x": 172.9, "y": 27.4}, {"t": 18.884, "d": 1177.8, "spd": 284.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11410, "ax": 0.3, "x": 173.5, "y": 27.5}, {"t": 18.992, "d": 1186.4, "spd": 286.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11502, "ax": 0.31, "x": 174.6, "y": 27.7}, {"t": 19.144, "d": 1198.5, "spd": 286.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11539, "ax": 0.31, "x": 176.3, "y": 28.1}, {"t": 19.272, "d": 1208.7, "spd": 286.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11571, "ax": 0.29, "x": 177.6, "y": 28.3}, {"t": 19.424, "d": 1220.9, "spd": 288.2, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11626, "ax": 0.26, "x": 179.3, "y": 28.7}, {"t": 19.552, "d": 1231.2, "spd": 290.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11672, "ax": 0.28, "x": 180.7, "y": 28.9}, {"t": 19.564, "d": 1232.2, "spd": 290.1, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11640, "ax": 0.33, "x": 180.8, "y": 29.0}, {"t": 19.724, "d": 1245.2, "spd": 291.7, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11217, "ax": 0.33, "x": 182.6, "y": 29.3}, {"t": 19.752, "d": 1247.4, "spd": 292.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11143, "ax": 0.29, "x": 182.9, "y": 29.4}, {"t": 19.944, "d": 1263.2, "spd": 294.4, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10713, "ax": 0.26, "x": 185.0, "y": 29.8}, {"t": 19.992, "d": 1267.1, "spd": 295.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10605, "ax": 0.25, "x": 185.6, "y": 29.9}, {"t": 20.152, "d": 1280.3, "spd": 296.0, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10578, "ax": 0.24, "x": 188.0, "y": 30.4}, {"t": 20.284, "d": 1291.2, "spd": 296.8, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10609, "ax": 0.22, "x": 189.7, "y": 30.7}, {"t": 20.472, "d": 1306.7, "spd": 298.0, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10653, "ax": 0.16, "x": 191.4, "y": 31.0}, {"t": 20.644, "d": 1321.1, "spd": 299.4, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10687, "ax": 0.12, "x": 192.9, "y": 31.3}, {"t": 20.832, "d": 1336.8, "spd": 301.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10724, "ax": 0.07, "x": 195.0, "y": 31.7}, {"t": 20.884, "d": 1341.2, "spd": 300.9, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10726, "ax": 0.02, "x": 195.6, "y": 31.8}, {"t": 21.124, "d": 1361.1, "spd": 300.3, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10735, "ax": -0.33, "x": 198.3, "y": 32.3}, {"t": 21.232, "d": 1370.2, "spd": 300.0, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10739, "ax": -0.99, "x": 200.8, "y": 32.7}, {"t": 21.284, "d": 1374.6, "spd": 299.6, "thr": 82.0, "brk": 0, "gear": 8, "rpm": 10554, "ax": -1.64, "x": 201.9, "y": 32.9}, {"t": 21.472, "d": 1390.0, "spd": 298.0, "thr": 22.0, "brk": 1, "gear": 8, "rpm": 9886, "ax": -2.02, "x": 203.5, "y": 33.2}, {"t": 21.644, "d": 1401.9, "spd": 271.5, "thr": 15.0, "brk": 1, "gear": 8, "rpm": 9497, "ax": -2.4, "x": 204.2, "y": 33.3}, {"t": 21.905, "d": 1417.1, "spd": 231.2, "thr": 4.0, "brk": 1, "gear": 8, "rpm": 8907, "ax": -2.92, "x": 207.5, "y": 33.9}, {"t": 21.952, "d": 1419.9, "spd": 224.0, "thr": 2.0, "brk": 1, "gear": 8, "rpm": 8801, "ax": -3.28, "x": 207.8, "y": 34.0}, {"t": 22.112, "d": 1429.3, "spd": 211.0, "thr": 2.0, "brk": 1, "gear": 8, "rpm": 8801, "ax": -3.17, "x": 208.5, "y": 34.1}, {"t": 22.185, "d": 1433.1, "spd": 201.4, "thr": 2.0, "brk": 1, "gear": 8, "rpm": 8901, "ax": -2.76, "x": 208.9, "y": 34.2}, {"t": 22.392, "d": 1442.8, "spd": 174.0, "thr": 1.0, "brk": 1, "gear": 6, "rpm": 9184, "ax": -2.36, "x": 210.6, "y": 34.7}, {"t": 22.545, "d": 1449.7, "spd": 166.3, "thr": 2.0, "brk": 1, "gear": 6, "rpm": 9308, "ax": -2.14, "x": 211.7, "y": 35.1}, {"t": 22.672, "d": 1455.3, "spd": 160.0, "thr": 2.0, "brk": 1, "gear": 5, "rpm": 9411, "ax": -1.92, "x": 212.3, "y": 35.4}, {"t": 22.825, "d": 1461.7, "spd": 151.6, "thr": 3.0, "brk": 1, "gear": 5, "rpm": 9005, "ax": -1.54, "x": 212.8, "y": 35.6}, {"t": 22.872, "d": 1463.5, "spd": 149.0, "thr": 3.0, "brk": 1, "gear": 4, "rpm": 8880, "ax": -1.29, "x": 213.0, "y": 35.8}, {"t": 23.105, "d": 1472.5, "spd": 139.0, "thr": 2.0, "brk": 1, "gear": 4, "rpm": 8441, "ax": -1.21, "x": 214.0, "y": 36.5}, {"t": 23.151, "d": 1474.2, "spd": 137.0, "thr": 2.0, "brk": 1, "gear": 4, "rpm": 8354, "ax": -1.11, "x": 214.2, "y": 36.6}, {"t": 23.285, "d": 1479.0, "spd": 132.3, "thr": 2.0, "brk": 1, "gear": 4, "rpm": 8117, "ax": -0.97, "x": 214.7, "y": 37.1}, {"t": 23.351, "d": 1481.4, "spd": 130.0, "thr": 2.0, "brk": 1, "gear": 4, "rpm": 8000, "ax": -0.84, "x": 214.9, "y": 37.3}, {"t": 23.484, "d": 1486.0, "spd": 126.1, "thr": 3.0, "brk": 1, "gear": 4, "rpm": 7919, "ax": -0.72, "x": 215.2, "y": 37.8}, {"t": 23.591, "d": 1489.6, "spd": 123.0, "thr": 3.0, "brk": 0, "gear": 4, "rpm": 7853, "ax": -0.54, "x": 215.5, "y": 38.2}, {"t": 23.724, "d": 1494.0, "spd": 121.3, "thr": 14.0, "brk": 0, "gear": 4, "rpm": 7838, "ax": -0.36, "x": 215.7, "y": 38.8}, {"t": 23.924, "d": 1500.5, "spd": 118.8, "thr": 31.0, "brk": 0, "gear": 4, "rpm": 7816, "ax": -0.18, "x": 215.8, "y": 39.7}, {"t": 23.991, "d": 1502.7, "spd": 118.0, "thr": 37.0, "brk": 0, "gear": 4, "rpm": 7809, "ax": 0.02, "x": 215.9, "y": 40.0}, {"t": 24.224, "d": 1510.5, "spd": 120.6, "thr": 50.0, "brk": 0, "gear": 4, "rpm": 7792, "ax": 0.18, "x": 215.9, "y": 41.1}, {"t": 24.352, "d": 1514.9, "spd": 122.0, "thr": 57.0, "brk": 0, "gear": 4, "rpm": 7783, "ax": 0.27, "x": 215.8, "y": 41.7}, {"t": 24.384, "d": 1516.0, "spd": 122.6, "thr": 57.0, "brk": 0, "gear": 4, "rpm": 7867, "ax": 0.37, "x": 215.8, "y": 41.9}, {"t": 24.552, "d": 1521.9, "spd": 126.0, "thr": 55.0, "brk": 0, "gear": 4, "rpm": 8308, "ax": 0.42, "x": 215.6, "y": 42.7}, {"t": 24.564, "d": 1522.4, "spd": 126.1, "thr": 55.0, "brk": 0, "gear": 4, "rpm": 8316, "ax": 0.48, "x": 215.6, "y": 42.7}, {"t": 24.764, "d": 1529.5, "spd": 128.3, "thr": 60.0, "brk": 0, "gear": 4, "rpm": 8444, "ax": 0.53, "x": 215.3, "y": 43.7}, {"t": 24.832, "d": 1532.0, "spd": 129.0, "thr": 61.0, "brk": 0, "gear": 4, "rpm": 8488, "ax": 0.55, "x": 215.2, "y": 44.0}, {"t": 24.964, "d": 1536.9, "spd": 132.3, "thr": 63.0, "brk": 0, "gear": 4, "rpm": 8637, "ax": 0.57, "x": 214.9, "y": 44.6}, {"t": 25.144, "d": 1543.8, "spd": 136.8, "thr": 67.0, "brk": 0, "gear": 4, "rpm": 8840, "ax": 0.66, "x": 214.4, "y": 45.4}, {"t": 25.152, "d": 1544.1, "spd": 137.0, "thr": 67.0, "brk": 0, "gear": 4, "rpm": 8849, "ax": 0.74, "x": 214.4, "y": 45.4}, {"t": 25.432, "d": 1555.3, "spd": 144.0, "thr": 73.0, "brk": 0, "gear": 4, "rpm": 9426, "ax": 0.79, "x": 213.9, "y": 46.1}, {"t": 25.444, "d": 1555.8, "spd": 144.4, "thr": 74.0, "brk": 0, "gear": 4, "rpm": 9458, "ax": 0.86, "x": 213.8, "y": 46.2}, {"t": 25.584, "d": 1561.8, "spd": 148.8, "thr": 82.0, "brk": 0, "gear": 4, "rpm": 9836, "ax": 0.93, "x": 213.3, "y": 46.8}, {"t": 25.824, "d": 1572.4, "spd": 156.5, "thr": 96.0, "brk": 0, "gear": 4, "rpm": 10484, "ax": 1.01, "x": 211.8, "y": 48.2}, {"t": 25.872, "d": 1574.7, "spd": 158.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 10614, "ax": 1.07, "x": 211.6, "y": 48.5}, {"t": 26.244, "d": 1592.7, "spd": 173.8, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11348, "ax": 1.02, "x": 210.3, "y": 49.5}, {"t": 26.272, "d": 1594.1, "spd": 175.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11403, "ax": 0.97, "x": 210.1, "y": 49.6}, {"t": 26.472, "d": 1604.3, "spd": 184.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11901, "ax": 0.96, "x": 209.0, "y": 50.4}, {"t": 26.504, "d": 1606.0, "spd": 184.6, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11893, "ax": 0.91, "x": 208.8, "y": 50.5}, {"t": 26.632, "d": 1612.6, "spd": 187.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11860, "ax": 0.87, "x": 208.1, "y": 51.1}, {"t": 26.644, "d": 1613.3, "spd": 187.3, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11804, "ax": 0.83, "x": 208.0, "y": 51.1}, {"t": 26.864, "d": 1625.1, "spd": 193.8, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 10777, "ax": 0.78, "x": 206.0, "y": 52.4}, {"t": 26.872, "d": 1625.6, "spd": 194.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 10740, "ax": 0.83, "x": 206.0, "y": 52.5}, {"t": 27.232, "d": 1646.2, "spd": 206.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 10917, "ax": 0.89, "x": 204.3, "y": 53.7}, {"t": 27.304, "d": 1650.4, "spd": 208.2, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11089, "ax": 0.95, "x": 203.9, "y": 54.0}, {"t": 27.464, "d": 1660.0, "spd": 213.1, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11471, "ax": 0.95, "x": 202.9, "y": 54.8}, {"t": 27.592, "d": 1667.9, "spd": 217.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11776, "ax": 0.84, "x": 202.1, "y": 55.4}, {"t": 27.624, "d": 1669.9, "spd": 218.4, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11794, "ax": 0.81, "x": 201.8, "y": 55.6}, {"t": 27.792, "d": 1680.4, "spd": 226.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11889, "ax": 0.81, "x": 200.0, "y": 57.2}, {"t": 27.904, "d": 1687.5, "spd": 226.7, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11399, "ax": 0.77, "x": 199.1, "y": 58.0}, {"t": 27.952, "d": 1690.5, "spd": 227.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11189, "ax": 0.72, "x": 198.8, "y": 58.2}, {"t": 28.152, "d": 1703.5, "spd": 233.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10668, "ax": 0.61, "x": 198.4, "y": 58.7}, {"t": 28.164, "d": 1704.2, "spd": 233.2, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10688, "ax": 0.57, "x": 198.3, "y": 58.8}, {"t": 28.392, "d": 1719.3, "spd": 238.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11068, "ax": 0.58, "x": 196.9, "y": 60.4}, {"t": 28.485, "d": 1725.6, "spd": 239.7, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11117, "ax": 0.51, "x": 196.3, "y": 61.1}, {"t": 28.685, "d": 1739.2, "spd": 243.5, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11224, "ax": 0.43, "x": 195.1, "y": 62.6}, {"t": 28.712, "d": 1741.0, "spd": 244.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11238, "ax": 0.39, "x": 195.0, "y": 62.8}, {"t": 28.945, "d": 1757.0, "spd": 245.9, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11351, "ax": 0.31, "x": 193.3, "y": 65.2}, {"t": 29.072, "d": 1765.7, "spd": 247.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11412, "ax": 0.23, "x": 192.7, "y": 66.2}, {"t": 29.312, "d": 1782.4, "spd": 250.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11598, "ax": -0.01, "x": 191.8, "y": 67.6}, {"t": 29.385, "d": 1787.5, "spd": 250.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11505, "ax": -0.27, "x": 191.5, "y": 68.2}, {"t": 29.565, "d": 1800.0, "spd": 250.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11275, "ax": -0.5, "x": 190.6, "y": 69.6}, {"t": 29.592, "d": 1801.8, "spd": 250.0, "thr": 99.0, "brk": 1, "gear": 6, "rpm": 11241, "ax": -0.69, "x": 190.4, "y": 69.8}, {"t": 29.665, "d": 1806.7, "spd": 246.0, "thr": 78.0, "brk": 1, "gear": 6, "rpm": 11109, "ax": -0.87, "x": 190.1, "y": 70.4}, {"t": 29.791, "d": 1815.0, "spd": 239.0, "thr": 41.0, "brk": 1, "gear": 6, "rpm": 10880, "ax": -1.0, "x": 189.3, "y": 71.3}, {"t": 29.845, "d": 1818.5, "spd": 237.1, "thr": 41.0, "brk": 1, "gear": 6, "rpm": 10756, "ax": -1.12, "x": 189.0, "y": 71.7}, {"t": 30.044, "d": 1831.1, "spd": 230.1, "thr": 43.0, "brk": 1, "gear": 6, "rpm": 10297, "ax": -1.08, "x": 187.8, "y": 72.9}, {"t": 30.191, "d": 1840.0, "spd": 225.0, "thr": 44.0, "brk": 1, "gear": 6, "rpm": 9959, "ax": -0.91, "x": 186.8, "y": 73.7}, {"t": 30.304, "d": 1846.8, "spd": 221.7, "thr": 45.0, "brk": 1, "gear": 6, "rpm": 9939, "ax": -0.71, "x": 186.0, "y": 74.3}, {"t": 30.564, "d": 1862.0, "spd": 214.0, "thr": 47.0, "brk": 1, "gear": 6, "rpm": 9892, "ax": -0.57, "x": 184.1, "y": 75.1}, {"t": 30.632, "d": 1866.0, "spd": 212.0, "thr": 47.0, "brk": 0, "gear": 6, "rpm": 9880, "ax": -0.4, "x": 183.6, "y": 75.3}, {"t": 30.704, "d": 1870.2, "spd": 212.0, "thr": 58.0, "brk": 0, "gear": 6, "rpm": 9932, "ax": -0.22, "x": 183.0, "y": 75.4}, {"t": 30.884, "d": 1880.8, "spd": 212.0, "thr": 84.0, "brk": 0, "gear": 6, "rpm": 10063, "ax": -0.02, "x": 181.5, "y": 75.6}, {"t": 30.992, "d": 1887.2, "spd": 212.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10141, "ax": 0.19, "x": 180.7, "y": 75.6}, {"t": 31.144, "d": 1896.2, "spd": 213.9, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10391, "ax": 0.37, "x": 179.3, "y": 75.6}, {"t": 31.232, "d": 1901.5, "spd": 215.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10535, "ax": 0.52, "x": 178.3, "y": 75.6}, {"t": 31.464, "d": 1915.8, "spd": 220.2, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10488, "ax": 0.57, "x": 175.6, "y": 75.5}, {"t": 31.632, "d": 1926.4, "spd": 224.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10454, "ax": 0.59, "x": 174.7, "y": 75.6}, {"t": 31.764, "d": 1934.9, "spd": 228.9, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10624, "ax": 0.6, "x": 174.1, "y": 75.6}, {"t": 31.792, "d": 1936.6, "spd": 230.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10660, "ax": 0.57, "x": 173.9, "y": 75.6}, {"t": 31.992, "d": 1949.5, "spd": 232.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10837, "ax": 0.5, "x": 172.3, "y": 75.8}, {"t": 32.064, "d": 1954.2, "spd": 233.1, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10896, "ax": 0.42, "x": 171.5, "y": 76.0}, {"t": 32.192, "d": 1962.6, "spd": 235.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11001, "ax": 0.31, "x": 169.5, "y": 76.6}, {"t": 32.264, "d": 1967.3, "spd": 235.4, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11013, "ax": 0.31, "x": 168.6, "y": 76.9}, {"t": 32.392, "d": 1975.7, "spd": 236.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11034, "ax": 0.31, "x": 167.8, "y": 77.2}, {"t": 32.544, "d": 1985.8, "spd": 237.9, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11151, "ax": 0.3, "x": 167.4, "y": 77.4}, {"t": 32.632, "d": 1991.6, "spd": 239.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11218, "ax": 0.3, "x": 166.8, "y": 77.8}, {"t": 32.792, "d": 2002.3, "spd": 241.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11202, "ax": 0.33, "x": 165.4, "y": 78.6}, {"t": 32.824, "d": 2004.5, "spd": 241.4, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11222, "ax": 0.36, "x": 165.2, "y": 78.7}, {"t": 33.064, "d": 2020.8, "spd": 244.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11374, "ax": 0.37, "x": 163.5, "y": 80.2}, {"t": 33.152, "d": 2026.8, "spd": 245.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11430, "ax": 0.39, "x": 162.6, "y": 81.1}, {"t": 33.304, "d": 2037.4, "spd": 247.3, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11507, "ax": 0.4, "x": 161.2, "y": 82.7}, {"t": 33.552, "d": 2054.7, "spd": 251.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11633, "ax": 0.37, "x": 160.4, "y": 83.9}, {"t": 33.604, "d": 2058.4, "spd": 252.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11671, "ax": 0.36, "x": 160.2, "y": 84.2}, {"t": 33.712, "d": 2066.0, "spd": 254.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11749, "ax": 0.34, "x": 159.6, "y": 85.0}, {"t": 33.804, "d": 2072.5, "spd": 254.5, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11748, "ax": 0.19, "x": 159.1, "y": 85.8}, {"t": 34.072, "d": 2091.6, "spd": 256.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11745, "ax": -0.06, "x": 157.7, "y": 88.1}, {"t": 34.184, "d": 2099.7, "spd": 257.1, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11800, "ax": -0.43, "x": 157.1, "y": 89.0}, {"t": 34.272, "d": 2106.0, "spd": 258.0, "thr": 99.0, "brk": 1, "gear": 6, "rpm": 11843, "ax": -1.33, "x": 156.7, "y": 89.8}, {"t": 34.384, "d": 2113.9, "spd": 252.8, "thr": 59.0, "brk": 1, "gear": 6, "rpm": 11206, "ax": -2.17, "x": 156.1, "y": 90.7}, {"t": 34.552, "d": 2125.0, "spd": 245.0, "thr": 0.0, "brk": 1, "gear": 6, "rpm": 10250, "ax": -2.53, "x": 155.4, "y": 92.0}, {"t": 34.584, "d": 2127.0, "spd": 238.3, "thr": 0.0, "brk": 1, "gear": 6, "rpm": 10287, "ax": -2.91, "x": 155.2, "y": 92.3}, {"t": 34.752, "d": 2136.3, "spd": 203.0, "thr": 1.0, "brk": 1, "gear": 6, "rpm": 10482, "ax": -3.18, "x": 153.9, "y": 94.3}, {"t": 34.764, "d": 2136.9, "spd": 202.0, "thr": 1.0, "brk": 1, "gear": 6, "rpm": 10475, "ax": -3.35, "x": 153.8, "y": 94.4}, {"t": 35.112, "d": 2153.6, "spd": 173.0, "thr": 0.0, "brk": 1, "gear": 5, "rpm": 10264, "ax": -3.34, "x": 152.8, "y": 95.7}, {"t": 35.185, "d": 2156.6, "spd": 166.5, "thr": 0.0, "brk": 1, "gear": 5, "rpm": 10098, "ax": -2.71, "x": 152.6, "y": 96.0}, {"t": 35.405, "d": 2164.8, "spd": 147.0, "thr": 0.0, "brk": 1, "gear": 5, "rpm": 9597, "ax": -2.07, "x": 151.6, "y": 97.2}, {"t": 35.552, "d": 2170.0, "spd": 134.0, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 9263, "ax": -1.9, "x": 151.1, "y": 97.8}, {"t": 35.765, "d": 2177.2, "spd": 122.5, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 8639, "ax": -1.74, "x": 150.6, "y": 98.3}, {"t": 35.792, "d": 2178.0, "spd": 121.0, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 8560, "ax": -1.57, "x": 150.5, "y": 98.3}, {"t": 35.945, "d": 2182.9, "spd": 114.6, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 8074, "ax": -1.37, "x": 150.0, "y": 98.7}, {"t": 36.032, "d": 2185.4, "spd": 111.0, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 7797, "ax": -1.17, "x": 149.6, "y": 98.9}, {"t": 36.185, "d": 2189.6, "spd": 103.8, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 7528, "ax": -1.02, "x": 149.1, "y": 99.2}, {"t": 36.351, "d": 2193.9, "spd": 96.0, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 7236, "ax": -0.91, "x": 148.5, "y": 99.4}, {"t": 36.405, "d": 2195.3, "spd": 95.0, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 7140, "ax": -0.8, "x": 148.3, "y": 99.4}, {"t": 36.565, "d": 2199.4, "spd": 92.2, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 6857, "ax": -0.69, "x": 147.8, "y": 99.5}, {"t": 36.631, "d": 2201.0, "spd": 91.0, "thr": 0.0, "brk": 0, "gear": 3, "rpm": 6740, "ax": -0.57, "x": 147.5, "y": 99.5}, {"t": 36.844, "d": 2206.2, "spd": 88.0, "thr": 0.0, "brk": 0, "gear": 3, "rpm": 6292, "ax": -0.47, "x": 146.6, "y": 99.4}, {"t": 36.911, "d": 2207.8, "spd": 87.0, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 6151, "ax": -0.46, "x": 146.4, "y": 99.4}, {"t": 37.204, "d": 2214.4, "spd": 81.5, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 6052, "ax": -0.39, "x": 145.9, "y": 99.0}, {"t": 37.232, "d": 2215.0, "spd": 81.0, "thr": 0.0, "brk": 0, "gear": 3, "rpm": 6042, "ax": -0.29, "x": 145.8, "y": 99.0}, {"t": 37.364, "d": 2217.8, "spd": 79.1, "thr": 0.0, "brk": 0, "gear": 3, "rpm": 5921, "ax": -0.18, "x": 145.5, "y": 98.6}, {"t": 37.512, "d": 2221.0, "spd": 77.0, "thr": 0.0, "brk": 0, "gear": 3, "rpm": 5785, "ax": -0.06, "x": 145.2, "y": 98.3}, {"t": 37.664, "d": 2224.3, "spd": 78.6, "thr": 21.0, "brk": 0, "gear": 3, "rpm": 6110, "ax": 0.08, "x": 145.0, "y": 97.9}, {"t": 37.792, "d": 2227.2, "spd": 80.0, "thr": 38.0, "brk": 0, "gear": 3, "rpm": 6383, "ax": 0.22, "x": 144.7, "y": 97.3}, {"t": 37.924, "d": 2230.2, "spd": 81.7, "thr": 40.0, "brk": 0, "gear": 3, "rpm": 6507, "ax": 0.37, "x": 144.5, "y": 96.8}, {"t": 38.032, "d": 2232.8, "spd": 83.0, "thr": 41.0, "brk": 0, "gear": 3, "rpm": 6608, "ax": 0.47, "x": 144.3, "y": 96.5}, {"t": 38.192, "d": 2236.6, "spd": 86.0, "thr": 43.0, "brk": 0, "gear": 3, "rpm": 6764, "ax": 0.58, "x": 144.2, "y": 96.2}, {"t": 38.344, "d": 2240.4, "spd": 89.4, "thr": 50.0, "brk": 0, "gear": 3, "rpm": 7052, "ax": 0.69, "x": 144.1, "y": 95.9}, {"t": 38.552, "d": 2246.0, "spd": 94.0, "thr": 60.0, "brk": 0, "gear": 3, "rpm": 7445, "ax": 0.79, "x": 144.0, "y": 95.1}, {"t": 38.564, "d": 2246.3, "spd": 94.5, "thr": 60.0, "brk": 0, "gear": 3, "rpm": 7478, "ax": 0.88, "x": 143.9, "y": 95.1}, {"t": 38.644, "d": 2248.5, "spd": 97.5, "thr": 61.0, "brk": 0, "gear": 3, "rpm": 7701, "ax": 0.93, "x": 143.9, "y": 94.8}, {"t": 38.712, "d": 2250.4, "spd": 100.0, "thr": 62.0, "brk": 0, "gear": 3, "rpm": 7890, "ax": 0.96, "x": 143.9, "y": 94.6}, {"t": 38.844, "d": 2254.4, "spd": 105.2, "thr": 68.0, "brk": 0, "gear": 3, "rpm": 8356, "ax": 1.07, "x": 143.8, "y": 94.1}, {"t": 38.992, "d": 2259.1, "spd": 111.0, "thr": 74.0, "brk": 0, "gear": 3, "rpm": 8879, "ax": 1.07, "x": 143.8, "y": 93.3}, {"t": 39.152, "d": 2264.2, "spd": 115.0, "thr": 75.0, "brk": 0, "gear": 3, "rpm": 9044, "ax": 1.02, "x": 143.8, "y": 92.5}, {"t": 39.184, "d": 2265.2, "spd": 116.6, "thr": 75.0, "brk": 0, "gear": 3, "rpm": 9143, "ax": 1.13, "x": 143.8, "y": 92.3}, {"t": 39.312, "d": 2269.6, "spd": 123.0, "thr": 77.0, "brk": 0, "gear": 3, "rpm": 9538, "ax": 1.25, "x": 143.8, "y": 91.9}, {"t": 39.444, "d": 2274.3, "spd": 126.3, "thr": 87.0, "brk": 0, "gear": 3, "rpm": 9988, "ax": 1.31, "x": 143.9, "y": 91.4}, {"t": 39.472, "d": 2275.3, "spd": 127.0, "thr": 89.0, "brk": 0, "gear": 3, "rpm": 10084, "ax": 1.36, "x": 143.9, "y": 91.3}, {"t": 39.704, "d": 2284.5, "spd": 143.4, "thr": 99.0, "brk": 0, "gear": 3, "rpm": 11090, "ax": 1.34, "x": 144.0, "y": 90.0}, {"t": 39.712, "d": 2284.9, "spd": 144.0, "thr": 99.0, "brk": 0, "gear": 3, "rpm": 11125, "ax": 1.37, "x": 144.0, "y": 90.0}, {"t": 40.004, "d": 2297.7, "spd": 156.8, "thr": 99.0, "brk": 0, "gear": 3, "rpm": 10437, "ax": 1.46, "x": 144.4, "y": 87.8}, {"t": 40.032, "d": 2298.9, "spd": 158.0, "thr": 99.0, "brk": 0, "gear": 3, "rpm": 10371, "ax": 1.37, "x": 144.4, "y": 87.6}, {"t": 40.232, "d": 2308.2, "spd": 167.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 10732, "ax": 1.23, "x": 144.7, "y": 86.1}, {"t": 40.364, "d": 2314.6, "spd": 172.9, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11081, "ax": 1.18, "x": 144.9, "y": 85.4}, {"t": 40.432, "d": 2318.0, "spd": 176.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11261, "ax": 1.13, "x": 144.9, "y": 85.1}, {"t": 40.592, "d": 2326.1, "spd": 183.0, "thr": 100.0, "brk": 0, "gear": 4, "rpm": 11401, "ax": 1.07, "x": 145.0, "y": 84.7}, {"t": 40.784, "d": 2336.4, "spd": 189.1, "thr": 100.0, "brk": 0, "gear": 4, "rpm": 10994, "ax": 0.99, "x": 145.2, "y": 84.0}, {"t": 40.944, "d": 2345.3, "spd": 194.2, "thr": 100.0, "brk": 0, "gear": 4, "rpm": 10655, "ax": 0.91, "x": 145.4, "y": 82.9}, {"t": 41.032, "d": 2350.2, "spd": 197.0, "thr": 100.0, "brk": 0, "gear": 4, "rpm": 10469, "ax": 0.86, "x": 145.5, "y": 82.2}, {"t": 41.104, "d": 2354.2, "spd": 198.8, "thr": 100.0, "brk": 0, "gear": 4, "rpm": 10621, "ax": 0.83, "x": 145.7, "y": 81.7}, {"t": 41.272, "d": 2363.7, "spd": 203.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 10975, "ax": 0.8, "x": 145.9, "y": 80.4}, {"t": 41.324, "d": 2366.7, "spd": 204.6, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11053, "ax": 0.77, "x": 146.0, "y": 80.0}, {"t": 41.632, "d": 2385.1, "spd": 214.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11516, "ax": 0.74, "x": 146.6, "y": 77.4}, {"t": 41.685, "d": 2388.4, "spd": 215.3, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11578, "ax": 0.73, "x": 146.7, "y": 77.0}, {"t": 41.992, "d": 2407.4, "spd": 223.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11934, "ax": 0.71, "x": 147.2, "y": 74.6}, {"t": 42.005, "d": 2408.2, "spd": 223.3, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11886, "ax": 0.67, "x": 147.3, "y": 74.5}, {"t": 42.205, "d": 2421.0, "spd": 227.7, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11143, "ax": 0.63, "x": 147.7, "y": 72.8}, {"t": 42.312, "d": 2427.9, "spd": 230.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10746, "ax": 0.6, "x": 147.9, "y": 71.9}, {"t": 42.385, "d": 2432.6, "spd": 231.5, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10787, "ax": 0.56, "x": 148.0, "y": 71.3}, {"t": 42.605, "d": 2447.2, "spd": 235.9, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10911, "ax": 0.54, "x": 148.4, "y": 69.4}, {"t": 42.712, "d": 2454.3, "spd": 238.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10971, "ax": 0.52, "x": 148.6, "y": 68.4}, {"t": 42.765, "d": 2457.9, "spd": 238.8, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11008, "ax": 0.51, "x": 148.7, "y": 67.9}, {"t": 43.031, "d": 2475.8, "spd": 243.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11192, "ax": 0.47, "x": 149.2, "y": 65.5}, {"t": 43.045, "d": 2476.8, "spd": 243.2, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11200, "ax": 0.43, "x": 149.2, "y": 65.4}, {"t": 43.264, "d": 2491.9, "spd": 247.2, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11324, "ax": 0.4, "x": 149.5, "y": 63.4}, {"t": 43.311, "d": 2495.1, "spd": 248.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11351, "ax": 0.39, "x": 149.6, "y": 62.7}, {"t": 43.484, "d": 2507.2, "spd": 249.6, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11494, "ax": 0.37, "x": 150.0, "y": 60.0}, {"t": 43.631, "d": 2517.4, "spd": 251.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11615, "ax": 0.31, "x": 150.1, "y": 58.9}, {"t": 43.804, "d": 2529.7, "spd": 253.2, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11667, "ax": 0.25, "x": 150.1, "y": 58.2}, {"t": 43.952, "d": 2540.2, "spd": 255.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11711, "ax": 0.2, "x": 150.2, "y": 56.8}, {"t": 44.004, "d": 2543.9, "spd": 255.3, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11724, "ax": -0.06, "x": 150.2, "y": 56.2}, {"t": 44.152, "d": 2554.4, "spd": 256.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11762, "ax": -0.41, "x": 150.2, "y": 54.9}, {"t": 44.384, "d": 2571.0, "spd": 256.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11815, "ax": -0.86, "x": 149.9, "y": 52.6}, {"t": 44.432, "d": 2574.3, "spd": 256.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11826, "ax": -1.39, "x": 149.7, "y": 51.9}, {"t": 44.584, "d": 2584.6, "spd": 244.6, "thr": 45.0, "brk": 0, "gear": 6, "rpm": 11052, "ax": -1.89, "x": 149.1, "y": 49.8}, {"t": 44.712, "d": 2592.6, "spd": 235.0, "thr": 0.0, "brk": 1, "gear": 6, "rpm": 10400, "ax": -2.22, "x": 148.8, "y": 48.9}, {"t": 44.864, "d": 2601.0, "spd": 216.9, "thr": 0.0, "brk": 1, "gear": 6, "rpm": 10238, "ax": -2.54, "x": 148.5, "y": 48.3}, {"t": 45.184, "d": 2616.0, "spd": 178.9, "thr": 1.0, "brk": 1, "gear": 6, "rpm": 9898, "ax": -2.47, "x": 147.2, "y": 46.1}, {"t": 45.192, "d": 2616.3, "spd": 178.0, "thr": 1.0, "brk": 1, "gear": 5, "rpm": 9889, "ax": -2.4, "x": 147.2, "y": 46.0}, {"t": 45.424, "d": 2626.6, "spd": 159.6, "thr": 3.0, "brk": 1, "gear": 5, "rpm": 9560, "ax": -2.4, "x": 146.0, "y": 44.6}, {"t": 45.432, "d": 2626.9, "spd": 159.0, "thr": 3.0, "brk": 1, "gear": 4, "rpm": 9549, "ax": -2.33, "x": 146.0, "y": 44.5}, {"t": 45.672, "d": 2636.9, "spd": 150.0, "thr": 1.0, "brk": 1, "gear": 4, "rpm": 9914, "ax": -2.09, "x": 145.2, "y": 43.8}, {"t": 45.784, "d": 2640.9, "spd": 138.8, "thr": 1.0, "brk": 1, "gear": 4, "rpm": 9305, "ax": -1.98, "x": 144.8, "y": 43.5}, {"t": 45.964, "d": 2646.6, "spd": 120.8, "thr": 0.0, "brk": 1, "gear": 4, "rpm": 8326, "ax": -1.88, "x": 144.1, "y": 43.0}, {"t": 45.992, "d": 2647.4, "spd": 118.0, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 8174, "ax": -1.85, "x": 144.0, "y": 42.9}, {"t": 46.184, "d": 2652.7, "spd": 107.5, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 7549, "ax": -1.72, "x": 143.3, "y": 42.5}, {"t": 46.404, "d": 2658.2, "spd": 95.5, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 6833, "ax": -1.42, "x": 142.3, "y": 42.1}, {"t": 46.432, "d": 2658.9, "spd": 94.0, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 6742, "ax": -1.12, "x": 142.1, "y": 42.1}, {"t": 46.832, "d": 2668.1, "spd": 83.0, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 6086, "ax": -0.94, "x": 141.2, "y": 42.0}, {"t": 46.844, "d": 2668.4, "spd": 82.7, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 6066, "ax": -0.76, "x": 141.1, "y": 42.0}, {"t": 46.984, "d": 2671.4, "spd": 79.2, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 5832, "ax": -0.56, "x": 140.7, "y": 42.1}, {"t": 47.112, "d": 2674.0, "spd": 76.0, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 5619, "ax": -0.44, "x": 140.3, "y": 42.2}, {"t": 47.244, "d": 2676.8, "spd": 74.7, "thr": 0.0, "brk": 1, "gear": 3, "rpm": 5581, "ax": -0.27, "x": 140.0, "y": 42.3}, {"t": 47.312, "d": 2678.1, "spd": 74.0, "thr": 0.0, "brk": 0, "gear": 3, "rpm": 5562, "ax": -0.1, "x": 139.9, "y": 42.5}, {"t": 47.444, "d": 2680.9, "spd": 74.0, "thr": 26.0, "brk": 0, "gear": 3, "rpm": 5576, "ax": 0.07, "x": 139.6, "y": 42.7}, {"t": 47.472, "d": 2681.4, "spd": 74.0, "thr": 32.0, "brk": 0, "gear": 3, "rpm": 5579, "ax": 0.21, "x": 139.5, "y": 42.8}, {"t": 47.712, "d": 2686.6, "spd": 78.0, "thr": 38.0, "brk": 0, "gear": 3, "rpm": 5742, "ax": 0.35, "x": 139.0, "y": 43.3}, {"t": 47.744, "d": 2687.3, "spd": 78.5, "thr": 40.0, "brk": 0, "gear": 3, "rpm": 5817, "ax": 0.46, "x": 139.0, "y": 43.4}, {"t": 47.952, "d": 2692.1, "spd": 82.0, "thr": 50.0, "brk": 0, "gear": 3, "rpm": 6302, "ax": 0.54, "x": 138.7, "y": 43.9}, {"t": 47.964, "d": 2692.4, "spd": 82.3, "thr": 50.0, "brk": 0, "gear": 3, "rpm": 6342, "ax": 0.55, "x": 138.7, "y": 44.0}, {"t": 48.192, "d": 2698.0, "spd": 88.0, "thr": 51.0, "brk": 0, "gear": 3, "rpm": 7111, "ax": 0.68, "x": 138.4, "y": 44.7}, {"t": 48.345, "d": 2701.9, "spd": 91.0, "thr": 56.0, "brk": 0, "gear": 3, "rpm": 7374, "ax": 0.81, "x": 138.3, "y": 45.2}, {"t": 48.545, "d": 2707.3, "spd": 94.9, "thr": 62.0, "brk": 0, "gear": 3, "rpm": 7719, "ax": 0.9, "x": 138.1, "y": 45.9}, {"t": 48.552, "d": 2707.5, "spd": 95.0, "thr": 62.0, "brk": 0, "gear": 3, "rpm": 7731, "ax": 0.94, "x": 138.1, "y": 45.9}, {"t": 48.712, "d": 2712.0, "spd": 103.0, "thr": 67.0, "brk": 0, "gear": 3, "rpm": 8123, "ax": 0.95, "x": 137.9, "y": 46.7}, {"t": 48.765, "d": 2713.6, "spd": 105.1, "thr": 69.0, "brk": 0, "gear": 3, "rpm": 8285, "ax": 1.04, "x": 137.9, "y": 47.0}, {"t": 48.912, "d": 2718.2, "spd": 111.0, "thr": 73.0, "brk": 0, "gear": 3, "rpm": 8734, "ax": 1.17, "x": 137.8, "y": 47.4}, {"t": 49.005, "d": 2721.2, "spd": 113.3, "thr": 75.0, "brk": 0, "gear": 3, "rpm": 9104, "ax": 1.17, "x": 137.7, "y": 47.7}, {"t": 49.072, "d": 2723.3, "spd": 115.0, "thr": 76.0, "brk": 0, "gear": 3, "rpm": 9371, "ax": 1.18, "x": 137.7, "y": 48.1}, {"t": 49.232, "d": 2728.8, "spd": 123.0, "thr": 76.0, "brk": 0, "gear": 3, "rpm": 9728, "ax": 1.22, "x": 137.5, "y": 49.1}, {"t": 49.385, "d": 2734.5, "spd": 130.7, "thr": 87.0, "brk": 0, "gear": 3, "rpm": 10248, "ax": 1.29, "x": 137.4, "y": 49.9}, {"t": 49.552, "d": 2741.1, "spd": 139.0, "thr": 99.0, "brk": 0, "gear": 3, "rpm": 10816, "ax": 1.39, "x": 137.4, "y": 50.2}, {"t": 49.625, "d": 2744.1, "spd": 142.7, "thr": 99.0, "brk": 0, "gear": 3, "rpm": 10867, "ax": 1.42, "x": 137.4, "y": 50.4}, {"t": 49.751, "d": 2749.4, "spd": 149.0, "thr": 99.0, "brk": 0, "gear": 3, "rpm": 10956, "ax": 1.44, "x": 137.3, "y": 51.1}, {"t": 49.824, "d": 2752.6, "spd": 152.7, "thr": 99.0, "brk": 0, "gear": 3, "rpm": 10849, "ax": 1.46, "x": 137.2, "y": 51.5}, {"t": 50.004, "d": 2760.8, "spd": 161.7, "thr": 99.0, "brk": 0, "gear": 3, "rpm": 10584, "ax": 1.41, "x": 137.1, "y": 52.6}, {"t": 50.071, "d": 2764.1, "spd": 165.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 10485, "ax": 1.31, "x": 137.1, "y": 53.1}, {"t": 50.264, "d": 2773.7, "spd": 175.8, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11308, "ax": 1.25, "x": 137.0, "y": 54.3}, {"t": 50.392, "d": 2780.4, "spd": 183.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11854, "ax": 1.35, "x": 136.9, "y": 55.2}, {"t": 50.564, "d": 2789.4, "spd": 187.3, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11305, "ax": 1.37, "x": 136.8, "y": 56.4}, {"t": 50.752, "d": 2799.6, "spd": 192.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 10705, "ax": 1.3, "x": 136.7, "y": 57.8}, {"t": 50.804, "d": 2802.5, "spd": 195.9, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 10817, "ax": 1.22, "x": 136.7, "y": 58.2}, {"t": 50.912, "d": 2808.6, "spd": 204.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11049, "ax": 1.15, "x": 136.6, "y": 59.0}, {"t": 51.024, "d": 2815.2, "spd": 208.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11201, "ax": 1.13, "x": 136.6, "y": 59.9}, {"t": 51.164, "d": 2823.6, "spd": 213.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11391, "ax": 1.07, "x": 136.5, "y": 61.0}, {"t": 51.192, "d": 2825.3, "spd": 214.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11429, "ax": 0.91, "x": 136.5, "y": 61.2}, {"t": 51.424, "d": 2839.4, "spd": 218.7, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11320, "ax": 0.84, "x": 136.4, "y": 63.2}, {"t": 51.624, "d": 2852.0, "spd": 222.8, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11227, "ax": 0.85, "x": 136.3, "y": 64.9}, {"t": 51.632, "d": 2852.5, "spd": 223.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11223, "ax": 0.84, "x": 136.3, "y": 64.9}, {"t": 51.784, "d": 2862.4, "spd": 228.7, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11112, "ax": 0.86, "x": 136.2, "y": 66.3}, {"t": 52.004, "d": 2877.1, "spd": 236.9, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 10951, "ax": 0.82, "x": 136.1, "y": 68.2}, {"t": 52.032, "d": 2879.0, "spd": 238.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10930, "ax": 0.81, "x": 136.1, "y": 68.5}, {"t": 52.192, "d": 2889.8, "spd": 243.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11249, "ax": 0.76, "x": 136.0, "y": 70.0}, {"t": 52.244, "d": 2893.3, "spd": 243.7, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11300, "ax": 0.7, "x": 135.9, "y": 70.4}, {"t": 52.352, "d": 2900.7, "spd": 245.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11405, "ax": 0.64, "x": 135.9, "y": 71.5}, {"t": 52.424, "d": 2905.6, "spd": 246.8, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11502, "ax": 0.59, "x": 135.9, "y": 72.1}, {"t": 52.512, "d": 2911.7, "spd": 249.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11620, "ax": 0.55, "x": 135.8, "y": 72.9}, {"t": 52.624, "d": 2919.6, "spd": 251.3, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11684, "ax": 0.58, "x": 135.8, "y": 74.0}, {"t": 52.752, "d": 2928.7, "spd": 254.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11758, "ax": 0.6, "x": 135.7, "y": 75.5}, {"t": 52.864, "d": 2936.7, "spd": 256.1, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11472, "ax": 0.6, "x": 135.6, "y": 76.7}, {"t": 52.964, "d": 2943.9, "spd": 258.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11217, "ax": 0.54, "x": 135.6, "y": 77.7}, {"t": 53.072, "d": 2951.8, "spd": 260.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10942, "ax": 0.49, "x": 135.5, "y": 78.7}, {"t": 53.272, "d": 2966.5, "spd": 265.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10656, "ax": 0.49, "x": 135.4, "y": 80.8}, {"t": 53.284, "d": 2967.4, "spd": 265.1, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10661, "ax": 0.5, "x": 135.4, "y": 80.9}, {"t": 53.484, "d": 2982.2, "spd": 266.8, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10748, "ax": 0.51, "x": 135.3, "y": 82.9}, {"t": 53.512, "d": 2984.3, "spd": 267.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10760, "ax": 0.47, "x": 135.3, "y": 83.2}, {"t": 53.664, "d": 2995.8, "spd": 270.3, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10905, "ax": 0.43, "x": 135.3, "y": 84.8}, {"t": 53.824, "d": 3008.0, "spd": 273.8, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11058, "ax": 0.46, "x": 135.2, "y": 86.5}, {"t": 53.832, "d": 3008.7, "spd": 274.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11066, "ax": 0.49, "x": 135.2, "y": 86.6}, {"t": 53.984, "d": 3020.3, "spd": 275.9, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11150, "ax": 0.44, "x": 135.1, "y": 88.2}, {"t": 54.072, "d": 3027.1, "spd": 277.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11199, "ax": 0.39, "x": 135.1, "y": 89.1}, {"t": 54.232, "d": 3039.6, "spd": 280.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11291, "ax": 0.38, "x": 135.0, "y": 90.8}, {"t": 54.304, "d": 3045.2, "spd": 280.5, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11328, "ax": 0.4, "x": 134.9, "y": 91.6}, {"t": 54.512, "d": 3061.5, "spd": 282.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11436, "ax": 0.39, "x": 134.8, "y": 93.8}, {"t": 54.584, "d": 3067.2, "spd": 283.4, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11468, "ax": 0.37, "x": 134.8, "y": 94.6}, {"t": 54.712, "d": 3077.4, "spd": 286.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11525, "ax": 0.35, "x": 134.7, "y": 96.0}, {"t": 54.765, "d": 3081.6, "spd": 286.5, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11551, "ax": 0.38, "x": 134.7, "y": 96.6}, {"t": 54.912, "d": 3093.4, "spd": 288.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11623, "ax": 0.38, "x": 134.6, "y": 98.2}, {"t": 54.945, "d": 3096.0, "spd": 288.4, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11631, "ax": 0.34, "x": 134.6, "y": 98.6}, {"t": 55.072, "d": 3106.3, "spd": 290.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11663, "ax": 0.31, "x": 134.5, "y": 100.5}, {"t": 55.165, "d": 3113.8, "spd": 291.2, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11696, "ax": 0.31, "x": 134.5, "y": 101.9}, {"t": 55.312, "d": 3125.8, "spd": 293.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11747, "ax": 0.32, "x": 134.4, "y": 103.6}, {"t": 55.565, "d": 3146.6, "spd": 295.1, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10899, "ax": 0.32, "x": 134.3, "y": 105.7}, {"t": 55.672, "d": 3155.4, "spd": 296.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10540, "ax": 0.31, "x": 134.2, "y": 106.8}, {"t": 55.805, "d": 3166.4, "spd": 297.7, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10611, "ax": 0.31, "x": 134.2, "y": 108.4}, {"t": 55.885, "d": 3173.1, "spd": 298.7, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10654, "ax": 0.29, "x": 134.1, "y": 109.3}, {"t": 55.912, "d": 3175.3, "spd": 299.0, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10669, "ax": 0.28, "x": 134.1, "y": 109.6}, {"t": 56.125, "d": 3193.2, "spd": 301.3, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10737, "ax": 0.26, "x": 134.0, "y": 112.1}, {"t": 56.192, "d": 3198.8, "spd": 302.0, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10759, "ax": 0.24, "x": 133.9, "y": 112.8}, {"t": 56.365, "d": 3213.4, "spd": 302.9, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10802, "ax": 0.21, "x": 133.8, "y": 114.9}, {"t": 56.392, "d": 3215.7, "spd": 303.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10809, "ax": 0.16, "x": 133.8, "y": 115.3}, {"t": 56.644, "d": 3237.1, "spd": 304.7, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10844, "ax": 0.12, "x": 133.6, "y": 119.1}, {"t": 56.831, "d": 3253.0, "spd": 306.0, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10870, "ax": 0.09, "x": 133.5, "y": 120.6}, {"t": 56.924, "d": 3260.9, "spd": 306.0, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10879, "ax": 0.07, "x": 133.5, "y": 121.4}, {"t": 57.112, "d": 3276.9, "spd": 306.0, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10897, "ax": -0.36, "x": 133.4, "y": 123.6}, {"t": 57.124, "d": 3277.9, "spd": 306.0, "thr": 99.0, "brk": 0, "gear": 8, "rpm": 10883, "ax": -0.97, "x": 133.4, "y": 123.8}, {"t": 57.384, "d": 3300.1, "spd": 306.0, "thr": 100.0, "brk": 0, "gear": 8, "rpm": 10569, "ax": -1.77, "x": 133.2, "y": 126.8}, {"t": 57.432, "d": 3304.1, "spd": 306.0, "thr": 100.0, "brk": 1, "gear": 8, "rpm": 10511, "ax": -2.47, "x": 133.2, "y": 127.4}, {"t": 57.544, "d": 3313.0, "spd": 289.9, "thr": 31.0, "brk": 1, "gear": 8, "rpm": 10413, "ax": -3.0, "x": 133.1, "y": 128.6}, {"t": 57.592, "d": 3316.6, "spd": 283.0, "thr": 1.0, "brk": 1, "gear": 8, "rpm": 10371, "ax": -3.44, "x": 133.1, "y": 129.2}, {"t": 57.752, "d": 3327.8, "spd": 250.0, "thr": 3.0, "brk": 1, "gear": 7, "rpm": 9747, "ax": -3.79, "x": 133.1, "y": 130.7}, {"t": 57.864, "d": 3334.9, "spd": 235.4, "thr": 4.0, "brk": 1, "gear": 7, "rpm": 9855, "ax": -3.74, "x": 133.1, "y": 131.7}, {"t": 57.952, "d": 3340.2, "spd": 224.0, "thr": 5.0, "brk": 1, "gear": 7, "rpm": 9940, "ax": -3.45, "x": 133.1, "y": 132.4}, {"t": 58.044, "d": 3345.5, "spd": 215.9, "thr": 5.0, "brk": 1, "gear": 7, "rpm": 9965, "ax": -2.92, "x": 133.2, "y": 133.2}, {"t": 58.244, "d": 3356.2, "spd": 198.4, "thr": 5.0, "brk": 1, "gear": 7, "rpm": 10020, "ax": -2.38, "x": 133.4, "y": 134.7}, {"t": 58.272, "d": 3357.6, "spd": 196.0, "thr": 5.0, "brk": 1, "gear": 6, "rpm": 10028, "ax": -2.0, "x": 133.4, "y": 134.9}, {"t": 58.432, "d": 3365.8, "spd": 185.0, "thr": 4.0, "brk": 1, "gear": 5, "rpm": 11148, "ax": -1.69, "x": 133.7, "y": 136.3}, {"t": 58.484, "d": 3368.4, "spd": 182.9, "thr": 4.0, "brk": 1, "gear": 5, "rpm": 11054, "ax": -1.46, "x": 133.8, "y": 136.8}, {"t": 58.752, "d": 3381.1, "spd": 172.0, "thr": 5.0, "brk": 1, "gear": 4, "rpm": 10571, "ax": -1.2, "x": 134.3, "y": 138.2}, {"t": 58.864, "d": 3386.3, "spd": 168.5, "thr": 6.0, "brk": 1, "gear": 4, "rpm": 10397, "ax": -1.0, "x": 134.5, "y": 138.7}, {"t": 59.072, "d": 3395.5, "spd": 162.0, "thr": 9.0, "brk": 0, "gear": 4, "rpm": 10073, "ax": -0.81, "x": 135.2, "y": 139.6}, {"t": 59.084, "d": 3396.1, "spd": 161.7, "thr": 10.0, "brk": 0, "gear": 4, "rpm": 10072, "ax": -0.57, "x": 135.3, "y": 139.7}, {"t": 59.204, "d": 3401.2, "spd": 159.0, "thr": 20.0, "brk": 0, "gear": 4, "rpm": 10067, "ax": -0.38, "x": 136.4, "y": 140.8}, {"t": 59.472, "d": 3412.5, "spd": 153.0, "thr": 43.0, "brk": 0, "gear": 4, "rpm": 10054, "ax": -0.23, "x": 137.2, "y": 141.3}, {"t": 59.544, "d": 3415.6, "spd": 154.3, "thr": 52.0, "brk": 0, "gear": 4, "rpm": 10115, "ax": -0.07, "x": 137.4, "y": 141.4}, {"t": 59.632, "d": 3419.5, "spd": 156.0, "thr": 63.0, "brk": 0, "gear": 4, "rpm": 10189, "ax": 0.06, "x": 137.8, "y": 141.6}, {"t": 59.832, "d": 3428.2, "spd": 157.0, "thr": 67.0, "brk": 0, "gear": 4, "rpm": 10190, "ax": 0.22, "x": 139.0, "y": 142.1}, {"t": 59.844, "d": 3428.7, "spd": 157.1, "thr": 67.0, "brk": 0, "gear": 4, "rpm": 10204, "ax": 0.4, "x": 139.1, "y": 142.2}, {"t": 60.064, "d": 3438.4, "spd": 159.2, "thr": 72.0, "brk": 0, "gear": 4, "rpm": 10452, "ax": 0.45, "x": 140.4, "y": 142.5}, {"t": 60.152, "d": 3442.4, "spd": 160.0, "thr": 74.0, "brk": 0, "gear": 4, "rpm": 10551, "ax": 0.51, "x": 140.9, "y": 142.7}, {"t": 60.204, "d": 3444.8, "spd": 161.6, "thr": 76.0, "brk": 0, "gear": 4, "rpm": 10636, "ax": 0.59, "x": 141.3, "y": 142.7}, {"t": 60.484, "d": 3458.2, "spd": 170.0, "thr": 86.0, "brk": 0, "gear": 4, "rpm": 11092, "ax": 0.69, "x": 143.0, "y": 142.8}, {"t": 60.552, "d": 3461.5, "spd": 172.0, "thr": 88.0, "brk": 0, "gear": 4, "rpm": 11203, "ax": 0.81, "x": 143.5, "y": 142.8}, {"t": 60.764, "d": 3472.0, "spd": 177.3, "thr": 96.0, "brk": 0, "gear": 4, "rpm": 11654, "ax": 0.9, "x": 144.9, "y": 142.6}, {"t": 60.832, "d": 3475.4, "spd": 179.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11799, "ax": 0.91, "x": 145.4, "y": 142.5}, {"t": 60.924, "d": 3480.2, "spd": 182.6, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11505, "ax": 0.92, "x": 146.0, "y": 142.3}, {"t": 61.124, "d": 3491.0, "spd": 190.4, "thr": 100.0, "brk": 0, "gear": 4, "rpm": 10867, "ax": 0.92, "x": 147.4, "y": 141.9}, {"t": 61.192, "d": 3494.7, "spd": 193.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 10650, "ax": 0.93, "x": 148.0, "y": 141.6}, {"t": 61.352, "d": 3503.5, "spd": 198.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 10858, "ax": 0.88, "x": 149.5, "y": 140.9}, {"t": 61.365, "d": 3504.3, "spd": 198.4, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 10877, "ax": 0.8, "x": 149.6, "y": 140.8}, {"t": 61.712, "d": 3524.3, "spd": 208.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11382, "ax": 0.72, "x": 151.4, "y": 139.7}, {"t": 61.725, "d": 3525.1, "spd": 208.2, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11383, "ax": 0.67, "x": 151.4, "y": 139.6}, {"t": 61.872, "d": 3533.7, "spd": 211.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11390, "ax": 0.64, "x": 152.3, "y": 138.9}, {"t": 61.925, "d": 3536.9, "spd": 212.1, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11490, "ax": 0.63, "x": 152.6, "y": 138.6}, {"t": 62.045, "d": 3544.1, "spd": 214.6, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11717, "ax": 0.6, "x": 153.3, "y": 137.9}, {"t": 62.112, "d": 3548.1, "spd": 216.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11844, "ax": 0.6, "x": 153.8, "y": 137.5}, {"t": 62.425, "d": 3567.6, "spd": 223.8, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11551, "ax": 0.58, "x": 155.9, "y": 134.8}, {"t": 62.432, "d": 3568.0, "spd": 224.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11544, "ax": 0.56, "x": 155.9, "y": 134.7}, {"t": 62.752, "d": 3588.5, "spd": 230.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10678, "ax": 0.54, "x": 156.9, "y": 133.0}, {"t": 62.785, "d": 3590.6, "spd": 230.5, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10695, "ax": 0.51, "x": 157.1, "y": 132.8}, {"t": 63.004, "d": 3604.9, "spd": 233.9, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10810, "ax": 0.48, "x": 157.9, "y": 131.0}, {"t": 63.072, "d": 3609.4, "spd": 235.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10846, "ax": 0.46, "x": 158.2, "y": 130.5}, {"t": 63.264, "d": 3622.1, "spd": 238.2, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10954, "ax": 0.44, "x": 158.8, "y": 128.9}, {"t": 63.431, "d": 3633.4, "spd": 241.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11048, "ax": 0.43, "x": 159.4, "y": 127.4}, {"t": 63.464, "d": 3635.6, "spd": 241.4, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11079, "ax": 0.42, "x": 159.5, "y": 127.1}, {"t": 63.684, "d": 3650.7, "spd": 244.4, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11283, "ax": 0.42, "x": 160.2, "y": 125.2}, {"t": 63.844, "d": 3661.7, "spd": 246.6, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11432, "ax": 0.37, "x": 160.8, "y": 123.8}, {"t": 63.872, "d": 3663.7, "spd": 247.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11458, "ax": 0.32, "x": 161.0, "y": 123.6}, {"t": 64.072, "d": 3677.5, "spd": 250.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11477, "ax": 0.31, "x": 161.9, "y": 121.9}, {"t": 64.084, "d": 3678.4, "spd": 250.1, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11488, "ax": 0.3, "x": 161.9, "y": 121.8}, {"t": 64.244, "d": 3689.5, "spd": 250.9, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11638, "ax": 0.28, "x": 162.7, "y": 120.5}, {"t": 64.272, "d": 3691.5, "spd": 251.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11664, "ax": 0.25, "x": 162.9, "y": 120.3}, {"t": 64.404, "d": 3700.8, "spd": 252.4, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11663, "ax": 0.21, "x": 163.6, "y": 119.2}, {"t": 64.552, "d": 3711.2, "spd": 254.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11661, "ax": 0.19, "x": 164.5, "y": 118.1}, {"t": 64.644, "d": 3717.8, "spd": 254.7, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11283, "ax": 0.18, "x": 165.1, "y": 117.4}, {"t": 64.832, "d": 3731.2, "spd": 256.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10511, "ax": 0.17, "x": 166.4, "y": 116.1}, {"t": 64.864, "d": 3733.4, "spd": 256.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10498, "ax": 0.15, "x": 166.6, "y": 115.9}, {"t": 65.032, "d": 3745.4, "spd": 256.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10427, "ax": 0.15, "x": 167.9, "y": 114.9}, {"t": 65.044, "d": 3746.2, "spd": 256.1, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10430, "ax": 0.17, "x": 168.0, "y": 114.9}, {"t": 65.224, "d": 3759.1, "spd": 257.4, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10473, "ax": 0.16, "x": 169.6, "y": 113.9}, {"t": 65.312, "d": 3765.4, "spd": 258.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10494, "ax": 0.18, "x": 170.6, "y": 113.4}, {"t": 65.544, "d": 3782.3, "spd": 260.5, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10541, "ax": 0.18, "x": 173.8, "y": 112.1}, {"t": 65.592, "d": 3785.7, "spd": 261.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10551, "ax": 0.15, "x": 174.2, "y": 112.0}, {"t": 65.832, "d": 3803.2, "spd": 262.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10600, "ax": 0.14, "x": 175.3, "y": 111.7}, {"t": 65.844, "d": 3804.1, "spd": 262.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10606, "ax": 0.12, "x": 175.3, "y": 111.7}, {"t": 66.044, "d": 3818.6, "spd": 262.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10703, "ax": 0.1, "x": 177.3, "y": 111.3}, {"t": 66.072, "d": 3820.7, "spd": 262.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10717, "ax": 0.11, "x": 177.6, "y": 111.3}, {"t": 66.224, "d": 3831.8, "spd": 262.8, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10689, "ax": 0.12, "x": 179.1, "y": 111.2}, {"t": 66.272, "d": 3835.3, "spd": 263.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10680, "ax": 0.15, "x": 179.7, "y": 111.2}, {"t": 66.432, "d": 3847.0, "spd": 264.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10774, "ax": 0.16, "x": 181.9, "y": 111.4}, {"t": 66.604, "d": 3859.7, "spd": 265.4, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10775, "ax": 0.17, "x": 184.3, "y": 111.9}, {"t": 66.792, "d": 3873.7, "spd": 267.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10777, "ax": 0.17, "x": 186.4, "y": 112.7}, {"t": 66.944, "d": 3885.0, "spd": 267.5, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10882, "ax": 0.2, "x": 187.6, "y": 113.2}, {"t": 67.072, "d": 3894.6, "spd": 268.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10970, "ax": 0.2, "x": 188.3, "y": 113.6}, {"t": 67.272, "d": 3909.5, "spd": 269.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10852, "ax": 0.17, "x": 189.4, "y": 114.1}, {"t": 67.304, "d": 3911.9, "spd": 269.4, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10860, "ax": -0.15, "x": 189.7, "y": 114.2}, {"t": 67.512, "d": 3927.6, "spd": 272.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10912, "ax": -0.58, "x": 192.1, "y": 115.5}, {"t": 67.604, "d": 3934.7, "spd": 272.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10912, "ax": -0.89, "x": 193.2, "y": 116.0}, {"t": 67.712, "d": 3942.8, "spd": 272.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10911, "ax": -1.17, "x": 194.2, "y": 116.5}, {"t": 67.965, "d": 3959.9, "spd": 245.8, "thr": 10.0, "brk": 0, "gear": 7, "rpm": 9689, "ax": -1.69, "x": 196.0, "y": 117.3}, {"t": 67.992, "d": 3961.7, "spd": 243.0, "thr": 0.0, "brk": 1, "gear": 7, "rpm": 9559, "ax": -2.23, "x": 196.2, "y": 117.4}, {"t": 68.165, "d": 3972.8, "spd": 231.8, "thr": 0.0, "brk": 1, "gear": 7, "rpm": 9834, "ax": -2.58, "x": 197.6, "y": 118.1}, {"t": 68.192, "d": 3974.4, "spd": 230.0, "thr": 0.0, "brk": 1, "gear": 7, "rpm": 9877, "ax": -2.56, "x": 197.9, "y": 118.2}, {"t": 68.325, "d": 3982.1, "spd": 213.4, "thr": 0.0, "brk": 1, "gear": 7, "rpm": 9933, "ax": -2.41, "x": 198.8, "y": 118.8}, {"t": 68.432, "d": 3987.8, "spd": 200.0, "thr": 0.0, "brk": 1, "gear": 7, "rpm": 9978, "ax": -2.43, "x": 199.6, "y": 119.3}, {"t": 68.645, "d": 3998.4, "spd": 185.8, "thr": 2.0, "brk": 1, "gear": 7, "rpm": 10090, "ax": -2.43, "x": 200.8, "y": 120.2}, {"t": 68.792, "d": 4005.4, "spd": 176.0, "thr": 3.0, "brk": 1, "gear": 5, "rpm": 10168, "ax": -2.11, "x": 201.6, "y": 120.7}, {"t": 68.845, "d": 4007.8, "spd": 172.0, "thr": 3.0, "brk": 1, "gear": 5, "rpm": 10115, "ax": -1.68, "x": 201.8, "y": 121.0}, {"t": 68.992, "d": 4014.3, "spd": 161.0, "thr": 3.0, "brk": 1, "gear": 4, "rpm": 9968, "ax": -1.36, "x": 202.8, "y": 122.1}, {"t": 69.045, "d": 4016.6, "spd": 159.1, "thr": 3.0, "brk": 1, "gear": 4, "rpm": 9847, "ax": -1.19, "x": 203.0, "y": 122.4}, {"t": 69.192, "d": 4022.9, "spd": 154.0, "thr": 3.0, "brk": 1, "gear": 4, "rpm": 9512, "ax": -1.03, "x": 203.5, "y": 123.1}, {"t": 69.385, "d": 4031.1, "spd": 152.6, "thr": 13.0, "brk": 1, "gear": 4, "rpm": 9435, "ax": -0.84, "x": 203.7, "y": 123.6}, {"t": 69.472, "d": 4034.7, "spd": 152.0, "thr": 18.0, "brk": 0, "gear": 4, "rpm": 9400, "ax": -0.65, "x": 203.8, "y": 124.0}, {"t": 69.704, "d": 4043.9, "spd": 144.9, "thr": 8.0, "brk": 0, "gear": 4, "rpm": 9048, "ax": -0.56, "x": 204.2, "y": 125.4}, {"t": 69.831, "d": 4048.8, "spd": 141.0, "thr": 2.0, "brk": 1, "gear": 4, "rpm": 8856, "ax": -0.5, "x": 204.3, "y": 126.5}, {"t": 69.884, "d": 4050.8, "spd": 140.1, "thr": 3.0, "brk": 1, "gear": 4, "rpm": 8821, "ax": -0.48, "x": 204.4, "y": 126.9}, {"t": 70.112, "d": 4059.4, "spd": 136.0, "thr": 6.0, "brk": 0, "gear": 4, "rpm": 8672, "ax": -0.33, "x": 204.4, "y": 127.8}, {"t": 70.224, "d": 4063.6, "spd": 135.6, "thr": 22.0, "brk": 0, "gear": 4, "rpm": 8629, "ax": -0.16, "x": 204.3, "y": 128.2}, {"t": 70.392, "d": 4069.9, "spd": 135.0, "thr": 46.0, "brk": 0, "gear": 4, "rpm": 8564, "ax": 0.01, "x": 204.2, "y": 129.0}, {"t": 70.424, "d": 4071.1, "spd": 135.4, "thr": 47.0, "brk": 0, "gear": 4, "rpm": 8588, "ax": 0.16, "x": 204.1, "y": 129.2}, {"t": 70.684, "d": 4081.1, "spd": 138.2, "thr": 58.0, "brk": 0, "gear": 4, "rpm": 8781, "ax": 0.31, "x": 203.7, "y": 130.5}, {"t": 70.752, "d": 4083.8, "spd": 139.0, "thr": 61.0, "brk": 0, "gear": 4, "rpm": 8831, "ax": 0.45, "x": 203.6, "y": 130.8}, {"t": 70.924, "d": 4090.6, "spd": 142.2, "thr": 68.0, "brk": 0, "gear": 4, "rpm": 9213, "ax": 0.55, "x": 203.1, "y": 131.6}, {"t": 71.072, "d": 4096.7, "spd": 145.0, "thr": 74.0, "brk": 0, "gear": 4, "rpm": 9542, "ax": 0.59, "x": 202.7, "y": 132.2}, {"t": 71.164, "d": 4100.5, "spd": 147.9, "thr": 76.0, "brk": 0, "gear": 4, "rpm": 9643, "ax": 0.7, "x": 202.3, "y": 132.7}, {"t": 71.232, "d": 4103.3, "spd": 150.0, "thr": 77.0, "brk": 0, "gear": 4, "rpm": 9717, "ax": 0.82, "x": 201.9, "y": 133.2}, {"t": 71.384, "d": 4109.8, "spd": 153.2, "thr": 82.0, "brk": 0, "gear": 4, "rpm": 10072, "ax": 0.93, "x": 200.8, "y": 134.2}, {"t": 71.472, "d": 4113.7, "spd": 155.0, "thr": 85.0, "brk": 0, "gear": 4, "rpm": 10277, "ax": 1.01, "x": 200.5, "y": 134.5}, {"t": 71.704, "d": 4124.3, "spd": 165.6, "thr": 91.0, "brk": 0, "gear": 4, "rpm": 10920, "ax": 1.03, "x": 200.0, "y": 135.0}, {"t": 71.712, "d": 4124.7, "spd": 166.0, "thr": 91.0, "brk": 0, "gear": 4, "rpm": 10942, "ax": 1.06, "x": 199.9, "y": 135.0}, {"t": 71.912, "d": 4134.4, "spd": 175.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11417, "ax": 1.09, "x": 198.1, "y": 136.3}, {"t": 71.924, "d": 4135.0, "spd": 175.4, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11427, "ax": 1.07, "x": 198.0, "y": 136.3}, {"t": 72.112, "d": 4144.6, "spd": 182.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11583, "ax": 1.04, "x": 197.3, "y": 136.8}, {"t": 72.244, "d": 4151.4, "spd": 185.8, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11427, "ax": 1.02, "x": 196.9, "y": 137.0}, {"t": 72.392, "d": 4159.3, "spd": 190.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11252, "ax": 0.96, "x": 196.0, "y": 137.5}, {"t": 72.524, "d": 4166.7, "spd": 195.1, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11125, "ax": 0.93, "x": 195.1, "y": 138.0}, {"t": 72.704, "d": 4176.9, "spd": 202.1, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 10951, "ax": 0.91, "x": 193.9, "y": 138.6}, {"t": 72.752, "d": 4179.7, "spd": 204.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 10905, "ax": 0.9, "x": 193.6, "y": 138.8}, {"t": 72.924, "d": 4189.8, "spd": 208.8, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11229, "ax": 0.88, "x": 192.3, "y": 139.4}, {"t": 73.072, "d": 4198.7, "spd": 213.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11507, "ax": 0.86, "x": 191.3, "y": 140.0}, {"t": 73.104, "d": 4200.6, "spd": 213.8, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11543, "ax": 0.83, "x": 191.0, "y": 140.1}, {"t": 73.272, "d": 4210.8, "spd": 218.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11734, "ax": 0.82, "x": 190.0, "y": 140.7}, {"t": 73.444, "d": 4221.5, "spd": 223.7, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11935, "ax": 0.79, "x": 188.5, "y": 141.4}, {"t": 73.512, "d": 4225.8, "spd": 226.0, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 12014, "ax": 0.73, "x": 187.6, "y": 141.9}, {"t": 73.644, "d": 4234.4, "spd": 229.8, "thr": 99.0, "brk": 0, "gear": 5, "rpm": 11484, "ax": 0.7, "x": 186.0, "y": 142.7}, {"t": 73.792, "d": 4244.0, "spd": 234.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10889, "ax": 0.67, "x": 185.2, "y": 143.1}, {"t": 73.924, "d": 4252.7, "spd": 235.7, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10928, "ax": 0.62, "x": 184.7, "y": 143.4}, {"t": 74.032, "d": 4259.8, "spd": 237.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10960, "ax": 0.56, "x": 184.0, "y": 143.8}, {"t": 74.264, "d": 4275.5, "spd": 242.1, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11144, "ax": 0.51, "x": 182.0, "y": 144.9}, {"t": 74.352, "d": 4281.5, "spd": 244.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11214, "ax": 0.5, "x": 181.3, "y": 145.2}, {"t": 74.365, "d": 4282.4, "spd": 244.2, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11225, "ax": 0.53, "x": 181.2, "y": 145.3}, {"t": 74.525, "d": 4293.5, "spd": 246.7, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11356, "ax": 0.53, "x": 179.8, "y": 146.0}, {"t": 74.672, "d": 4303.7, "spd": 249.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11476, "ax": 0.51, "x": 178.6, "y": 146.7}, {"t": 74.805, "d": 4313.0, "spd": 251.7, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11570, "ax": 0.46, "x": 177.5, "y": 147.3}, {"t": 74.872, "d": 4317.7, "spd": 253.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11618, "ax": 0.44, "x": 176.9, "y": 147.6}, {"t": 75.032, "d": 4329.1, "spd": 256.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11784, "ax": 0.42, "x": 175.6, "y": 148.3}, {"t": 75.085, "d": 4332.9, "spd": 256.5, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11707, "ax": 0.41, "x": 175.1, "y": 148.6}, {"t": 75.285, "d": 4347.3, "spd": 258.4, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11419, "ax": 0.38, "x": 173.4, "y": 149.5}, {"t": 75.352, "d": 4352.1, "spd": 259.0, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11322, "ax": 0.36, "x": 172.8, "y": 149.9}, {"t": 75.445, "d": 4358.9, "spd": 260.3, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 11161, "ax": 0.34, "x": 172.0, "y": 150.3}, {"t": 75.645, "d": 4373.6, "spd": 263.1, "thr": 99.0, "brk": 0, "gear": 6, "rpm": 10815, "ax": 0.36, "x": 170.2, "y": 151.3}, {"t": 75.712, "d": 4378.5, "spd": 264.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10699, "ax": 0.38, "x": 169.4, "y": 151.7}, {"t": 75.872, "d": 4390.3, "spd": 266.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10746, "ax": 0.38, "x": 167.3, "y": 152.9}, {"t": 75.965, "d": 4397.3, "spd": 267.3, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10786, "ax": 0.34, "x": 166.3, "y": 153.5}, {"t": 76.152, "d": 4411.3, "spd": 270.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10866, "ax": 0.29, "x": 165.2, "y": 154.0}, {"t": 76.304, "d": 4422.9, "spd": 271.9, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10941, "ax": 0.28, "x": 164.3, "y": 154.6}, {"t": 76.392, "d": 4429.5, "spd": 273.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 10985, "ax": 0.28, "x": 163.3, "y": 155.1}, {"t": 76.551, "d": 4441.6, "spd": 273.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11032, "ax": 0.25, "x": 161.3, "y": 156.2}, {"t": 76.564, "d": 4442.6, "spd": 273.1, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11036, "ax": 0.23, "x": 161.2, "y": 156.3}, {"t": 76.864, "d": 4465.7, "spd": 276.5, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11132, "ax": 0.2, "x": 159.1, "y": 157.5}, {"t": 76.992, "d": 4475.7, "spd": 278.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11173, "ax": 0.21, "x": 158.0, "y": 158.1}, {"t": 77.144, "d": 4487.5, "spd": 279.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11214, "ax": 0.24, "x": 156.5, "y": 158.9}, {"t": 77.284, "d": 4498.4, "spd": 280.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11253, "ax": 0.23, "x": 155.2, "y": 159.6}, {"t": 77.432, "d": 4510.0, "spd": 281.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11293, "ax": 0.22, "x": 153.8, "y": 160.4}, {"t": 77.484, "d": 4514.1, "spd": 281.4, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11313, "ax": 0.23, "x": 153.3, "y": 160.7}, {"t": 77.832, "d": 4541.6, "spd": 284.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11447, "ax": 0.22, "x": 149.8, "y": 162.6}, {"t": 77.864, "d": 4544.1, "spd": 284.3, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11460, "ax": 0.22, "x": 149.5, "y": 162.8}, {"t": 78.024, "d": 4556.8, "spd": 285.9, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11525, "ax": 0.21, "x": 148.0, "y": 163.7}, {"t": 78.032, "d": 4557.4, "spd": 286.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11528, "ax": 0.2, "x": 147.9, "y": 163.7}, {"t": 78.184, "d": 4569.6, "spd": 286.9, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11550, "ax": 0.2, "x": 146.4, "y": 164.5}, {"t": 78.192, "d": 4570.2, "spd": 287.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11551, "ax": 0.18, "x": 146.4, "y": 164.6}, {"t": 78.392, "d": 4586.2, "spd": 288.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11614, "ax": 0.15, "x": 144.4, "y": 165.6}, {"t": 78.404, "d": 4587.2, "spd": 288.1, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11616, "ax": 0.14, "x": 144.3, "y": 165.7}, {"t": 78.552, "d": 4599.0, "spd": 289.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11642, "ax": 0.11, "x": 142.9, "y": 166.5}, {"t": 78.564, "d": 4600.0, "spd": 289.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11642, "ax": 0.1, "x": 142.8, "y": 166.6}, {"t": 78.872, "d": 4624.8, "spd": 290.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11650, "ax": 0.1, "x": 139.8, "y": 168.2}, {"t": 78.904, "d": 4627.4, "spd": 290.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11656, "ax": 0.09, "x": 139.5, "y": 168.4}, {"t": 79.072, "d": 4640.9, "spd": 290.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11690, "ax": 0.09, "x": 137.8, "y": 169.3}, {"t": 79.104, "d": 4643.5, "spd": 290.2, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11696, "ax": 0.1, "x": 137.5, "y": 169.5}, {"t": 79.264, "d": 4656.5, "spd": 291.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11725, "ax": 0.1, "x": 136.0, "y": 170.4}, {"t": 79.272, "d": 4657.1, "spd": 291.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11726, "ax": 0.12, "x": 135.9, "y": 170.4}, {"t": 79.364, "d": 4664.6, "spd": 291.5, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11749, "ax": 0.14, "x": 135.0, "y": 170.9}, {"t": 79.472, "d": 4673.3, "spd": 292.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11777, "ax": 0.13, "x": 134.0, "y": 171.5}, {"t": 79.712, "d": 4692.9, "spd": 293.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11755, "ax": 0.11, "x": 131.6, "y": 172.9}, {"t": 79.724, "d": 4693.8, "spd": 293.1, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11758, "ax": 0.09, "x": 131.5, "y": 173.0}, {"t": 79.912, "d": 4709.2, "spd": 294.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11799, "ax": 0.04, "x": 129.0, "y": 174.3}, {"t": 79.924, "d": 4710.2, "spd": 294.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11798, "ax": 0.01, "x": 128.9, "y": 174.4}, {"t": 80.112, "d": 4725.5, "spd": 294.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11785, "ax": -0.0, "x": 127.5, "y": 175.2}, {"t": 80.204, "d": 4733.0, "spd": 293.4, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11787, "ax": -0.23, "x": 126.8, "y": 175.6}, {"t": 80.272, "d": 4738.5, "spd": 293.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11788, "ax": -0.53, "x": 126.1, "y": 176.0}, {"t": 80.404, "d": 4749.3, "spd": 293.0, "thr": 99.0, "brk": 0, "gear": 7, "rpm": 11773, "ax": -1.21, "x": 124.8, "y": 176.8}, {"t": 80.472, "d": 4754.8, "spd": 293.0, "thr": 99.0, "brk": 1, "gear": 7, "rpm": 11765, "ax": -1.86, "x": 124.1, "y": 177.1}, {"t": 80.664, "d": 4769.7, "spd": 279.6, "thr": 9.0, "brk": 1, "gear": 7, "rpm": 11204, "ax": -2.41, "x": 122.3, "y": 178.2}, {"t": 80.672, "d": 4770.3, "spd": 279.0, "thr": 5.0, "brk": 1, "gear": 7, "rpm": 11181, "ax": -2.98, "x": 122.2, "y": 178.2}, {"t": 80.872, "d": 4783.9, "spd": 245.0, "thr": 2.0, "brk": 1, "gear": 7, "rpm": 10646, "ax": -3.44, "x": 120.5, "y": 179.2}, {"t": 80.945, "d": 4788.4, "spd": 234.6, "thr": 2.0, "brk": 1, "gear": 7, "rpm": 10582, "ax": -3.65, "x": 119.9, "y": 179.5}, {"t": 81.105, "d": 4797.4, "spd": 211.7, "thr": 3.0, "brk": 1, "gear": 7, "rpm": 10440, "ax": -3.7, "x": 118.8, "y": 180.1}, {"t": 81.152, "d": 4799.9, "spd": 205.0, "thr": 3.0, "brk": 1, "gear": 7, "rpm": 10399, "ax": -3.16, "x": 118.4, "y": 180.3}, {"t": 81.265, "d": 4805.5, "spd": 193.4, "thr": 3.0, "brk": 1, "gear": 7, "rpm": 10338, "ax": -2.64, "x": 117.7, "y": 180.7}, {"t": 81.512, "d": 4816.7, "spd": 168.0, "thr": 3.0, "brk": 1, "gear": 5, "rpm": 10204, "ax": -2.26, "x": 116.1, "y": 181.3}, {"t": 81.605, "d": 4820.8, "spd": 165.1, "thr": 3.0, "brk": 1, "gear": 5, "rpm": 9969, "ax": -1.87, "x": 115.5, "y": 181.5}, {"t": 81.832, "d": 4830.7, "spd": 158.0, "thr": 3.0, "brk": 1, "gear": 4, "rpm": 9394, "ax": -1.56, "x": 114.2, "y": 181.8}, {"t": 81.925, "d": 4834.5, "spd": 153.6, "thr": 3.0, "brk": 1, "gear": 4, "rpm": 9223, "ax": -1.3, "x": 113.7, "y": 181.9}, {"t": 82.125, "d": 4842.4, "spd": 144.3, "thr": 3.0, "brk": 1, "gear": 4, "rpm": 8854, "ax": -1.03, "x": 112.6, "y": 182.0}, {"t": 82.152, "d": 4843.4, "spd": 143.0, "thr": 3.0, "brk": 1, "gear": 4, "rpm": 8804, "ax": -0.98, "x": 112.5, "y": 182.0}, {"t": 82.305, "d": 4849.3, "spd": 137.3, "thr": 5.0, "brk": 1, "gear": 4, "rpm": 8542, "ax": -0.85, "x": 111.7, "y": 182.0}, {"t": 82.312, "d": 4849.5, "spd": 137.0, "thr": 5.0, "brk": 1, "gear": 4, "rpm": 8530, "ax": -0.66, "x": 111.6, "y": 182.0}, {"t": 82.545, "d": 4858.1, "spd": 132.8, "thr": 12.0, "brk": 1, "gear": 4, "rpm": 8439, "ax": -0.5, "x": 110.0, "y": 181.6}, {"t": 82.592, "d": 4859.8, "spd": 132.0, "thr": 14.0, "brk": 0, "gear": 4, "rpm": 8421, "ax": -0.31, "x": 109.7, "y": 181.5}, {"t": 82.832, "d": 4868.6, "spd": 132.0, "thr": 31.0, "brk": 0, "gear": 4, "rpm": 8581, "ax": -0.12, "x": 109.1, "y": 181.1}, {"t": 82.964, "d": 4873.4, "spd": 131.3, "thr": 46.0, "brk": 0, "gear": 4, "rpm": 8618, "ax": 0.06, "x": 108.7, "y": 180.8}, {"t": 83.032, "d": 4875.9, "spd": 131.0, "thr": 53.0, "brk": 0, "gear": 4, "rpm": 8637, "ax": 0.28, "x": 108.5, "y": 180.5}, {"t": 83.264, "d": 4884.5, "spd": 133.3, "thr": 65.0, "brk": 0, "gear": 4, "rpm": 9012, "ax": 0.46, "x": 107.5, "y": 179.5}, {"t": 83.432, "d": 4890.9, "spd": 135.0, "thr": 73.0, "brk": 0, "gear": 4, "rpm": 9283, "ax": 0.65, "x": 106.8, "y": 178.5}, {"t": 83.684, "d": 4901.0, "spd": 144.0, "thr": 78.0, "brk": 0, "gear": 4, "rpm": 9679, "ax": 0.85, "x": 106.0, "y": 177.1}, {"t": 83.712, "d": 4902.1, "spd": 145.0, "thr": 78.0, "brk": 0, "gear": 4, "rpm": 9723, "ax": 0.98, "x": 105.9, "y": 177.0}, {"t": 83.924, "d": 4911.5, "spd": 154.5, "thr": 90.0, "brk": 0, "gear": 4, "rpm": 10069, "ax": 1.1, "x": 105.7, "y": 176.6}, {"t": 84.112, "d": 4920.3, "spd": 163.0, "thr": 100.0, "brk": 0, "gear": 4, "rpm": 10375, "ax": 1.15, "x": 105.4, "y": 175.8}, {"t": 84.244, "d": 4926.6, "spd": 168.3, "thr": 100.0, "brk": 0, "gear": 4, "rpm": 10803, "ax": 1.15, "x": 105.1, "y": 175.1}, {"t": 84.364, "d": 4932.6, "spd": 173.1, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11191, "ax": 1.09, "x": 104.9, "y": 174.3}, {"t": 84.512, "d": 4940.1, "spd": 179.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11671, "ax": 1.02, "x": 104.6, "y": 173.3}, {"t": 84.744, "d": 4952.4, "spd": 187.1, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11296, "ax": 0.94, "x": 104.3, "y": 171.4}, {"t": 84.912, "d": 4961.6, "spd": 193.0, "thr": 99.0, "brk": 0, "gear": 4, "rpm": 11024, "ax": 0.88, "x": 104.1, "y": 170.1}, {"t": 85.672, "d": 5007.0, "spd": 215.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11823, "ax": 0.88, "x": 104.2, "y": 164.6}, {"t": 85.744, "d": 5011.4, "spd": 216.5, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11711, "ax": 0.87, "x": 104.2, "y": 164.0}, {"t": 85.912, "d": 5021.6, "spd": 220.0, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11451, "ax": 0.81, "x": 104.3, "y": 162.6}, {"t": 85.984, "d": 5026.2, "spd": 222.9, "thr": 100.0, "brk": 0, "gear": 5, "rpm": 11132, "ax": 0.77, "x": 104.3, "y": 161.9}, {"t": 86.112, "d": 5034.3, "spd": 228.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10566, "ax": 0.76, "x": 104.4, "y": 160.8}, {"t": 86.164, "d": 5037.6, "spd": 229.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10602, "ax": 0.78, "x": 104.4, "y": 160.4}, {"t": 86.312, "d": 5047.2, "spd": 232.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10705, "ax": 0.76, "x": 104.5, "y": 159.1}, {"t": 86.344, "d": 5049.3, "spd": 232.8, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10734, "ax": 0.66, "x": 104.5, "y": 158.8}, {"t": 86.464, "d": 5057.2, "spd": 235.8, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10843, "ax": 0.58, "x": 104.6, "y": 157.7}, {"t": 86.592, "d": 5065.8, "spd": 239.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10959, "ax": 0.54, "x": 104.7, "y": 156.6}, {"t": 86.664, "d": 5070.6, "spd": 240.2, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11023, "ax": 0.49, "x": 104.7, "y": 155.9}, {"t": 86.832, "d": 5082.0, "spd": 243.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11173, "ax": 0.44, "x": 104.8, "y": 153.5}, {"t": 86.944, "d": 5089.6, "spd": 244.1, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11248, "ax": 0.46, "x": 104.9, "y": 152.0}, {"t": 87.152, "d": 5103.9, "spd": 246.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11388, "ax": 0.5, "x": 105.0, "y": 150.5}, {"t": 87.432, "d": 5123.2, "spd": 249.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11511, "ax": 0.51, "x": 105.1, "y": 148.8}, {"t": 87.464, "d": 5125.5, "spd": 250.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11549, "ax": 0.51, "x": 105.1, "y": 148.4}, {"t": 87.625, "d": 5136.9, "spd": 254.8, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11740, "ax": 0.51, "x": 105.3, "y": 145.6}, {"t": 87.632, "d": 5137.4, "spd": 255.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11748, "ax": 0.52, "x": 105.3, "y": 145.5}, {"t": 87.792, "d": 5148.9, "spd": 258.0, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 11608, "ax": 0.52, "x": 105.3, "y": 144.3}, {"t": 87.945, "d": 5159.9, "spd": 259.5, "thr": 100.0, "brk": 0, "gear": 6, "rpm": 10766, "ax": 0.47, "x": 105.4, "y": 143.6}, {"t": 87.992, "d": 5163.3, "spd": 260.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10507, "ax": 0.41, "x": 105.4, "y": 143.3}, {"t": 88.152, "d": 5174.9, "spd": 262.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10563, "ax": 0.4, "x": 105.5, "y": 141.7}, {"t": 88.285, "d": 5184.7, "spd": 264.1, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10662, "ax": 0.41, "x": 105.6, "y": 140.2}, {"t": 88.472, "d": 5198.7, "spd": 267.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10800, "ax": 0.43, "x": 105.7, "y": 138.3}, {"t": 88.505, "d": 5201.2, "spd": 267.6, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10826, "ax": 0.44, "x": 105.7, "y": 138.0}, {"t": 88.545, "d": 5204.2, "spd": 268.2, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10858, "ax": 0.39, "x": 105.7, "y": 137.6}, {"t": 88.712, "d": 5216.7, "spd": 271.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10991, "ax": 0.33, "x": 105.8, "y": 135.9}, {"t": 88.905, "d": 5231.4, "spd": 273.9, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11039, "ax": 0.33, "x": 105.9, "y": 133.8}, {"t": 88.912, "d": 5232.0, "spd": 274.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11041, "ax": 0.34, "x": 105.9, "y": 133.8}, {"t": 89.065, "d": 5243.6, "spd": 274.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11111, "ax": 0.35, "x": 106.0, "y": 132.2}, {"t": 89.072, "d": 5244.1, "spd": 274.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11114, "ax": 0.36, "x": 106.0, "y": 132.1}, {"t": 89.225, "d": 5255.9, "spd": 276.9, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11165, "ax": 0.32, "x": 106.1, "y": 130.5}, {"t": 89.232, "d": 5256.5, "spd": 277.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11167, "ax": 0.34, "x": 106.1, "y": 130.4}, {"t": 89.504, "d": 5277.8, "spd": 281.9, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11333, "ax": 0.39, "x": 106.2, "y": 127.5}, {"t": 89.512, "d": 5278.4, "spd": 282.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11338, "ax": 0.36, "x": 106.2, "y": 127.3}, {"t": 89.704, "d": 5293.5, "spd": 283.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11463, "ax": 0.33, "x": 106.4, "y": 123.8}, {"t": 89.712, "d": 5294.1, "spd": 283.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11468, "ax": 0.28, "x": 106.4, "y": 123.6}, {"t": 89.952, "d": 5313.2, "spd": 286.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11547, "ax": 0.23, "x": 106.5, "y": 121.6}, {"t": 90.112, "d": 5326.0, "spd": 288.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11778, "ax": 0.23, "x": 106.6, "y": 120.7}, {"t": 90.164, "d": 5330.2, "spd": 288.3, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11686, "ax": 0.22, "x": 106.6, "y": 120.2}, {"t": 90.272, "d": 5338.8, "spd": 289.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11495, "ax": 0.17, "x": 106.7, "y": 119.1}, {"t": 90.344, "d": 5344.6, "spd": 289.3, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 11237, "ax": 0.12, "x": 106.7, "y": 118.2}, {"t": 90.512, "d": 5358.2, "spd": 290.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10634, "ax": 0.08, "x": 106.8, "y": 116.3}, {"t": 90.558, "d": 5361.9, "spd": 290.0, "thr": 100.0, "brk": 0, "gear": 7, "rpm": 10559, "ax": 0.05, "x": 106.8, "y": 115.8}], "corners": [{"id": "1", "tStart": 6.82, "tTrigger": 7.07, "tMin": 10.39, "tEnd": 11.58, "tExitEval": 11.58, "entryTrigger": "Brake ON", "entrySpeedKmh": 308.0, "minSpeedKmh": 70.0, "regime": "slow", "brakeDecelG": -3.12, "exitAccelG": 0.66, "x": 112.7, "y": 18.2, "isHeavyBraking": true}, {"id": "2", "tStart": 11.82, "tTrigger": 11.82, "tMin": 11.82, "tEnd": 14.03, "tExitEval": 14.03, "entryTrigger": "Throttle Lift", "entrySpeedKmh": 105.7, "minSpeedKmh": 105.7, "regime": "slow", "brakeDecelG": null, "exitAccelG": 0.92, "x": 123.5, "y": 24.5, "isHeavyBraking": false}, {"id": "3", "tStart": 14.22, "tTrigger": 14.22, "tMin": 14.22, "tEnd": 16.77, "tExitEval": 16.51, "entryTrigger": "Speed Dip", "entrySpeedKmh": 186.8, "minSpeedKmh": 186.8, "regime": "medium", "brakeDecelG": null, "exitAccelG": 0.71, "x": 138.6, "y": 21.9, "isHeavyBraking": false}, {"id": "4", "tStart": 21.47, "tTrigger": 21.47, "tMin": 23.99, "tEnd": 26.5, "tExitEval": 26.5, "entryTrigger": "Brake ON", "entrySpeedKmh": 298.0, "minSpeedKmh": 118.0, "regime": "slow", "brakeDecelG": -2.62, "exitAccelG": 0.77, "x": 215.7, "y": 39.5, "isHeavyBraking": true}, {"id": "5", "tStart": 28.15, "tTrigger": 28.15, "tMin": 28.15, "tEnd": 29.57, "tExitEval": 29.57, "entryTrigger": "Speed Dip", "entrySpeedKmh": 233.0, "minSpeedKmh": 233.0, "regime": "fast", "brakeDecelG": null, "exitAccelG": 0.33, "x": 192.7, "y": 66.3, "isHeavyBraking": false}, {"id": "6", "tStart": 29.79, "tTrigger": 29.79, "tMin": 30.63, "tEnd": 31.23, "tExitEval": 31.23, "entryTrigger": "Brake ON", "entrySpeedKmh": 239.0, "minSpeedKmh": 212.0, "regime": "fast", "brakeDecelG": -0.94, "exitAccelG": null, "x": 183.8, "y": 75.2, "isHeavyBraking": false}, {"id": "7", "tStart": 31.46, "tTrigger": 31.46, "tMin": 31.46, "tEnd": 33.6, "tExitEval": 33.6, "entryTrigger": "Speed Dip", "entrySpeedKmh": 220.2, "minSpeedKmh": 220.2, "regime": "fast", "brakeDecelG": null, "exitAccelG": 0.41, "x": 171.3, "y": 76.0, "isHeavyBraking": false}, {"id": "8", "tStart": 34.27, "tTrigger": 34.27, "tMin": 37.51, "tEnd": 40.36, "tExitEval": 40.36, "entryTrigger": "Brake ON", "entrySpeedKmh": 258.0, "minSpeedKmh": 77.0, "regime": "slow", "brakeDecelG": -2.07, "exitAccelG": 1.01, "x": 146.6, "y": 99.5, "isHeavyBraking": true}, {"id": "9", "tStart": 44.15, "tTrigger": 44.71, "tMin": 45.19, "tEnd": 45.19, "tExitEval": 45.19, "entryTrigger": "Brake ON", "entrySpeedKmh": 235.0, "minSpeedKmh": 178.0, "regime": "medium", "brakeDecelG": -3.9, "exitAccelG": null, "x": 149.6, "y": 51.2, "isHeavyBraking": false}, {"id": "10", "tStart": 45.42, "tTrigger": 45.42, "tMin": 47.31, "tEnd": 50.26, "tExitEval": 50.26, "entryTrigger": "Brake ON", "entrySpeedKmh": 159.6, "minSpeedKmh": 74.0, "regime": "slow", "brakeDecelG": -1.53, "exitAccelG": 1.05, "x": 141.2, "y": 42.0, "isHeavyBraking": true}, {"id": "11", "tStart": 57.59, "tTrigger": 57.59, "tMin": 59.47, "tEnd": 62.11, "tExitEval": 62.11, "entryTrigger": "Brake ON", "entrySpeedKmh": 283.0, "minSpeedKmh": 153.0, "regime": "medium", "brakeDecelG": -2.33, "exitAccelG": 0.67, "x": 141.5, "y": 142.7, "isHeavyBraking": true}, {"id": "12", "tStart": 65.54, "tTrigger": 65.54, "tMin": 65.54, "tEnd": 67.6, "tExitEval": 67.51, "entryTrigger": "Speed Dip", "entrySpeedKmh": 260.5, "minSpeedKmh": 260.5, "regime": "fast", "brakeDecelG": null, "exitAccelG": 0.17, "x": 181.0, "y": 111.3, "isHeavyBraking": false}, {"id": "13", "tStart": 67.97, "tTrigger": 67.99, "tMin": 70.39, "tEnd": 72.39, "tExitEval": 72.39, "entryTrigger": "Brake ON", "entrySpeedKmh": 243.0, "minSpeedKmh": 135.0, "regime": "medium", "brakeDecelG": -1.48, "exitAccelG": 0.79, "x": 204.4, "y": 127.3, "isHeavyBraking": true}, {"id": "14", "tStart": 80.2, "tTrigger": 80.47, "tMin": 83.03, "tEnd": 83.71, "tExitEval": 83.71, "entryTrigger": "Brake ON", "entrySpeedKmh": 293.0, "minSpeedKmh": 131.0, "regime": "medium", "brakeDecelG": -2.23, "exitAccelG": 0.58, "x": 110.1, "y": 181.6, "isHeavyBraking": true}, {"id": "15", "tStart": 83.92, "tTrigger": 83.92, "tMin": 83.92, "tEnd": 86.46, "tExitEval": 86.46, "entryTrigger": "Throttle Lift", "entrySpeedKmh": 154.5, "minSpeedKmh": 154.5, "regime": "medium", "brakeDecelG": null, "exitAccelG": 0.86, "x": 104.4, "y": 172.4, "isHeavyBraking": false}]};
+    const samples = DATA.samples;
+    const corners = DATA.corners;
+    const LAP_DUR = DATA.meta.lapDurationSec;
+    const YT_ID = DATA.meta.youtubeId;
+
+    let activeMode = "yt"; // "yt" | "local" | "sim"
+    let lapOffsetSec = DATA.meta.defaultOffsetSec;
+    let ytPlayer = null;
+    let ytReady = false;
+    let simPlaying = false;
+    let simLapTime = 0;
+    let simRate = 1.0;
+    let lastRafTs = performance.now();
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    function el(tag, attrs, parent) {
+      const n = document.createElementNS(svgNS, tag);
+      for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, String(v));
+      if (parent) parent.appendChild(n);
+      return n;
+    }
+
+    // Interpolate telemetry smoothly at any lapTime t in [0, LAP_DUR]
+    function sampleAt(t) {
+      const tc = Math.max(0, Math.min(LAP_DUR, t));
+      let lo = 0, hi = samples.length - 1;
+      while (lo < hi - 1) {
+        const mid = (lo + hi) >> 1;
+        if (samples[mid].t <= tc) lo = mid; else hi = mid;
+      }
+      const a = samples[lo], b = samples[hi];
+      const span = Math.max(b.t - a.t, 1e-4);
+      const f = Math.max(0, Math.min(1, (tc - a.t) / span));
+      return {
+        t: tc,
+        d: a.d + (b.d - a.d) * f,
+        spd: a.spd + (b.spd - a.spd) * f,
+        thr: a.thr + (b.thr - a.thr) * f,
+        brk: f < 0.5 ? a.brk : b.brk,
+        gear: f < 0.5 ? a.gear : b.gear,
+        rpm: a.rpm + (b.rpm - a.rpm) * f,
+        ax: a.ax + (b.ax - a.ax) * f,
+        x: a.x + (b.x - a.x) * f,
+        y: a.y + (b.y - a.y) * f,
+      };
+    }
+
+    function fmtClock(sec) {
+      const s = Math.max(0, sec);
+      const m = Math.floor(s / 60);
+      const rem = (s - m * 60).toFixed(2).padStart(5, "0");
+      return `${m}:${rem}`;
+    }
+
+    // 1. Build Mini Bahrain Track Map SVG
+    const mapSvg = document.getElementById("mini-map");
+    let carDotHalo, carDot;
+    {
+      const speedColor = (s) => s < 130 ? "#ff453a" : s <= 210 ? "#ffb340" : s <= 275 ? "#30d158" : "#2997ff";
+      const allPts = samples.map((p) => `${p.x},${p.y}`).join(" ");
+      el("polyline", { points: allPts, fill: "none", stroke: "#2c2c30", "stroke-width": 8, "stroke-linecap": "round", "stroke-linejoin": "round" }, mapSvg);
+      for (let i = 0; i < samples.length - 1; i++) {
+        const p = samples[i], q = samples[i + 1];
+        el("line", { x1: p.x, y1: p.y, x2: q.x, y2: q.y, stroke: speedColor(p.spd), "stroke-width": 4, "stroke-linecap": "round" }, mapSvg);
+      }
+      // Turn dots
+      corners.forEach((c) => {
+        const g = el("g", { style: "cursor:pointer" }, mapSvg);
+        g.addEventListener("click", () => seekToLapTime(Math.max(0, c.tStart - 0.5)));
+        el("circle", { cx: c.x, cy: c.y, r: 4.5, fill: "#161618", stroke: "#98989d", "stroke-width": 1.2 }, g);
+        const txt = el("text", { x: c.x, y: c.y + 2.5, "text-anchor": "middle", "font-size": 6.5, "font-weight": 700, fill: "#f5f5f7" }, g);
+        txt.textContent = c.id;
+      });
+      carDotHalo = el("circle", { cx: samples[0].x, cy: samples[0].y, r: 10, fill: "#e8002d", opacity: 0.32 }, mapSvg);
+      carDot = el("circle", { cx: samples[0].x, cy: samples[0].y, r: 5.5, fill: "#e8002d", stroke: "#ffffff", "stroke-width": 2 }, mapSvg);
+    }
+
+    // 2. Build Stacked Mini Time-Series SVG (Speed + Pedals + Longitudinal g)
+    const traceSvg = document.getElementById("trace-stack");
+    const TW = 350, TP = { l: 28, r: 8 };
+    const tx = (t) => TP.l + (t / LAP_DUR) * (TW - TP.l - TP.r);
+    let playheadLine;
+    {
+      // Band 1: Speed (y: 8..72)
+      const sy = (v) => 72 - (v / 340) * 62;
+      el("text", { x: 2, y: 16, "font-size": 8.5, fill: "#98989d", "font-weight": 700 }, traceSvg).textContent = "KM/H";
+      el("line", { x1: TP.l, y1: 72, x2: TW - TP.r, y2: 72, stroke: "#2c2c30" }, traceSvg);
+      corners.forEach((c) => {
+        if (c.isHeavyBraking) {
+          el("rect", { x: tx(c.tTrigger), y: 8, width: Math.max(2, tx(c.tMin) - tx(c.tTrigger)), height: 64, fill: "rgba(255,69,58,0.16)" }, traceSvg);
+        }
+      });
+      el("polyline", { points: samples.map((s) => `${tx(s.t).toFixed(1)},${sy(s.spd).toFixed(1)}`).join(" "), fill: "none", stroke: "#2997ff", "stroke-width": 1.8 }, traceSvg);
+
+      // Band 2: Throttle & Brake (y: 86..136)
+      const py = (v) => 136 - (v / 105) * 48;
+      el("text", { x: 2, y: 94, "font-size": 8.5, fill: "#98989d", "font-weight": 700 }, traceSvg).textContent = "PED";
+      el("line", { x1: TP.l, y1: 136, x2: TW - TP.r, y2: 136, stroke: "#2c2c30" }, traceSvg);
+      el("polyline", { points: samples.map((s) => `${tx(s.t).toFixed(1)},${py(s.thr).toFixed(1)}`).join(" "), fill: "none", stroke: "#30d158", "stroke-width": 1.5 }, traceSvg);
+      el("polyline", { points: samples.map((s) => `${tx(s.t).toFixed(1)},${py(s.brk * 100).toFixed(1)}`).join(" "), fill: "none", stroke: "#ff453a", "stroke-width": 1.3 }, traceSvg);
+
+      // Band 3: Longitudinal a_x (g) (y: 150..212, range -5.5..+2.2)
+      const ay = (v) => 212 - ((Math.max(-5.5, Math.min(2.2, v)) + 5.5) / 7.7) * 60;
+      const ay0 = ay(0);
+      el("text", { x: 2, y: 158, "font-size": 8.5, fill: "#98989d", "font-weight": 700 }, traceSvg).textContent = "G";
+      el("line", { x1: TP.l, y1: ay0, x2: TW - TP.r, y2: ay0, stroke: "#52525b", "stroke-dasharray": "2 2" }, traceSvg);
+      el("line", { x1: TP.l, y1: 212, x2: TW - TP.r, y2: 212, stroke: "#2c2c30" }, traceSvg);
+      el("polyline", { points: samples.map((s) => `${tx(s.t).toFixed(1)},${ay(s.ax).toFixed(1)}`).join(" "), fill: "none", stroke: "#ffb340", "stroke-width": 1.6 }, traceSvg);
+
+      // Time axis labels
+      [0, 30, 60, 90].forEach((ts) => {
+        const t = el("text", { x: tx(ts), y: 223, "text-anchor": "middle", "font-size": 8.5, fill: "#98989d" }, traceSvg);
+        t.textContent = ts + "s";
+      });
+
+      playheadLine = el("line", { x1: TP.l, y1: 6, x2: TP.l, y2: 214, stroke: "#ffffff", "stroke-width": 1.8 }, traceSvg);
+
+      traceSvg.addEventListener("click", (e) => {
+        const r = traceSvg.getBoundingClientRect();
+        const sx = ((e.clientX - r.left) / r.width) * TW;
+        const frac = Math.max(0, Math.min(1, (sx - TP.l) / (TW - TP.l - TP.r)));
+        seekToLapTime(frac * LAP_DUR);
+      });
+    }
+
+    // Quick Heavy-Braking Corner Jump Chips
+    const chipsDiv = document.getElementById("jump-chips");
+    corners.filter((c) => c.isHeavyBraking || c.id === "10" || c.id === "15").forEach((c) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (c.isHeavyBraking ? " heavy" : "");
+      b.textContent = `T${c.id}${c.brakeDecelG ? ' ' + c.brakeDecelG.toFixed(1) + 'g' : ''}`;
+      b.title = `Jump to Turn ${c.id} (${c.entryTrigger}, min ${c.minSpeedKmh} km/h)`;
+      b.addEventListener("click", () => seekToLapTime(Math.max(0, c.tTrigger - 1.0)));
+      chipsDiv.appendChild(b);
+    });
+
+    // Render HUD from a lap time t
+    const hudClock = document.getElementById("hud-clock");
+    const hudSpeed = document.getElementById("hud-speed");
+    const hudDist = document.getElementById("hud-dist");
+    const hudGear = document.getElementById("hud-gear");
+    const hudRpm = document.getElementById("hud-rpm");
+    const barRpm = document.getElementById("bar-rpm");
+    const hudThr = document.getElementById("hud-thr");
+    const barThr = document.getElementById("bar-thr");
+    const hudBrk = document.getElementById("hud-brk");
+    const hudBrkTxt = document.getElementById("hud-brk-txt");
+    const hudAx = document.getElementById("hud-ax");
+    const gNeg = document.getElementById("g-neg");
+    const gPos = document.getElementById("g-pos");
+    const cBanner = document.getElementById("corner-banner");
+    const cTitle = document.getElementById("c-title");
+    const cSub = document.getElementById("c-sub");
+    const cStat = document.getElementById("c-stat");
+
+    function renderTelemetry(lapT) {
+      const s = sampleAt(lapT);
+      hudClock.textContent = `t = ${fmtClock(s.t)} / 1:30.558`;
+      hudSpeed.textContent = Math.round(s.spd);
+      hudDist.textContent = `${Math.round(s.d)} m`;
+      hudGear.textContent = s.gear > 0 ? s.gear : "-";
+      hudRpm.textContent = `${Math.round(s.rpm).toLocaleString()} rpm`;
+
+      const rpmPct = Math.max(0, Math.min(100, ((s.rpm - 4000) / 9000) * 100));
+      barRpm.style.width = `${rpmPct}%`;
+      barRpm.style.background = s.rpm > 11800 ? "#ff453a" : s.rpm > 10500 ? "#ffb340" : "#30d158";
+
+      const thrPct = Math.round(s.thr);
+      hudThr.textContent = `${thrPct}%`;
+      barThr.style.width = `${thrPct}%`;
+
+      hudBrkTxt.textContent = s.brk ? "1" : "0";
+      hudBrk.textContent = s.brk ? "BRAKE ON" : "OFF";
+      hudBrk.className = s.brk ? "brake-pill on" : "brake-pill";
+
+      hudAx.textContent = `${s.ax >= 0 ? "+" : ""}${s.ax.toFixed(2)} g`;
+      hudAx.style.color = s.ax < -0.35 ? "var(--slow)" : s.ax > 0.25 ? "var(--fast)" : "var(--ink)";
+      if (s.ax < 0) {
+        gNeg.style.width = `${Math.min(72, (Math.abs(s.ax) / 5.0) * 72)}%`;
+        gPos.style.width = "0%";
+      } else {
+        gPos.style.width = `${Math.min(28, (s.ax / 2.0) * 28)}%`;
+        gNeg.style.width = "0%";
+      }
+
+      // Move live car dot & vertical playhead
+      carDot.setAttribute("cx", s.x);
+      carDot.setAttribute("cy", s.y);
+      carDotHalo.setAttribute("cx", s.x);
+      carDotHalo.setAttribute("cy", s.y);
+      const px = tx(s.t);
+      playheadLine.setAttribute("x1", px);
+      playheadLine.setAttribute("x2", px);
+
+      // Active corner banner
+      const activeC = corners.find((c) => s.t >= c.tStart && s.t <= c.tEnd);
+      if (activeC) {
+        cBanner.className = `corner-banner ${activeC.regime}`;
+        cTitle.textContent = `Turn ${activeC.id} · ${activeC.regime.toUpperCase()} (${activeC.entryTrigger})`;
+        cSub.textContent = `Entry ${activeC.entrySpeedKmh} → Min ${activeC.minSpeedKmh} km/h`;
+        const bStr = activeC.brakeDecelG !== null ? `${activeC.brakeDecelG.toFixed(2)}g brk` : "";
+        const eStr = activeC.exitAccelG !== null ? `+${activeC.exitAccelG.toFixed(2)}g exit` : "";
+        cStat.innerHTML = `<div style="color:var(--slow)">${bStr}</div><div style="color:var(--fast)">${eStr}</div>`;
+      } else {
+        cBanner.className = "corner-banner";
+        cTitle.textContent = s.spd > 275 ? "Full-Throttle Straight" : "Transition / Approach";
+        cSub.textContent = `Lap progress ${(s.t / LAP_DUR * 100).toFixed(0)}%`;
+        cStat.innerHTML = "";
+      }
+    }
+
+    // Playback source switching & seeking
+    const localVideo = document.getElementById("local-video");
+    const fallbackOverlay = document.getElementById("fallback-overlay");
+    const simBar = document.getElementById("sim-bar");
+    const simScrub = document.getElementById("sim-scrub");
+    const simTimeLbl = document.getElementById("sim-time-lbl");
+    const simPlayBtn = document.getElementById("sim-play");
+    const offsetInput = document.getElementById("offset-input");
+
+    function setMode(next) {
+      activeMode = next;
+      ["yt", "local", "sim"].forEach((m) => {
+        document.getElementById("mode-" + m).classList.toggle("active", m === next);
+      });
+      const ytEl = document.getElementById("yt-player");
+      ytEl.style.display = next === "yt" ? "block" : "none";
+      localVideo.style.display = next === "local" ? "block" : "none";
+      simBar.classList.toggle("show", next === "sim");
+      if (next === "sim") {
+        fallbackOverlay.classList.add("show");
+        document.getElementById("fb-title").textContent = "Standalone 60fps Telemetry Replay Active";
+        document.getElementById("fb-desc").textContent =
+          "Use Play/Pause, slow-motion speed controls (0.25× / 0.5× / 1×), or click any corner on the left-hand traces to inspect Leclerc's pole lap frame-by-frame.";
+      } else if (next === "local") {
+        fallbackOverlay.classList.remove("show");
+        if (!localVideo.src) document.getElementById("file-input").click();
+      } else {
+        fallbackOverlay.classList.remove("show");
+      }
+    }
+
+    function getCurrentVideoTime() {
+      if (activeMode === "yt" && ytPlayer && ytReady && typeof ytPlayer.getCurrentTime === "function") {
+        return ytPlayer.getCurrentTime();
+      }
+      if (activeMode === "local") return localVideo.currentTime || 0;
+      return simLapTime + lapOffsetSec;
+    }
+
+    function seekToLapTime(lapT) {
+      const clamped = Math.max(0, Math.min(LAP_DUR, lapT));
+      if (activeMode === "yt" && ytPlayer && ytReady && typeof ytPlayer.seekTo === "function") {
+        ytPlayer.seekTo(Math.max(0, clamped + lapOffsetSec), true);
+      } else if (activeMode === "local" && localVideo.src) {
+        localVideo.currentTime = Math.max(0, clamped + lapOffsetSec);
+      } else {
+        simLapTime = clamped;
+        simScrub.value = clamped;
+      }
+      renderTelemetry(clamped);
+    }
+
+    function setOffset(val) {
+      lapOffsetSec = Math.round(val * 100) / 100;
+      offsetInput.value = lapOffsetSec.toFixed(1);
+    }
+
+    document.getElementById("mode-yt").addEventListener("click", () => setMode("yt"));
+    document.getElementById("mode-local").addEventListener("click", () => setMode("local"));
+    document.getElementById("mode-sim").addEventListener("click", () => setMode("sim"));
+    document.getElementById("fb-sim-btn").addEventListener("click", () => { setMode("sim"); simPlaying = true; simPlayBtn.textContent = "❚❚ Pause"; });
+    document.getElementById("fb-local-btn").addEventListener("click", () => { setMode("local"); document.getElementById("file-input").click(); });
+    document.getElementById("pick-file-btn").addEventListener("click", () => document.getElementById("file-input").click());
+
+    // Drag-and-drop local video directly onto the 16:9 stage
+    const shell = document.getElementById("video-shell");
+    shell.addEventListener("dragover", (e) => { e.preventDefault(); shell.style.borderColor = "#2997ff"; });
+    shell.addEventListener("dragleave", () => { shell.style.borderColor = "var(--border)"; });
+    shell.addEventListener("drop", (e) => {
+      e.preventDefault();
+      shell.style.borderColor = "var(--border)";
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      localVideo.src = URL.createObjectURL(file);
+      setMode("local");
+      localVideo.play().catch(() => {});
+    });
+
+    // Allow pasting any embeddable YouTube URL or 11-char ID
+    document.getElementById("custom-yt-load").addEventListener("click", () => {
+      const raw = (document.getElementById("custom-yt-input").value || "").trim();
+      const match = raw.match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/) || raw.match(/^([A-Za-z0-9_-]{11})$/);
+      if (!match) return;
+      fallbackOverlay.classList.remove("show");
+      setMode("yt");
+      if (ytPlayer && ytReady && typeof ytPlayer.loadVideoById === "function") {
+        ytPlayer.loadVideoById(match[1]);
+      }
+    });
+
+    document.getElementById("file-input").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      localVideo.src = URL.createObjectURL(file);
+      setMode("local");
+      localVideo.play().catch(() => {});
+    });
+
+    document.getElementById("nudge-m05").addEventListener("click", () => setOffset(lapOffsetSec - 0.5));
+    document.getElementById("nudge-m01").addEventListener("click", () => setOffset(lapOffsetSec - 0.1));
+    document.getElementById("nudge-p01").addEventListener("click", () => setOffset(lapOffsetSec + 0.1));
+    document.getElementById("nudge-p05").addEventListener("click", () => setOffset(lapOffsetSec + 0.5));
+    offsetInput.addEventListener("change", () => setOffset(parseFloat(offsetInput.value) || 0));
+    document.getElementById("mark-sf-btn").addEventListener("click", () => {
+      const vt = getCurrentVideoTime();
+      setOffset(vt);
+      renderTelemetry(0);
+    });
+
+    // Standalone Replay controls
+    simPlayBtn.addEventListener("click", () => {
+      simPlaying = !simPlaying;
+      simPlayBtn.textContent = simPlaying ? "❚❚ Pause" : "▶ Play Lap";
+    });
+    document.getElementById("sim-reset").addEventListener("click", () => {
+      simLapTime = 0;
+      simScrub.value = 0;
+      renderTelemetry(0);
+    });
+    simScrub.addEventListener("input", () => {
+      simLapTime = parseFloat(simScrub.value) || 0;
+      renderTelemetry(simLapTime);
+    });
+    document.querySelectorAll(".sim-rate").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        simRate = parseFloat(btn.dataset.rate) || 1;
+        document.querySelectorAll(".sim-rate").forEach((b) => b.classList.remove("primary"));
+        btn.classList.add("primary");
+      });
+    });
+
+    // YouTube IFrame Player API bootstrap
+    window.onYouTubeIframeAPIReady = function () {
+      const playerVars = { rel: 0, modestbranding: 1, playsinline: 1 };
+      if (window.location.protocol.startsWith("http")) {
+        playerVars.origin = window.location.origin;
+      }
+      ytPlayer = new YT.Player("yt-player", {
+        videoId: YT_ID,
+        width: "100%",
+        height: "100%",
+        playerVars,
+        events: {
+          onReady: () => { ytReady = true; },
+          onError: (evt) => {
+            // 101 / 150 = owner disabled third-party embedding (common on F1 official channel)
+            if (evt.data === 101 || evt.data === 150 || evt.data === 153) {
+              fallbackOverlay.classList.add("show");
+            }
+          },
+        },
+      });
+    };
+    (function loadYT() {
+      const tag = document.createElement("script");
+      tag.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(tag);
+    })();
+
+    // 60fps Sync Loop
+    function tick(now) {
+      const dt = Math.min(0.1, (now - lastRafTs) / 1000);
+      lastRafTs = now;
+      if (activeMode === "yt" && ytPlayer && ytReady && typeof ytPlayer.getCurrentTime === "function") {
+        const vt = ytPlayer.getCurrentTime();
+        renderTelemetry(vt - lapOffsetSec);
+      } else if (activeMode === "local") {
+        renderTelemetry((localVideo.currentTime || 0) - lapOffsetSec);
+      } else if (activeMode === "sim") {
+        if (simPlaying) {
+          simLapTime += dt * simRate;
+          if (simLapTime >= LAP_DUR) { simLapTime = 0; }
+          simScrub.value = simLapTime.toFixed(2);
+        }
+        simTimeLbl.textContent = `${fmtClock(simLapTime)} / 1:30.558`;
+        renderTelemetry(simLapTime);
+      }
+      requestAnimationFrame(tick);
+    }
+    renderTelemetry(0);
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
