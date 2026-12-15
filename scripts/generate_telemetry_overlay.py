@@ -17,7 +17,7 @@ from scipy.ndimage import gaussian_filter, gaussian_filter1d
 
 from f1_predictor.config import PATHS
 from f1_predictor.data import FastF1Loader
-from f1_predictor.features.corners import classify_corner_speed, compute_corner_bounds
+from f1_predictor.telemetry.exporter import CIRCUIT_CATALOG, build_lap_payload_from_fastf1
 
 G_ACCEL = 9.80665
 DEFAULT_YOUTUBE_ID = "jSIAT0UYotQ"
@@ -97,455 +97,27 @@ def build_overlay_html(
     youtube_id: str = DEFAULT_YOUTUBE_ID,
     output_path: Path | None = None,
 ) -> Path:
-    loader = FastF1Loader(PATHS.cache_dir)
-    info = loader.get_weekend_info(year, event)
-    sess = loader.load_session(year, event, session_code, telemetry=True)
-    corners_df, track_len = loader.extract_circuit_corners(sess)
-
-    lap = sess.laps.pick_drivers(driver).pick_fastest()
-    drv_code = str(lap["Driver"])
-    team_name = str(lap.get("Team", ""))
-    lap_time_s = float(pd.to_timedelta(lap["LapTime"]).total_seconds())
-    compound = str(lap.get("Compound", "SOFT"))
-
-    tel = lap.get_telemetry().copy()
-    tel["t_sec"] = pd.to_timedelta(tel["Time"]).dt.total_seconds()
-    tel["t_sec"] = tel["t_sec"] - float(tel["t_sec"].iloc[0])
-    tel["Speed"] = pd.to_numeric(tel["Speed"], errors="coerce")
-    tel["Distance"] = pd.to_numeric(tel["Distance"], errors="coerce")
-    tel["Throttle"] = pd.to_numeric(tel["Throttle"], errors="coerce").fillna(0.0)
-    tel["BrakeNum"] = tel["Brake"].astype("boolean").fillna(False).astype(int)
-    tel["DRSNum"] = (pd.to_numeric(tel.get("DRS", 0), errors="coerce").fillna(0) >= 10).astype(int)
-    tel["nGear"] = pd.to_numeric(tel.get("nGear", 0), errors="coerce").fillna(0).astype(int)
-    tel["RPM"] = pd.to_numeric(tel.get("RPM", 0), errors="coerce").fillna(0.0)
-    tel["X"] = pd.to_numeric(tel["X"], errors="coerce")
-    tel["Y"] = pd.to_numeric(tel["Y"], errors="coerce")
-    tel = tel.dropna(subset=["Distance", "Speed", "t_sec", "X", "Y"]).reset_index(drop=True)
-
-    # Normalize track XY into large 920 x 490 stage SVG box preserving aspect ratio
-    xs = tel["X"].to_numpy(dtype=float)
-    ys = tel["Y"].to_numpy(dtype=float)
-    c_xs = corners_df["X"].dropna().to_numpy(dtype=float) if "X" in corners_df.columns else xs
-    c_ys = corners_df["Y"].dropna().to_numpy(dtype=float) if "Y" in corners_df.columns else ys
-    min_x, max_x = float(min(xs.min(), c_xs.min())), float(max(xs.max(), c_xs.max()))
-    min_y, max_y = float(min(ys.min(), c_ys.min())), float(max(ys.max(), c_ys.max()))
-    span_x = max(max_x - min_x, 1.0)
-    span_y = max(max_y - min_y, 1.0)
-    pad = 44.0
-    mw, mh = 920.0, 490.0
-    scale = min((mw - 2 * pad) / span_x, (mh - 2 * pad) / span_y)
-    off_x = pad + ((mw - 2 * pad) - span_x * scale) / 2.0
-    off_y = pad + ((mh - 2 * pad) - span_y * scale) / 2.0
-
-    def to_svg(xv: float, yv: float) -> tuple[float, float]:
-        sx = off_x + (xv - min_x) * scale
-        sy = mh - (off_y + (yv - min_y) * scale)
-        return round(sx, 1), round(sy, 1)
-
-    v_mps = tel["Speed"].to_numpy(dtype=float) / 3.6
-    t_arr = tel["t_sec"].to_numpy(dtype=float)
-    d_arr = tel["Distance"].to_numpy(dtype=float)
-    thr_arr = tel["Throttle"].to_numpy(dtype=float)
-    brk_arr = tel["BrakeNum"].to_numpy(dtype=int)
-    drs_arr = tel["DRSNum"].to_numpy(dtype=int)
-
-    dt_grad = np.gradient(t_arr)
-    dt_grad = np.where(np.abs(dt_grad) < 1e-3, np.nan, dt_grad)
-    ax_raw_g = np.gradient(v_mps) / dt_grad / G_ACCEL
-    ax_raw_g = np.clip(np.nan_to_num(ax_raw_g, nan=0.0), -6.5, 2.8)
-    kernel = np.ones(7) / 7.0
-    ax_smooth_g = np.convolve(ax_raw_g, kernel, mode="same")
-
-    # =========================================================================
-    # DE-ALIAS 3.7 Hz GEAR STREAM INTO SMOOTH 25 Hz SEQUENTIAL GEAR SEQUENCE
-    # + DERIVE TRUE 2-D LATERAL G-FORCE (a_y = -v * d(psi)/dt / g) ON 25 Hz GRID
-    # =========================================================================
-    dt_grid = 0.04  # 25 Hz uniform timeline
-    t_grid = np.arange(0.0, float(t_arr[-1]), dt_grid)
-    if t_grid[-1] < float(t_arr[-1]) - 0.01:
-        t_grid = np.append(t_grid, float(t_arr[-1]))
-
-    spd_g = np.interp(t_grid, t_arr, tel["Speed"].to_numpy(dtype=float))
-    v_mps_g = spd_g / 3.6
-    d_g = np.interp(t_grid, t_arr, d_arr)
-    thr_g = np.interp(t_grid, t_arr, thr_arr)
-    brk_g = (np.interp(t_grid, t_arr, brk_arr.astype(float)) >= 0.5).astype(int)
-    drs_g = (np.interp(t_grid, t_arr, drs_arr.astype(float)) >= 0.5).astype(int)
-    ax_g = np.interp(t_grid, t_arr, ax_smooth_g)
-    rpm_raw_g = np.interp(t_grid, t_arr, tel["RPM"].to_numpy(dtype=float))
-
-    # Scale-invariant lateral acceleration from unique GPS/position fixes via CubicSpline + Gaussian smoothing
-    # Sign convention (vehicle body frame): +a_y = right-hand turn (R), -a_y = left-hand turn (L)
-    pos_mask = np.concatenate([[True], (np.diff(xs) != 0) | (np.diff(ys) != 0)]) & np.concatenate(
-        [[True], np.diff(t_arr) > 1e-4]
-    )
-    if int(pos_mask.sum()) >= 10:
-        x_g = CubicSpline(t_arr[pos_mask], xs[pos_mask])(t_grid)
-        y_g = CubicSpline(t_arr[pos_mask], ys[pos_mask])(t_grid)
-        xs_s = gaussian_filter1d(x_g, sigma=6.0)
-        ys_s = gaussian_filter1d(y_g, sigma=6.0)
-        dx_dt = np.gradient(xs_s, t_grid)
-        dy_dt = np.gradient(ys_s, t_grid)
-        psi_unwrapped = np.unwrap(np.arctan2(dy_dt, dx_dt))
-        dpsi_dt = gaussian_filter1d(np.gradient(psi_unwrapped, t_grid), sigma=3.6)
-        ay_g = np.clip(-(v_mps_g * dpsi_dt) / G_ACCEL, -6.0, 6.0)
+    default_json = PATHS.root / "web" / "public" / "telemetry" / "laps" / f"{year}_{event.lower()}_{session_code}_{driver}_SOFT.json"
+    if default_json.exists():
+        payload = json.loads(default_json.read_text(encoding="utf-8"))
     else:
-        x_g = np.interp(t_grid, t_arr, xs)
-        y_g = np.interp(t_grid, t_arr, ys)
-        ay_g = np.zeros_like(t_grid)
-
-    g_mag_g = np.hypot(ax_g, ay_g)
-    # 360° vector bearing: 0° = Pure Accel (+ax), 90° = Pure Right (+ay), 180° = Pure Brake (-ax), 270° = Pure Left (-ay)
-    g_deg_g = (np.degrees(np.arctan2(ay_g, ax_g)) + 360.0) % 360.0
-
-    drv_tel = {drv_code: [tel[["Distance", "Speed", "Throttle", "Brake"]]]}
-    bounded = compute_corner_bounds(corners_df, drv_tel, track_len)
-
-    corners_list = []
-    for _, crow in bounded.iterrows():
-        cid = str(crow["CornerId"])
-        ent_m = float(crow["entry_distance_m"])
-        ext_m = float(crow["exit_distance_m"])
-        in_zone = (d_arr >= ent_m) & (d_arr <= ext_m)
-        if not np.any(in_zone):
-            continue
-        z_idx = np.where(in_zone)[0]
-        min_idx = int(z_idx[int(np.argmin(tel["Speed"].to_numpy()[z_idx]))])
-        d_min = float(d_arr[min_idx])
-        t_min = float(t_arr[min_idx])
-        v_min_kmh = float(tel["Speed"].iloc[min_idx])
-        v_min_mps = v_min_kmh / 3.6
-
-        app_idx = np.where((d_arr >= ent_m) & (d_arr <= d_min))[0]
-        brk_idx = app_idx[brk_arr[app_idx] == 1]
-        if len(brk_idx) >= 2:
-            trigger = "Brake ON"
-            trig_i = int(brk_idx[0])
-        else:
-            lift_idx = app_idx[thr_arr[app_idx] < 95.0]
-            if len(lift_idx) >= 1:
-                trigger = "Throttle Lift"
-                trig_i = int(lift_idx[0])
-            else:
-                trigger = "Speed Dip"
-                trig_i = int(app_idx[0]) if len(app_idx) > 0 else min_idx
-
-        d_trig = float(d_arr[trig_i])
-        t_trig = float(t_arr[trig_i])
-        v_ent_kmh = float(tel["Speed"].iloc[trig_i])
-        dd_brk = d_min - d_trig
-        a_brake_g = (
-            ((v_min_mps**2 - (v_ent_kmh / 3.6) ** 2) / (2.0 * dd_brk) / G_ACCEL)
-            if dd_brk >= 12.0 and (v_ent_kmh - v_min_kmh) >= 25.0
-            else None
+        loader = FastF1Loader(PATHS.cache_dir)
+        track_key = event if event in CIRCUIT_CATALOG else "Bahrain"
+        cat = CIRCUIT_CATALOG[track_key]
+        sess = loader.load_session(year, cat["fastf1_event"], session_code, telemetry=True)
+        corners_df, track_len = loader.extract_circuit_corners(sess)
+        lap = sess.laps.pick_drivers(driver).pick_fastest()
+        payload = build_lap_payload_from_fastf1(
+            sess=sess,
+            corners_df=corners_df,
+            track_len=track_len,
+            year=year,
+            track_key=track_key,
+            session_code=session_code,
+            lap=lap,
         )
-
-        ex_idx = np.where((d_arr >= d_min) & (d_arr <= min(ext_m, d_min + 150.0)))[0]
-        if len(ex_idx) > 2:
-            re_brk = np.where(brk_arr[ex_idx[1:]] == 1)[0]
-            if len(re_brk) > 0:
-                ex_idx = ex_idx[: int(re_brk[0]) + 1]
-        if len(ex_idx) >= 2:
-            end_i = int(ex_idx[-1])
-            d_ex = float(d_arr[end_i])
-            t_ex = float(t_arr[end_i])
-            v_ex_kmh = float(tel["Speed"].iloc[end_i])
-            dd_ex = d_ex - d_min
-            a_exit_g = (
-                (((v_ex_kmh / 3.6) ** 2 - v_min_mps**2) / (2.0 * dd_ex) / G_ACCEL)
-                if dd_ex >= 15.0 and v_ex_kmh > v_min_kmh + 10.0
-                else None
-            )
-        else:
-            t_ex = float(t_arr[z_idx[-1]])
-            a_exit_g = None
-
-        # Peak signed lateral G inside corner zone
-        t_c_start = float(t_arr[z_idx[0]])
-        t_c_end = float(t_arr[z_idx[-1]])
-        gz_mask = (t_grid >= t_c_start) & (t_grid <= t_c_end)
-        if np.any(gz_mask):
-            ay_zone = ay_g[gz_mask]
-            peak_lat_g = float(ay_zone[int(np.argmax(np.abs(ay_zone)))])
-        else:
-            peak_lat_g = None
-
-        sx, sy = (
-            to_svg(float(crow["X"]), float(crow["Y"]))
-            if pd.notna(crow.get("X"))
-            else to_svg(float(tel["X"].iloc[min_idx]), float(tel["Y"].iloc[min_idx]))
-        )
-        corners_list.append(
-            {
-                "id": cid,
-                "tStart": round(t_c_start, 2),
-                "tTrigger": round(t_trig, 2),
-                "tMin": round(t_min, 2),
-                "tEnd": round(t_c_end, 2),
-                "tExitEval": round(t_ex, 2),
-                "entryTrigger": trigger,
-                "entrySpeedKmh": round(v_ent_kmh, 1),
-                "minSpeedKmh": round(v_min_kmh, 1),
-                "regime": classify_corner_speed(v_min_kmh),
-                "brakeDecelG": _safe_float(a_brake_g, 2),
-                "exitAccelG": _safe_float(a_exit_g, 2),
-                "peakLatG": _safe_float(peak_lat_g, 2),
-                "x": sx,
-                "y": sy,
-                "isHeavyBraking": bool(trigger == "Brake ON" and (v_ent_kmh - v_min_kmh) >= 80.0),
-            }
-        )
-
-    # Calibrate real Ferrari 066/7 gear ratios (RPM per km/h) from Leclerc's pole lap
-    valid_gr = tel[(tel["Speed"] > 30) & (tel["nGear"] > 0) & (tel["RPM"] > 3000)].copy()
-    valid_gr["ratio"] = valid_gr["RPM"] / valid_gr["Speed"]
-    gear_ratios: dict[int, float] = {}
-    for g_val, grp in valid_gr.groupby("nGear"):
-        gear_ratios[int(g_val)] = round(float(grp["ratio"].median()), 3)
-    if 1 not in gear_ratios:
-        gear_ratios[1] = round(gear_ratios.get(2, 87.8) * 1.24, 3)
-
-    # Nearest-previous raw gear as initial baseline
-    raw_idx = np.clip(np.searchsorted(t_arr, t_grid, side="right") - 1, 0, len(t_arr) - 1)
-    gear_g = tel["nGear"].to_numpy(dtype=int)[raw_idx].copy()
-
-    # Identify every braking downshift cascade (where gear drops >= 2 gears inside a braking/decel window)
-    # and reconstruct every single sequential gear click (e.g. 8->7->6->5->4->3->2) smoothly!
-    i = 1
-    while i < len(gear_g):
-        if gear_g[i] < gear_g[i - 1]:
-            # Found start of a downshift sequence: walk back slightly to brake-on / decel start,
-            # and walk forward while gear keeps dropping or braking continues to find the lowest gear reached.
-            g_start = int(gear_g[i - 1])
-            j = i
-            g_min = int(gear_g[i])
-            t_min_reached = j
-            while j < len(gear_g) - 1 and (t_grid[j] - t_grid[i]) < 3.0:
-                if gear_g[j + 1] < g_min:
-                    g_min = int(gear_g[j + 1])
-                    t_min_reached = j + 1
-                elif gear_g[j + 1] > g_min:
-                    # Started upshifting again -> end of braking cascade
-                    break
-                j += 1
-
-            n_drops = g_start - g_min
-            if n_drops >= 2:
-                # Find true start of braking zone (just before first drop, when Brake turned ON or speed dropped)
-                k_start = i - 1
-                while k_start > 0 and (t_grid[i - 1] - t_grid[k_start]) < 1.1:
-                    if brk_g[k_start] == 0 and brk_g[k_start + 1] == 1:
-                        break
-                    k_start -= 1
-                # Shift window: starts ~0.22s after braking onset (first click off top speed) through t_min_reached
-                win_start = min(i, k_start + 5)
-                win_end = max(t_min_reached, win_start + n_drops * 4)
-                win_end = min(win_end, len(gear_g) - 1)
-
-                # Compute natural Speed-crossed timestamps for each sequential gear g = g_start-1 down to g_min
-                # Target downshift engage RPM ~ 10,650 rpm (Ferrari 066/7 rhythmic braking cadence)
-                target_engage_rpm = 10650.0
-                shift_indices: list[int] = []
-                for step_k, g_target in enumerate(range(g_start - 1, g_min - 1, -1)):
-                    v_thresh = target_engage_rpm / gear_ratios.get(g_target, 55.0)
-                    seg_spd = spd_g[win_start : win_end + 1]
-                    below = np.where(seg_spd <= v_thresh)[0]
-                    if len(below) > 0:
-                        cand = win_start + int(below[0])
-                    else:
-                        # Linearly space fallback inside the braking window
-                        frac = (step_k + 1) / (n_drops + 0.3)
-                        cand = int(round(win_start + frac * (win_end - win_start)))
-                    shift_indices.append(cand)
-
-                # Blend speed-based shift points with rhythmic cadence (~70% physics speed threshold, 30% even cadence)
-                # and enforce clean minimum spacing (>= 0.16s = 4 steps @ 25 Hz) so clicks are silky & rhythmic!
-                t_first = shift_indices[0]
-                t_last = max(shift_indices[-1], t_first + n_drops * 4)
-                t_last = min(t_last, win_end)
-                even_pts = np.linspace(t_first, t_last, n_drops)
-                blended = [int(round(0.65 * s_i + 0.35 * e_i)) for s_i, e_i in zip(shift_indices, even_pts)]
-                for idx_s in range(1, len(blended)):
-                    if blended[idx_s] < blended[idx_s - 1] + 4:  # >= 160ms minimum cadence
-                        blended[idx_s] = blended[idx_s - 1] + 4
-                blended = [min(b, len(gear_g) - 1) for b in blended]
-
-                # Apply clean sequential gear steps across [win_start .. win_end]
-                gear_g[win_start : blended[0]] = g_start
-                for idx_s, g_target in enumerate(range(g_start - 1, g_min - 1, -1)):
-                    s_lo = blended[idx_s]
-                    s_hi = blended[idx_s + 1] if idx_s + 1 < len(blended) else (win_end + 1)
-                    if s_lo < s_hi:
-                        gear_g[s_lo:s_hi] = g_target
-                i = win_end + 1
-                continue
-        i += 1
-
-    # Also enforce sequential single-gear upshifts (no skipped gears on acceleration)
-    samples = []
-    for k in range(len(t_grid)):
-        sx, sy = to_svg(float(x_g[k]), float(y_g[k]))
-        g_cur = int(gear_g[k])
-        spd_cur = float(spd_g[k])
-        ratio = gear_ratios.get(g_cur)
-        if ratio and spd_cur > 35.0:
-            # Physics-locked gear RPM: silky smooth within gear, instant step on every sequential click!
-            rpm_cur = float(np.clip(spd_cur * ratio, 5200.0, 12650.0))
-        else:
-            rpm_cur = float(rpm_raw_g[k])
-        samples.append(
-            {
-                "t": round(float(t_grid[k]), 3),
-                "d": round(float(d_g[k]), 1),
-                "spd": round(spd_cur, 1),
-                "thr": round(float(thr_g[k]), 0),
-                "brk": int(brk_g[k]),
-                "drs": int(drs_g[k]),
-                "gear": g_cur,
-                "rpm": int(round(rpm_cur)),
-                "ax": round(float(ax_g[k]), 2),
-                "ay": round(float(ay_g[k]), 2),
-                "gmag": round(float(g_mag_g[k]), 2),
-                "gdeg": round(float(g_deg_g[k]), 1),
-                "x": sx,
-                "y": sy,
-            }
-        )
-
-    mins = int(lap_time_s // 60)
-    secs = lap_time_s - mins * 60
-    lap_time_str = f"{mins}:{secs:06.3f}"
-
-    # Print reconstructed T1 gear click timestamps for quick verification
-    t1_shifts = [
-        (samples[k]["t"], samples[k - 1]["gear"], samples[k]["gear"], samples[k]["spd"], samples[k]["rpm"])
-        for k in range(1, len(samples))
-        if 6.0 <= samples[k]["t"] <= 10.0 and samples[k]["gear"] != samples[k - 1]["gear"]
-    ]
-    print("Reconstructed T1 sequential gear clicks (t, g_prev->g_new, spd, rpm):", t1_shifts)
-
-    # Extract official FIA Sector 1, 2, 3 times, session/personal best color status,
-    # deltas relative to the current overall best lap (provisional pole) & driver's prior PB lap,
-    # and exact track crossing geometry
-    valid_sec_laps = sess.laps.dropna(subset=["LapTime", "Sector1Time", "Sector2Time", "Sector3Time"])
-    prior_laps = valid_sec_laps[valid_sec_laps["Time"] < lap["Time"]] if len(valid_sec_laps) > 0 else valid_sec_laps
-    if len(prior_laps) > 0:
-        overall_best_lap = prior_laps.loc[prior_laps["LapTime"].idxmin()]
-    elif len(valid_sec_laps) > 0:
-        overall_best_lap = valid_sec_laps.loc[valid_sec_laps["LapTime"].idxmin()]
-    else:
-        overall_best_lap = lap
-
-    prior_drv_laps = prior_laps.pick_drivers(drv_code) if len(prior_laps) > 0 else prior_laps
-    if len(prior_drv_laps) > 0:
-        pb_lap = prior_drv_laps.loc[prior_drv_laps["LapTime"].idxmin()]
-    else:
-        pb_lap = lap
-
-    overall_best_driver = str(overall_best_lap.get("Driver", "BEST"))
-    drv_sec_laps = valid_sec_laps.pick_drivers(drv_code) if len(valid_sec_laps) > 0 else valid_sec_laps
-    centroid_x = float(np.mean([s["x"] for s in samples]))
-    centroid_y = float(np.mean([s["y"] for s in samples]))
-
-    sectors_list: list[dict[str, Any]] = []
-    cum_t = 0.0
-    for sec_num in (1, 2, 3):
-        col = f"Sector{sec_num}Time"
-        raw_val = lap.get(col)
-        if pd.isna(raw_val):
-            continue
-        dur_s = float(pd.to_timedelta(raw_val).total_seconds())
-        t_start_s = cum_t
-        t_end_s = min(lap_time_s, cum_t + dur_s) if sec_num < 3 else lap_time_s
-        cum_t = t_end_s
-
-        sess_best = (
-            float(pd.to_timedelta(valid_sec_laps[col]).dt.total_seconds().min())
-            if len(valid_sec_laps) > 0
-            else dur_s
-        )
-        drv_best = (
-            float(pd.to_timedelta(drv_sec_laps[col]).dt.total_seconds().min())
-            if len(drv_sec_laps) > 0
-            else dur_s
-        )
-        ob_sec = float(pd.to_timedelta(overall_best_lap[col]).total_seconds()) if pd.notna(overall_best_lap.get(col)) else sess_best
-        pb_sec = float(pd.to_timedelta(pb_lap[col]).total_seconds()) if pd.notna(pb_lap.get(col)) else drv_best
-        delta_ob = dur_s - ob_sec
-        delta_pb = dur_s - pb_sec
-
-        if dur_s <= sess_best + 1e-4:
-            status = "purple"
-        elif dur_s <= drv_best + 1e-4:
-            status = "green"
-        else:
-            status = "yellow"
-
-        # Compute exact crossing point + perpendicular FIA timing beam + outward badge offset on 920x490 SVG
-        if sec_num < 3:
-            cross_x = float(np.interp(t_end_s, t_grid, x_g))
-            cross_y = float(np.interp(t_end_s, t_grid, y_g))
-            ahead_t = min(float(t_grid[-1]), t_end_s + 0.24)
-            ahead_x = float(np.interp(ahead_t, t_grid, x_g))
-            ahead_y = float(np.interp(ahead_t, t_grid, y_g))
-        else:
-            cross_x, cross_y = float(x_g[0]), float(y_g[0])
-            ahead_x, ahead_y = float(x_g[min(6, len(x_g) - 1)]), float(y_g[min(6, len(y_g) - 1)])
-
-        sx0, sy0 = to_svg(cross_x, cross_y)
-        sx1, sy1 = to_svg(ahead_x, ahead_y)
-        vx, vy = sx1 - sx0, sy1 - sy0
-        vlen = max(math.hypot(vx, vy), 1e-4)
-        nx, ny = -vy / vlen, vx / vlen
-        # Orient normal outward away from circuit centroid so badges sit cleanly outside the track
-        if (nx * (sx0 - centroid_x) + ny * (sy0 - centroid_y)) < 0:
-            nx, ny = -nx, -ny
-        beam_half = 14.0
-        lbl_dist = 34.0
-        sectors_list.append(
-            {
-                "num": sec_num,
-                "label": f"S{sec_num}",
-                "tStart": round(t_start_s, 3),
-                "tEnd": round(t_end_s, 3),
-                "duration": round(dur_s, 3),
-                "deltaOverallBest": round(delta_ob, 3),
-                "deltaPersonalBest": round(delta_pb, 3),
-                "overallBestDriver": overall_best_driver,
-                "status": status,
-                "x": sx0,
-                "y": sy0,
-                "bx1": round(sx0 - nx * beam_half, 1),
-                "by1": round(sy0 - ny * beam_half, 1),
-                "bx2": round(sx0 + nx * beam_half, 1),
-                "by2": round(sy0 + ny * beam_half, 1),
-                "lx": round(sx0 + nx * lbl_dist, 1),
-                "ly": round(sy0 + ny * lbl_dist, 1),
-            }
-        )
-
-    g_heatmap_uri = _build_g_heatmap_data_uri(ax_g, ay_g, g_limit=5.5, size=160)
-
-    payload = {
-        "meta": {
-            "year": year,
-            "eventName": info.event_name,
-            "circuit": info.location,
-            "session": session_code,
-            "driver": drv_code,
-            "team": team_name,
-            "lapTime": lap_time_str,
-            "lapDurationSec": round(lap_time_s, 3),
-            "compound": compound,
-            "trackLengthM": round(float(d_arr[-1]), 1),
-            "youtubeId": youtube_id,
-            "gearRatios": {str(k): v for k, v in gear_ratios.items()},
-            "gHeatmapUri": g_heatmap_uri,
-        },
-        "samples": samples,
-        "corners": corners_list,
-        "sectors": sectors_list,
-    }
+    if youtube_id and not payload["meta"].get("youtubeId"):
+        payload["meta"]["youtubeId"] = youtube_id
 
     html = _render_theatre_html(payload)
     out = output_path or (PATHS.root / "artifacts" / "leclerc_bahrain_overlay.html")
@@ -555,7 +127,10 @@ def build_overlay_html(
     pub = PATHS.root / "web" / "public" / "leclerc_bahrain_overlay.html"
     pub.parent.mkdir(parents=True, exist_ok=True)
     pub.write_text(html, encoding="utf-8")
-    print(f"Generated {out} & {pub} ({out.stat().st_size / 1024:.1f} KB, {len(samples)} samples, {len(corners_list)} corners)")
+
+    pub_theatre = PATHS.root / "web" / "public" / "telemetry-theatre.html"
+    pub_theatre.write_text(html, encoding="utf-8")
+    print(f"Generated {out}, {pub} & {pub_theatre} ({out.stat().st_size / 1024:.1f} KB)")
     return out
 
 
@@ -620,6 +195,22 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       flex-direction: column;
       box-shadow: 0 24px 72px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }}
+    body.embedded .app-shell {{
+      width: 100vw;
+      height: 100vh;
+      min-height: 0;
+      margin: 0;
+      border-radius: 0;
+      border: 0;
+      box-shadow: none;
+    }}
+    body.embedded #btn-main-app {{
+      display: none;
+    }}
+    .selector-card.loading {{
+      opacity: 0.72;
+      transition: opacity 120ms ease;
+    }}
     @media (max-width: 1060px) {{
       .app-shell {{
         width: calc(100% - 16px);
@@ -627,6 +218,12 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         min-height: 0;
         margin: 8px auto;
         border-radius: 16px;
+      }}
+      body.embedded .app-shell {{
+        width: 100%;
+        height: auto;
+        margin: 0;
+        border-radius: 0;
       }}
     }}
 
@@ -1253,13 +850,13 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     <header class="topbar">
       <div class="brand">
         <span>F1 Telemetry</span>
-        <span class="brand-sub">FastF1</span>
+        <span class="brand-sub" id="brand-source">{meta.get('dataSource', 'FastF1')}</span>
       </div>
       <div class="controls">
-        <a class="btn" href="https://www.youtube.com/watch?v={meta['youtubeId']}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+        <a class="btn" id="btn-youtube" href="https://www.youtube.com/watch?v={meta.get('youtubeId', '')}" target="_blank" rel="noopener noreferrer" style="text-decoration:none{'' if meta.get('youtubeId') else ';display:none'}">
           Watch on YouTube ↗
         </a>
-        <a class="btn" href="http://127.0.0.1:5174/" style="text-decoration:none">← Main App</a>
+        <a class="btn" id="btn-main-app" href="./" style="text-decoration:none">← Main App</a>
       </div>
     </header>
 
@@ -1302,9 +899,9 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <label class="sel-field">
               <span class="sel-lbl">Driver</span>
               <span class="sel-wrap has-bar">
-                <span class="sel-lead-bar"></span>
+                <span class="sel-lead-bar" id="sel-lead-bar"></span>
                 <select id="sel-driver" aria-label="Driver">
-                  <option value="{meta['driver']}" selected>{meta['driver']} · Charles Leclerc ({meta['team']})</option>
+                  <option value="{meta['driver']}" selected>{meta['driver']} · {meta.get('driverFull', 'Charles Leclerc')} ({meta['team']})</option>
                 </select>
                 <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </span>
@@ -1312,7 +909,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <label class="sel-field">
               <span class="sel-lbl">Tyre</span>
               <span class="sel-wrap has-lead">
-                <span class="sel-tyre-ring">{meta['compound'][:1]}</span>
+                <span class="sel-tyre-ring" id="sel-tyre-ring">{meta['compound'][:1]}</span>
                 <select id="sel-tyre" aria-label="Tyre compound">
                   <option value="{meta['compound']}" selected>{meta['compound']}</option>
                 </select>
@@ -1449,8 +1046,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           <svg id="stage-map" viewBox="0 0 920 490" role="img" aria-label="Bahrain International Circuit live telemetry replay"></svg>
 
           <div class="stage-overlay-tl">
-            <span class="stage-eyebrow">5.412 km · 15 Turns · 3 DRS Zones</span>
-            <span class="stage-heading">Bahrain International Circuit</span>
+            <span class="stage-eyebrow" id="stage-eyebrow">{meta.get('circuitLengthKm', 5.412):.3f} km · {meta.get('numTurns', 15)} Turns · {meta.get('drsZones', 3)} DRS Zones</span>
+            <span class="stage-heading" id="stage-heading">{meta.get('circuitFull', 'Bahrain International Circuit')}</span>
           </div>
 
           <div id="map-tooltip" class="float-tip tabular"></div>
@@ -1459,9 +1056,9 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           <div class="timing-cluster tabular" aria-label="Lap, distance, and FIA sector timing">
             <div class="lap-clock-box">
               <span class="lap-clock-now" id="lap-clock-now">0:00.00</span>
-              <span class="lap-clock-ref">/ {meta['lapTime']}</span>
+              <span class="lap-clock-ref" id="lap-clock-ref">/ {meta['lapTime']}</span>
               <span class="lap-clock-sep"></span>
-              <span class="lap-dist-wrap"><span class="lap-dist-now" id="lap-dist-now">0</span> / {meta['trackLengthM']:,.0f} m</span>
+              <span class="lap-dist-wrap"><span class="lap-dist-now" id="lap-dist-now">0</span> / <span id="lap-dist-total">{meta['trackLengthM']:,.0f}</span> m</span>
             </div>
             <div class="sector-row" id="sector-row"></div>
           </div>
@@ -1515,13 +1112,18 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
   </div>
 
   <script>
-    const DATA = {data_json};
-    const samples = DATA.samples;
-    const corners = DATA.corners;
-    const sectors = DATA.sectors || [];
-    const LAP_DUR = DATA.meta.lapDurationSec;
+    const URL_PARAMS = new URLSearchParams(window.location.search);
+    if (URL_PARAMS.get("embed") === "1") {{
+      document.body.classList.add("embedded");
+    }}
 
-    const GEAR_RATIOS = DATA.meta.gearRatios || {{ "1": 108, "2": 87.86, "3": 76.96, "4": 64.26, "5": 54.02, "6": 46.16, "7": 40.32, "8": 35.63 }};
+    const INITIAL_DATA = {data_json};
+    let DATA = INITIAL_DATA;
+    let samples = DATA.samples;
+    let corners = DATA.corners;
+    let sectors = DATA.sectors || [];
+    let LAP_DUR = DATA.meta.lapDurationSec;
+    let GEAR_RATIOS = DATA.meta.gearRatios || {{ "1": 108, "2": 87.86, "3": 76.96, "4": 64.26, "5": 54.02, "6": 46.16, "7": 40.32, "8": 35.63 }};
 
     let playing = false;
     let lapTime = 0;
@@ -2079,24 +1681,149 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }};
     }};
     const gHeatImg = document.getElementById("g-heatmap-img");
-    if (gHeatImg && DATA.meta.gHeatmapUri) {{
-      gHeatImg.setAttribute("href", DATA.meta.gHeatmapUri);
-    }}
     const gEnvGroup = document.getElementById("g-envelope");
-    for (let i = 0; i < samples.length; i += 4) {{
-      const s = samples[i];
-      const pt = gToRadar(s.ax, s.ay || 0);
-      el("circle", {{ cx: pt.cx.toFixed(1), cy: pt.cy.toFixed(1), r: 0.9, fill: "rgba(255,255,255,0.10)" }}, gEnvGroup);
-    }}
 
-    // Build Circuit Stage SVG with FIA Sector Timing Beams, Clickable Badges & Turn Hover Tooltips
+    // Stage, Sector & Trace Containers
     const stageSvg = document.getElementById("stage-map");
     const mapStageEl = document.querySelector(".map-stage");
     const mapTooltip = document.getElementById("map-tooltip");
+    const sectorRow = document.getElementById("sector-row");
+    const traceSvg = document.getElementById("trace-stack");
+    const tracesSectionEl = document.querySelector(".traces-section");
+    const traceTooltip = document.getElementById("trace-tooltip");
+    const selectorCardEl = document.querySelector(".selector-card");
+    const brandSourceEl = document.getElementById("brand-source");
+    const btnYoutubeEl = document.getElementById("btn-youtube");
+    const selLeadBarEl = document.getElementById("sel-lead-bar");
+    const selTyreRingEl = document.getElementById("sel-tyre-ring");
+    const stageEyebrowEl = document.getElementById("stage-eyebrow");
+    const stageHeadingEl = document.getElementById("stage-heading");
+    const lapClockRefEl = document.getElementById("lap-clock-ref");
+    const lapDistTotalEl = document.getElementById("lap-dist-total");
+
     const speedColor = (s) => s < 130 ? "#ff453a" : s <= 210 ? "#ffb340" : s <= 275 ? "#30d158" : "#2997ff";
-    let trailPath, carPulse, carGlow, carCore, cornerNodes = {{}}, sectorNodes = {{}};
     const FIA_HEX = {{ green: "#30d158", purple: "#bf5af2", yellow: "#ffd60a" }};
-    {{
+    const TYRE_STYLE = {{
+      SOFT: {{ letter: "S", color: "#ff453a" }},
+      MEDIUM: {{ letter: "M", color: "#ffd60a" }},
+      HARD: {{ letter: "H", color: "#f5f5f7" }},
+      INTERMEDIATE: {{ letter: "I", color: "#30d158" }},
+      WET: {{ letter: "W", color: "#2997ff" }},
+    }};
+    const fmtDelta = (d) => `${{d > 0 ? "+" : ""}}${{d.toFixed(3)}}`;
+
+    let trailPath, carPulse, carGlow, carCore;
+    let cornerNodes = {{}}, sectorNodes = {{}}, secEls = {{}};
+    let playheadLine, hoverLine, phDotSpd, phDotThr, phDotGmag;
+
+    const TW = 960, TP = {{ l: 74, r: 14 }};
+    let SPD_MAX = 340;
+    const tx = (t) => TP.l + (t / Math.max(LAP_DUR, 1)) * (TW - TP.l - TP.r);
+    const sy = (v) => 76 - (Math.max(0, Math.min(SPD_MAX, v)) / SPD_MAX) * 60;
+    const py = (v) => 132 - (Math.max(0, Math.min(100, v)) / 100) * 40;
+    const gy = (v) => 204 - (Math.max(0, Math.min(G_LIMIT, v)) / G_LIMIT) * 56; // 148 (5.5g) .. 204 (0g)
+
+    // Bind static trace SVG mouse/click listeners once (always reads live LAP_DUR & sampleAt)
+    traceSvg.addEventListener("mousemove", (e) => {{
+      if (!hoverLine) return;
+      const r = traceSvg.getBoundingClientRect();
+      const sx = ((e.clientX - r.left) / r.width) * TW;
+      if (sx < TP.l || sx > TW - TP.r) {{
+        hoverLine.setAttribute("opacity", "0");
+        traceTooltip.classList.remove("show");
+        return;
+      }}
+      const frac = Math.max(0, Math.min(1, (sx - TP.l) / (TW - TP.l - TP.r)));
+      const hs = sampleAt(frac * LAP_DUR);
+      const hx = tx(hs.t);
+      hoverLine.setAttribute("x1", hx);
+      hoverLine.setAttribute("x2", hx);
+      hoverLine.setAttribute("opacity", "1");
+
+      const secRect = tracesSectionEl.getBoundingClientRect();
+      const pedStr = hs.brk ? '<span style="color:#ff453a">BRK</span>' : `<span style="color:#30d158">${{Math.round(hs.thr)}}%</span>`;
+      const drsStr = hs.drs ? ' · <span style="color:#30d158">DRS</span>' : "";
+      traceTooltip.innerHTML =
+        `<div>${{fmtClock(hs.t)}} · <strong>${{Math.round(hs.spd)}} km/h</strong> · G${{hs.gear}}${{drsStr}}</div>` +
+        `<div class="tip-sub">Pedal: ${{pedStr}} · Total G: <strong>${{hs.gmag.toFixed(2)}}g</strong></div>`;
+      const relX = e.clientX - secRect.left;
+      const flipLeft = relX > secRect.width - 240;
+      traceTooltip.style.left = `${{flipLeft ? Math.max(10, relX - 215) : relX + 14}}px`;
+      traceTooltip.style.top = "30px";
+      traceTooltip.classList.add("show");
+    }});
+    traceSvg.addEventListener("mouseleave", () => {{
+      if (hoverLine) hoverLine.setAttribute("opacity", "0");
+      traceTooltip.classList.remove("show");
+    }});
+    traceSvg.addEventListener("click", (e) => {{
+      const r = traceSvg.getBoundingClientRect();
+      const sx = ((e.clientX - r.left) / r.width) * TW;
+      const frac = Math.max(0, Math.min(1, (sx - TP.l) / (TW - TP.l - TP.r)));
+      seekTo(frac * LAP_DUR);
+    }});
+
+    function mountLapPayload(payload, keepPlayback = false) {{
+      DATA = payload;
+      samples = DATA.samples || [];
+      corners = DATA.corners || [];
+      sectors = DATA.sectors || [];
+      LAP_DUR = Number(DATA.meta.lapDurationSec) || (samples.length ? samples[samples.length - 1].t : 90);
+      GEAR_RATIOS = DATA.meta.gearRatios || {{ "1": 108, "2": 87.86, "3": 76.96, "4": 64.26, "5": 54.02, "6": 46.16, "7": 40.32, "8": 35.63 }};
+
+      const m = DATA.meta;
+      const teamCol = m.teamColor || "#e8002d";
+      const tyreSty = TYRE_STYLE[String(m.compound || "SOFT").toUpperCase()] || TYRE_STYLE.SOFT;
+
+      document.title = `${{m.driver}} · ${{m.year}} ${{m.track || m.eventName}} (${{m.sessionLabel || m.session}}) Telemetry`;
+      if (brandSourceEl) brandSourceEl.textContent = m.dataSource || "FastF1";
+      if (btnYoutubeEl) {{
+        if (m.youtubeId) {{
+          btnYoutubeEl.href = `https://www.youtube.com/watch?v=${{m.youtubeId}}`;
+          btnYoutubeEl.style.display = "";
+        }} else {{
+          btnYoutubeEl.style.display = "none";
+        }}
+      }}
+      if (selLeadBarEl) {{
+        selLeadBarEl.style.background = teamCol;
+        selLeadBarEl.style.boxShadow = `0 0 8px ${{teamCol}}88`;
+      }}
+      if (selTyreRingEl) {{
+        selTyreRingEl.textContent = tyreSty.letter;
+        selTyreRingEl.style.borderColor = tyreSty.color;
+        selTyreRingEl.style.color = tyreSty.color;
+      }}
+      if (stageEyebrowEl) {{
+        const lenKm = typeof m.circuitLengthKm === "number" ? m.circuitLengthKm.toFixed(3) : (m.trackLengthM / 1000).toFixed(3);
+        const nTurns = m.numTurns || corners.length;
+        const nDrs = m.drsZones ?? 2;
+        stageEyebrowEl.textContent = `${{lenKm}} km · ${{nTurns}} Turns · ${{nDrs}} DRS Zone${{nDrs === 1 ? "" : "s"}}`;
+      }}
+      if (stageHeadingEl) {{
+        stageHeadingEl.textContent = m.circuitFull || m.eventName || m.circuit;
+      }}
+      if (lapClockRefEl) lapClockRefEl.textContent = `/ ${{m.lapTime}}`;
+      if (lapDistTotalEl) lapDistTotalEl.textContent = Math.round(m.trackLengthM || 0).toLocaleString();
+      scrubber.max = String(LAP_DUR);
+
+      // 1. Rebuild G-Force Heatmap & Envelope Scatter
+      if (gHeatImg && m.gHeatmapUri) {{
+        gHeatImg.setAttribute("href", m.gHeatmapUri);
+      }}
+      gEnvGroup.innerHTML = "";
+      for (let i = 0; i < samples.length; i += 4) {{
+        const s = samples[i];
+        const pt = gToRadar(s.ax, s.ay || 0);
+        el("circle", {{ cx: pt.cx.toFixed(1), cy: pt.cy.toFixed(1), r: 0.9, fill: "rgba(255,255,255,0.10)" }}, gEnvGroup);
+      }}
+
+      // 2. Rebuild Circuit Stage SVG
+      stageSvg.innerHTML = "";
+      stageSvg.setAttribute("aria-label", `${{m.circuitFull || m.eventName}} live telemetry replay`);
+      cornerNodes = {{}};
+      sectorNodes = {{}};
+
       const allPts = samples.map((p) => `${{p.x}},${{p.y}}`).join(" ");
       el("polyline", {{ points: allPts, fill: "none", stroke: "#1f1f24", "stroke-width": 16, "stroke-linecap": "round", "stroke-linejoin": "round" }}, stageSvg);
       for (let i = 0; i < samples.length - 1; i++) {{
@@ -2109,7 +1836,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       sectors.forEach((sec) => {{
         const col = FIA_HEX[sec.status] || "#ffffff";
         const g = el("g", {{ style: "cursor:pointer" }}, stageSvg);
-        g.addEventListener("click", () => seekTo(Math.max(0, sec.tEnd - 1.6)));
+        g.addEventListener("click", () => seekTo(sec.num < 3 ? Math.max(0, sec.tEnd - 1.6) : Math.max(0, LAP_DUR - 1.5)));
         const beamGlow = el("line", {{
           x1: sec.bx1, y1: sec.by1, x2: sec.bx2, y2: sec.by2,
           stroke: col, "stroke-width": 7, "stroke-linecap": "round", opacity: 0.0,
@@ -2136,17 +1863,34 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         sectorNodes[sec.num] = {{ beam, beamGlow, col }};
       }});
 
-      el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 7, fill: "#09090b", stroke: "#ffffff", "stroke-width": 2.5 }}, stageSvg);
-      // Matching white bordered pill for S3 · S/F to match S1 & S2 badges cleanly
-      const sfGroup = el("g", {{ style: "cursor:pointer" }}, stageSvg);
-      sfGroup.addEventListener("click", () => seekTo(Math.max(0, LAP_DUR - 1.5)));
-      el("line", {{ x1: samples[0].x - 14, y1: samples[0].y, x2: samples[0].x - 24, y2: samples[0].y, stroke: "rgba(255,255,255,0.28)", "stroke-width": 1, "stroke-dasharray": "2 2" }}, sfGroup);
-      el("rect", {{ x: samples[0].x - 76, y: samples[0].y - 10, width: 52, height: 20, rx: 10, fill: "#111115", stroke: "rgba(245,245,247,0.7)", "stroke-width": 1.4 }}, sfGroup);
-      const sfLbl = el("text", {{ x: samples[0].x - 50, y: samples[0].y + 3.5, "text-anchor": "middle", "font-size": 9.5, "font-weight": 800, fill: "#f5f5f7" }}, sfGroup);
-      sfLbl.textContent = "S/F · S3";
+      if (samples.length > 0) {{
+        const s0 = samples[0];
+        el("circle", {{ cx: s0.x, cy: s0.y, r: 7, fill: "#09090b", stroke: "#ffffff", "stroke-width": 2.5 }}, stageSvg);
+        const sfGroup = el("g", {{ style: "cursor:pointer" }}, stageSvg);
+        sfGroup.addEventListener("click", () => seekTo(Math.max(0, LAP_DUR - 1.5)));
+        const sec3 = sectors.find((s) => s.num === 3);
+        let sfCx, sfCy, sfLx1, sfLy1, sfLx2, sfLy2;
+        if (m.track === "Bahrain" || !sec3) {{
+          sfCx = s0.x - 50;
+          sfCy = s0.y;
+          sfLx1 = s0.x - 14; sfLy1 = s0.y;
+          sfLx2 = s0.x - 24; sfLy2 = s0.y;
+        }} else {{
+          sfCx = Math.max(40, Math.min(880, sec3.lx));
+          sfCy = Math.max(72, Math.min(442, sec3.ly));
+          sfLx1 = sec3.bx2; sfLy1 = sec3.by2;
+          sfLx2 = sfCx; sfLy2 = sfCy;
+        }}
+        el("line", {{ x1: sfLx1, y1: sfLy1, x2: sfLx2, y2: sfLy2, stroke: "rgba(255,255,255,0.28)", "stroke-width": 1, "stroke-dasharray": "2 2" }}, sfGroup);
+        el("rect", {{ x: sfCx - 26, y: sfCy - 10, width: 52, height: 20, rx: 10, fill: "#111115", stroke: "rgba(245,245,247,0.7)", "stroke-width": 1.4 }}, sfGroup);
+        const sfLbl = el("text", {{ x: sfCx, y: sfCy + 3.5, "text-anchor": "middle", "font-size": 9.5, "font-weight": 800, fill: "#f5f5f7" }}, sfGroup);
+        sfLbl.textContent = "S/F · S3";
+      }}
 
       const regColor = {{ slow: "#ff453a", medium: "#ffb340", fast: "#30d158" }};
       corners.forEach((c) => {{
+        const cxPos = c.bx ?? c.x;
+        const cyPos = c.by ?? c.y;
         const g = el("g", {{ style: "cursor:pointer" }}, stageSvg);
         g.addEventListener("click", () => seekTo(Math.max(0, c.tTrigger - 0.8)));
         g.addEventListener("mouseenter", (e) => {{
@@ -2157,240 +1901,364 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             `<div>Turn ${{c.id}} · Min <strong>${{c.minSpeedKmh}} km/h</strong></div>` +
             `<div class="tip-sub">Entry ${{c.entrySpeedKmh}} km/h · ${{brkTxt}}${{latTxt ? " · " + latTxt : ""}}</div>`;
           const px = Math.min(r.width - 210, Math.max(12, e.clientX - r.left + 14));
-          const py = Math.max(12, e.clientY - r.top - 48);
+          const pyPos = Math.max(12, e.clientY - r.top - 48);
           mapTooltip.style.left = `${{px}}px`;
-          mapTooltip.style.top = `${{py}}px`;
+          mapTooltip.style.top = `${{pyPos}}px`;
           mapTooltip.classList.add("show");
         }});
         g.addEventListener("mouseleave", () => mapTooltip.classList.remove("show"));
-        const ring = el("circle", {{ cx: c.x, cy: c.y, r: 16, fill: regColor[c.regime], opacity: 0 }}, g);
-        const dot = el("circle", {{ cx: c.x, cy: c.y, r: 10, fill: "#161618", stroke: regColor[c.regime], "stroke-width": 2 }}, g);
-        const txt = el("text", {{ x: c.x, y: c.y + 3.5, "text-anchor": "middle", "font-size": 9.5, "font-weight": 800, fill: "#f5f5f7" }}, g);
+        const ring = el("circle", {{ cx: cxPos, cy: cyPos, r: 16, fill: regColor[c.regime], opacity: 0 }}, g);
+        const dot = el("circle", {{ cx: cxPos, cy: cyPos, r: 10, fill: "#161618", stroke: regColor[c.regime], "stroke-width": 2 }}, g);
+        const txt = el("text", {{ x: cxPos, y: cyPos + 3.5, "text-anchor": "middle", "font-size": 9.5, "font-weight": 800, fill: "#f5f5f7" }}, g);
         txt.textContent = c.id;
         cornerNodes[c.id] = {{ ring, dot }};
       }});
 
-      carPulse = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 22, fill: "#e8002d", opacity: 0.2 }}, stageSvg);
-      carGlow = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 12, fill: "#e8002d", opacity: 0.48 }}, stageSvg);
-      carCore = el("circle", {{ cx: samples[0].x, cy: samples[0].y, r: 7, fill: "#e8002d", stroke: "#ffffff", "stroke-width": 2.5 }}, stageSvg);
-    }}
+      const startX = samples.length ? samples[0].x : 0;
+      const startY = samples.length ? samples[0].y : 0;
+      carPulse = el("circle", {{ cx: startX, cy: startY, r: 22, fill: teamCol, opacity: 0.22 }}, stageSvg);
+      carGlow = el("circle", {{ cx: startX, cy: startY, r: 12, fill: teamCol, opacity: 0.50 }}, stageSvg);
+      carCore = el("circle", {{ cx: startX, cy: startY, r: 7, fill: teamCol, stroke: "#ffffff", "stroke-width": 2.5 }}, stageSvg);
 
-    // Build Unified Sector Pebbles + Matching OB & PB Delta Pebbles Directly Underneath
-    const sectorRow = document.getElementById("sector-row");
-    const secEls = {{}};
-    const fmtDelta = (d) => `${{d > 0 ? "+" : ""}}${{d.toFixed(3)}}`;
-    sectors.forEach((sec) => {{
-      const colDiv = document.createElement("div");
-      colDiv.className = "sector-col";
+      // 3. Rebuild Unified Sector Pebbles + Matching OB & PB Delta Pebbles
+      sectorRow.innerHTML = "";
+      secEls = {{}};
+      sectors.forEach((sec) => {{
+        const colDiv = document.createElement("div");
+        colDiv.className = "sector-col";
 
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "sec-pebble";
-      btn.title = `Jump to end of Sector ${{sec.num}} (${{sec.duration.toFixed(3)}}s)`;
-      btn.innerHTML = `<span class="sec-tag">${{sec.label}}</span><span class="sec-val">--.---</span>`;
-      btn.addEventListener("click", () => seekTo(sec.num < 3 ? Math.max(0, sec.tEnd - 1.5) : Math.max(0, LAP_DUR - 1.5)));
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sec-pebble";
+        btn.title = `Jump to end of Sector ${{sec.num}} (${{sec.duration.toFixed(3)}}s)`;
+        btn.innerHTML = `<span class="sec-tag">${{sec.label}}</span><span class="sec-val">--.---</span>`;
+        btn.addEventListener("click", () => seekTo(sec.num < 3 ? Math.max(0, sec.tEnd - 1.5) : Math.max(0, LAP_DUR - 1.5)));
 
-      const obPeb = document.createElement("div");
-      const obFast = sec.deltaOverallBest <= 0;
-      obPeb.className = `delta-pebble ${{obFast ? "faster" : "slower"}}`;
-      obPeb.title = `Delta vs current overall best lap (${{sec.overallBestDriver}})`;
-      obPeb.innerHTML = `<span class="dl-lbl">${{sec.overallBestDriver}}</span><span class="dl-val">-.---</span>`;
+        const obPeb = document.createElement("div");
+        const obFast = sec.deltaOverallBest <= 0;
+        obPeb.className = `delta-pebble ${{obFast ? "faster" : "slower"}}`;
+        obPeb.title = `Delta vs prior overall best lap (${{sec.overallBestDriver}})`;
+        obPeb.innerHTML = `<span class="dl-lbl">${{sec.overallBestDriver}}</span><span class="dl-val">-.---</span>`;
 
-      const pbPeb = document.createElement("div");
-      const pbFast = sec.deltaPersonalBest <= 0;
-      pbPeb.className = `delta-pebble pb-pebble ${{pbFast ? "faster" : "slower"}}`;
-      pbPeb.title = "Delta vs personal best lap";
-      pbPeb.innerHTML = `<span class="dl-lbl">PB</span><span class="dl-val">-.---</span>`;
+        const pbPeb = document.createElement("div");
+        const pbFast = sec.deltaPersonalBest <= 0;
+        pbPeb.className = `delta-pebble pb-pebble ${{pbFast ? "faster" : "slower"}}`;
+        pbPeb.title = "Delta vs personal best lap";
+        pbPeb.innerHTML = `<span class="dl-lbl">PB</span><span class="dl-val">-.---</span>`;
 
-      colDiv.appendChild(btn);
-      colDiv.appendChild(obPeb);
-      colDiv.appendChild(pbPeb);
-      sectorRow.appendChild(colDiv);
-      secEls[sec.num] = {{
-        btn,
-        val: btn.querySelector(".sec-val"),
-        obPeb,
-        obVal: obPeb.querySelector(".dl-val"),
-        pbPeb,
-        pbVal: pbPeb.querySelector(".dl-val"),
-      }};
-    }});
-
-    // Build Clean Full-Width Time-Series Traces (960 x 222: Map-Matched Speed, Pedals, Stacked Total G)
-    const traceSvg = document.getElementById("trace-stack");
-    const tracesSectionEl = document.querySelector(".traces-section");
-    const traceTooltip = document.getElementById("trace-tooltip");
-    const TW = 960, TP = {{ l: 74, r: 14 }};
-    const tx = (t) => TP.l + (t / LAP_DUR) * (TW - TP.l - TP.r);
-    let playheadLine, hoverLine, phDotSpd, phDotThr, phDotGmag;
-    const sy = (v) => 76 - (Math.max(0, Math.min(340, v)) / 340) * 60;
-    const py = (v) => 132 - (Math.max(0, Math.min(100, v)) / 100) * 40;
-    const gy = (v) => 204 - (Math.max(0, Math.min(G_LIMIT, v)) / G_LIMIT) * 56; // 148 (5.5g) .. 204 (0g)
-    {{
-      // Speed-zone vertical gradient matching circuit map segments 1-to-1 (<130 Red, 130-210 Amber, 210-275 Green, >275 Blue)
-      const tDefs = el("defs", {{}}, traceSvg);
-      const spdGrad = el("linearGradient", {{ id: "spdTraceGrad", gradientUnits: "userSpaceOnUse", x1: 0, y1: 76, x2: 0, y2: 16 }}, tDefs);
-      [
-        ["0%", "#ff453a"], ["38.1%", "#ff453a"],
-        ["38.4%", "#ffb340"], ["61.7%", "#ffb340"],
-        ["62.0%", "#30d158"], ["80.8%", "#30d158"],
-        ["81.1%", "#2997ff"], ["100%", "#2997ff"],
-      ].forEach(([off, col]) => el("stop", {{ offset: off, "stop-color": col }}, spdGrad));
-
-      // Vertical 15s time gridlines
-      for (let ts = 0; ts <= 90; ts += 15) {{
-        const gx = tx(ts);
-        el("line", {{ x1: gx, y1: 14, x2: gx, y2: 206, stroke: "rgba(255,255,255,0.05)", "stroke-width": 1 }}, traceSvg);
-        el("text", {{ x: gx, y: 219, "text-anchor": "middle", "font-size": 9.5, "font-weight": 600, fill: "#8e8e93" }}, traceSvg).textContent = ts + "s";
-      }}
-
-      // Sector 1 & 2 dashed boundaries — neutral white matching S/F · S3 (FIA green/purple reserved for sector pebbles)
-      sectors.filter((sec) => sec.num < 3).forEach((sec) => {{
-        const sx = tx(sec.tEnd);
-        el("line", {{ x1: sx, y1: 14, x2: sx, y2: 206, stroke: "rgba(245,245,247,0.42)", "stroke-width": 1.1, "stroke-dasharray": "4 3" }}, traceSvg);
-        el("text", {{ x: sx + 4, y: 143, "font-size": 8.5, "font-weight": 800, fill: "#f5f5f7", opacity: 0.9 }}, traceSvg).textContent = sec.label;
-      }});
-
-      // PANEL 1: SPEED (y: 16..76) — Exact track-map speed-zone coloring + 275/210/130/0 ticks + crisp white label
-      el("text", {{ x: 4, y: 49, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "KM/H";
-      [275, 210, 130].forEach((spdRef) => {{
-        const ry = sy(spdRef);
-        el("line", {{ x1: TP.l, y1: ry, x2: TW - TP.r, y2: ry, stroke: "rgba(255,255,255,0.06)", "stroke-dasharray": "3 4" }}, traceSvg);
-        el("text", {{ x: TP.l - 8, y: ry + 3, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = spdRef;
-      }});
-      el("text", {{ x: TP.l - 8, y: 78, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "0";
-      el("line", {{ x1: TP.l, y1: 76, x2: TW - TP.r, y2: 76, stroke: "rgba(255,255,255,0.12)" }}, traceSvg);
-
-      // Consistent braking zone bands aligned 1:1 with red Brake ON pulses in the Pedal plot
-      corners.forEach((c) => {{
-        const isBrakeCorner = c.entryTrigger === "Brake ON" && c.id !== "9";
-        if (c.isHeavyBraking || isBrakeCorner) {{
-          const bx = tx(c.tTrigger);
-          const bw = Math.max(5, tx(c.tMin) - bx);
-          el("rect", {{ x: bx, y: 16, width: bw, height: 60, fill: "rgba(255,69,58,0.12)", rx: 2 }}, traceSvg);
-          el("text", {{ x: bx + bw / 2, y: 12, "text-anchor": "middle", "font-size": 8.5, "font-weight": 700, fill: "#8e8e93" }}, traceSvg).textContent = "T" + c.id;
-        }}
-      }});
-
-      const spdPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{sy(s.spd).toFixed(1)}}`).join(" ");
-      const spdArea = `${{tx(samples[0].t).toFixed(1)}},76 ${{spdPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},76`;
-      el("polygon", {{ points: spdArea, fill: "rgba(255,255,255,0.05)" }}, traceSvg);
-      el("polyline", {{ points: spdPts, fill: "none", stroke: "url(#spdTraceGrad)", "stroke-width": 2.0, "stroke-linejoin": "round" }}, traceSvg);
-
-      // PANEL 2: PEDALS (y: 92..132) — Uniform crisp white axis label + Green (Throttle) / Red (Brake)
-      el("text", {{ x: 4, y: 115, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "PEDAL";
-      el("text", {{ x: TP.l - 8, y: 95, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "100";
-      el("text", {{ x: TP.l - 8, y: 134, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "0";
-      el("line", {{ x1: TP.l, y1: 92, x2: TW - TP.r, y2: 92, stroke: "rgba(255,255,255,0.06)", "stroke-dasharray": "3 4" }}, traceSvg);
-      el("line", {{ x1: TP.l, y1: 132, x2: TW - TP.r, y2: 132, stroke: "rgba(255,255,255,0.12)" }}, traceSvg);
-
-      const thrPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{py(s.thr).toFixed(1)}}`).join(" ");
-      const thrArea = `${{tx(samples[0].t).toFixed(1)}},132 ${{thrPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},132`;
-      el("polygon", {{ points: thrArea, fill: "rgba(48,209,88,0.10)" }}, traceSvg);
-      el("polyline", {{ points: thrPts, fill: "none", stroke: "#30d158", "stroke-width": 1.65 }}, traceSvg);
-
-      const brkPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{py(s.brk * 100).toFixed(1)}}`).join(" ");
-      const brkArea = `${{tx(samples[0].t).toFixed(1)}},132 ${{brkPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},132`;
-      el("polygon", {{ points: brkArea, fill: "rgba(255,69,58,0.18)" }}, traceSvg);
-      el("polyline", {{ points: brkPts, fill: "none", stroke: "#ff453a", "stroke-width": 1.55 }}, traceSvg);
-
-      // PANEL 3: TOTAL G (y: 148..204, 0..5.5g) — Crisp pure-white resultant line over stacked Brk / Acc / Lat contributions!
-      el("text", {{ x: 4, y: 179, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "TOTAL G";
-      [4, 2].forEach((gRef) => {{
-        const yRef = gy(gRef);
-        el("line", {{ x1: TP.l, y1: yRef, x2: TW - TP.r, y2: yRef, stroke: "rgba(255,255,255,0.07)", "stroke-dasharray": "3 4" }}, traceSvg);
-        el("text", {{ x: TP.l - 8, y: yRef + 3, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = gRef + "g";
-      }});
-      el("text", {{ x: TP.l - 8, y: 206, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "0g";
-      el("line", {{ x1: TP.l, y1: 204, x2: TW - TP.r, y2: 204, stroke: "rgba(255,255,255,0.14)" }}, traceSvg);
-
-      // Compute exact energy-proportional split: h_long = |g| * (ax^2 / (ax^2 + ay^2)), h_lat = |g| - h_long
-      const gDecomp = samples.map((s) => {{
-        const ax2 = s.ax * s.ax;
-        const ay2 = (s.ay || 0) * (s.ay || 0);
-        const tot2 = ax2 + ay2;
-        const gmag = Math.sqrt(tot2);
-        const fLong = tot2 > 1e-6 ? ax2 / tot2 : 0;
-        const hLong = gmag * fLong;
-        return {{
-          x: tx(s.t),
-          yTot: gy(gmag),
-          yLong: gy(hLong),
-          isBrk: s.ax < 0,
+        colDiv.appendChild(btn);
+        colDiv.appendChild(obPeb);
+        colDiv.appendChild(pbPeb);
+        sectorRow.appendChild(colDiv);
+        secEls[sec.num] = {{
+          btn,
+          val: btn.querySelector(".sec-val"),
+          obPeb,
+          obVal: obPeb.querySelector(".dl-val"),
+          pbPeb,
+          pbVal: pbPeb.querySelector(".dl-val"),
         }};
       }});
 
-      // Layer A (Bottom): Longitudinal braking (red) & acceleration (green) runs from 0g up to yLong
-      let runStart = 0;
-      for (let i = 1; i <= gDecomp.length; i++) {{
-        if (i === gDecomp.length || gDecomp[i].isBrk !== gDecomp[runStart].isBrk) {{
-          const seg = gDecomp.slice(runStart, Math.min(gDecomp.length, i + 1));
-          if (seg.length >= 2) {{
-            const topPts = seg.map((p) => `${{p.x.toFixed(1)}},${{p.yLong.toFixed(1)}}`).join(" ");
-            const polyPts = `${{seg[0].x.toFixed(1)}},204 ${{topPts}} ${{seg[seg.length - 1].x.toFixed(1)}},204`;
-            el("polygon", {{
-              points: polyPts,
-              fill: gDecomp[runStart].isBrk ? "rgba(255,69,58,0.44)" : "rgba(48,209,88,0.34)",
-            }}, traceSvg);
-          }}
-          runStart = i;
+      // 4. Rebuild Full-Width Time-Series Traces
+      traceSvg.innerHTML = "";
+      if (samples.length > 0) {{
+        const peakSpd = Math.max(...samples.map((s) => s.spd || 0));
+        SPD_MAX = peakSpd > 335 ? Math.ceil((peakSpd + 12) / 10) * 10 : 340;
+        const p130 = (130 / SPD_MAX) * 100;
+        const p210 = (210 / SPD_MAX) * 100;
+        const p275 = (275 / SPD_MAX) * 100;
+
+        const tDefs = el("defs", {{}}, traceSvg);
+        const spdGrad = el("linearGradient", {{ id: "spdTraceGrad", gradientUnits: "userSpaceOnUse", x1: 0, y1: 76, x2: 0, y2: 16 }}, tDefs);
+        [
+          ["0%", "#ff453a"], [`${{(p130 - 0.15).toFixed(2)}}%`, "#ff453a"],
+          [`${{(p130 + 0.15).toFixed(2)}}%`, "#ffb340"], [`${{(p210 - 0.15).toFixed(2)}}%`, "#ffb340"],
+          [`${{(p210 + 0.15).toFixed(2)}}%`, "#30d158"], [`${{(p275 - 0.15).toFixed(2)}}%`, "#30d158"],
+          [`${{(p275 + 0.15).toFixed(2)}}%`, "#2997ff"], ["100%", "#2997ff"],
+        ].forEach(([off, col]) => el("stop", {{ offset: off, "stop-color": col }}, spdGrad));
+
+        // Adaptive vertical 15s time gridlines matching exact lap length
+        for (let ts = 0; ts <= Math.floor(LAP_DUR); ts += 15) {{
+          const gx = tx(ts);
+          el("line", {{ x1: gx, y1: 14, x2: gx, y2: 206, stroke: "rgba(255,255,255,0.05)", "stroke-width": 1 }}, traceSvg);
+          el("text", {{ x: gx, y: 219, "text-anchor": "middle", "font-size": 9.5, "font-weight": 600, fill: "#8e8e93" }}, traceSvg).textContent = ts + "s";
         }}
+
+        // Sector 1 & 2 neutral white dashed boundaries in the open band between PEDAL and TOTAL G
+        sectors.filter((sec) => sec.num < 3).forEach((sec) => {{
+          const sx = tx(sec.tEnd);
+          el("line", {{ x1: sx, y1: 14, x2: sx, y2: 206, stroke: "rgba(245,245,247,0.42)", "stroke-width": 1.1, "stroke-dasharray": "4 3" }}, traceSvg);
+          el("text", {{ x: sx + 4, y: 143, "font-size": 8.5, "font-weight": 800, fill: "#f5f5f7", opacity: 0.9 }}, traceSvg).textContent = sec.label;
+        }});
+
+        // PANEL 1: SPEED (y: 16..76)
+        el("text", {{ x: 4, y: 49, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "KM/H";
+        [275, 210, 130].forEach((spdRef) => {{
+          const ry = sy(spdRef);
+          el("line", {{ x1: TP.l, y1: ry, x2: TW - TP.r, y2: ry, stroke: "rgba(255,255,255,0.06)", "stroke-dasharray": "3 4" }}, traceSvg);
+          el("text", {{ x: TP.l - 8, y: ry + 3, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = spdRef;
+        }});
+        el("text", {{ x: TP.l - 8, y: 78, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "0";
+        el("line", {{ x1: TP.l, y1: 76, x2: TW - TP.r, y2: 76, stroke: "rgba(255,255,255,0.12)" }}, traceSvg);
+
+        // Braking zone bands aligned 1:1 with Brake ON corners (skip overlapping label text on tight chicanes)
+        let lastBrkLblX = -999;
+        corners.forEach((c) => {{
+          const isBrakeCorner = c.entryTrigger === "Brake ON" && !(m.track === "Bahrain" && c.id === "9");
+          if (c.isHeavyBraking || isBrakeCorner) {{
+            const bx = tx(c.tTrigger);
+            const bw = Math.max(5, tx(c.tMin) - bx);
+            el("rect", {{ x: bx, y: 16, width: bw, height: 60, fill: "rgba(255,69,58,0.12)", rx: 2 }}, traceSvg);
+            const lblX = bx + bw / 2;
+            if (lblX - lastBrkLblX >= 19) {{
+              el("text", {{ x: lblX, y: 12, "text-anchor": "middle", "font-size": 8.5, "font-weight": 700, fill: "#8e8e93" }}, traceSvg).textContent = "T" + c.id;
+              lastBrkLblX = lblX;
+            }}
+          }}
+        }});
+
+        const spdPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{sy(s.spd).toFixed(1)}}`).join(" ");
+        const spdArea = `${{tx(samples[0].t).toFixed(1)}},76 ${{spdPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},76`;
+        el("polygon", {{ points: spdArea, fill: "rgba(255,255,255,0.05)" }}, traceSvg);
+        el("polyline", {{ points: spdPts, fill: "none", stroke: "url(#spdTraceGrad)", "stroke-width": 2.0, "stroke-linejoin": "round" }}, traceSvg);
+
+        // PANEL 2: PEDALS (y: 92..132)
+        el("text", {{ x: 4, y: 115, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "PEDAL";
+        el("text", {{ x: TP.l - 8, y: 95, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "100";
+        el("text", {{ x: TP.l - 8, y: 134, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "0";
+        el("line", {{ x1: TP.l, y1: 92, x2: TW - TP.r, y2: 92, stroke: "rgba(255,255,255,0.06)", "stroke-dasharray": "3 4" }}, traceSvg);
+        el("line", {{ x1: TP.l, y1: 132, x2: TW - TP.r, y2: 132, stroke: "rgba(255,255,255,0.12)" }}, traceSvg);
+
+        const thrPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{py(s.thr).toFixed(1)}}`).join(" ");
+        const thrArea = `${{tx(samples[0].t).toFixed(1)}},132 ${{thrPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},132`;
+        el("polygon", {{ points: thrArea, fill: "rgba(48,209,88,0.10)" }}, traceSvg);
+        el("polyline", {{ points: thrPts, fill: "none", stroke: "#30d158", "stroke-width": 1.65 }}, traceSvg);
+
+        const brkPts = samples.map((s) => `${{tx(s.t).toFixed(1)}},${{py(s.brk * 100).toFixed(1)}}`).join(" ");
+        const brkArea = `${{tx(samples[0].t).toFixed(1)}},132 ${{brkPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},132`;
+        el("polygon", {{ points: brkArea, fill: "rgba(255,69,58,0.18)" }}, traceSvg);
+        el("polyline", {{ points: brkPts, fill: "none", stroke: "#ff453a", "stroke-width": 1.55 }}, traceSvg);
+
+        // PANEL 3: TOTAL G (y: 148..204)
+        el("text", {{ x: 4, y: 179, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "TOTAL G";
+        [4, 2].forEach((gRef) => {{
+          const yRef = gy(gRef);
+          el("line", {{ x1: TP.l, y1: yRef, x2: TW - TP.r, y2: yRef, stroke: "rgba(255,255,255,0.07)", "stroke-dasharray": "3 4" }}, traceSvg);
+          el("text", {{ x: TP.l - 8, y: yRef + 3, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = gRef + "g";
+        }});
+        el("text", {{ x: TP.l - 8, y: 206, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "0g";
+        el("line", {{ x1: TP.l, y1: 204, x2: TW - TP.r, y2: 204, stroke: "rgba(255,255,255,0.14)" }}, traceSvg);
+
+        const gDecomp = samples.map((s) => {{
+          const ax2 = s.ax * s.ax;
+          const ay2 = (s.ay || 0) * (s.ay || 0);
+          const tot2 = ax2 + ay2;
+          const gmag = Math.sqrt(tot2);
+          const fLong = tot2 > 1e-6 ? ax2 / tot2 : 0;
+          const hLong = gmag * fLong;
+          return {{ x: tx(s.t), yTot: gy(gmag), yLong: gy(hLong), isBrk: s.ax < 0 }};
+        }});
+
+        let runStart = 0;
+        for (let i = 1; i <= gDecomp.length; i++) {{
+          if (i === gDecomp.length || gDecomp[i].isBrk !== gDecomp[runStart].isBrk) {{
+            const seg = gDecomp.slice(runStart, Math.min(gDecomp.length, i + 1));
+            if (seg.length >= 2) {{
+              const topPts = seg.map((p) => `${{p.x.toFixed(1)}},${{p.yLong.toFixed(1)}}`).join(" ");
+              const polyPts = `${{seg[0].x.toFixed(1)}},204 ${{topPts}} ${{seg[seg.length - 1].x.toFixed(1)}},204`;
+              el("polygon", {{
+                points: polyPts,
+                fill: gDecomp[runStart].isBrk ? "rgba(255,69,58,0.44)" : "rgba(48,209,88,0.34)",
+              }}, traceSvg);
+            }}
+            runStart = i;
+          }}
+        }}
+
+        const latTop = gDecomp.map((p) => `${{p.x.toFixed(1)}},${{p.yTot.toFixed(1)}}`).join(" ");
+        const latBot = [...gDecomp].reverse().map((p) => `${{p.x.toFixed(1)}},${{p.yLong.toFixed(1)}}`).join(" ");
+        el("polygon", {{ points: `${{latTop}} ${{latBot}}`, fill: "rgba(191,90,242,0.40)" }}, traceSvg);
+
+        const gmagPts = gDecomp.map((p) => `${{p.x.toFixed(1)}},${{p.yTot.toFixed(1)}}`).join(" ");
+        el("polyline", {{ points: gmagPts, fill: "none", stroke: "#f5f5f7", "stroke-width": 1.65, "stroke-linejoin": "round" }}, traceSvg);
+
+        hoverLine = el("line", {{ x1: TP.l, y1: 14, x2: TP.l, y2: 206, stroke: "rgba(255,255,255,0.38)", "stroke-width": 1.1, "stroke-dasharray": "3 3", opacity: 0 }}, traceSvg);
+        playheadLine = el("line", {{ x1: TP.l, y1: 12, x2: TP.l, y2: 206, stroke: "#ffffff", "stroke-width": 1.6, opacity: 0.88 }}, traceSvg);
+        phDotSpd = el("circle", {{ cx: TP.l, cy: sy(samples[0].spd), r: 3.8, fill: speedColor(samples[0].spd), stroke: "#ffffff", "stroke-width": 1.4 }}, traceSvg);
+        phDotThr = el("circle", {{ cx: TP.l, cy: py(samples[0].thr), r: 3.4, fill: "#30d158", stroke: "#ffffff", "stroke-width": 1.2 }}, traceSvg);
+        phDotGmag = el("circle", {{ cx: TP.l, cy: gy(samples[0].gmag || 0), r: 3.8, fill: "#ffffff", stroke: "#0d0d10", "stroke-width": 1.5 }}, traceSvg);
       }}
 
-      // Layer B (Stacked Top): Lateral cornering contribution (soft violet) from yLong up to yTot
-      const latTop = gDecomp.map((p) => `${{p.x.toFixed(1)}},${{p.yTot.toFixed(1)}}`).join(" ");
-      const latBot = [...gDecomp].reverse().map((p) => `${{p.x.toFixed(1)}},${{p.yLong.toFixed(1)}}`).join(" ");
-      el("polygon", {{ points: `${{latTop}} ${{latBot}}`, fill: "rgba(191,90,242,0.40)" }}, traceSvg);
+      if (!keepPlayback) {{
+        playing = false;
+        playBtn.textContent = "▶ Play";
+        if (samples.length) synth.update(sampleAt(0), false, playbackRate);
+      }}
+      lapTime = 0;
+      lastGear = 0;
+      lastLapTime = 0;
+      lapWrappedFinishUntil = 0;
+      if (samples.length) renderFrame(0);
 
-      // Crisp Pure-White Total G Resultant Line on Top
-      const gmagPts = gDecomp.map((p) => `${{p.x.toFixed(1)}},${{p.yTot.toFixed(1)}}`).join(" ");
-      el("polyline", {{ points: gmagPts, fill: "none", stroke: "#f5f5f7", "stroke-width": 1.65, "stroke-linejoin": "round" }}, traceSvg);
+      if (window.parent && window.parent !== window) {{
+        window.parent.postMessage({{ type: "f1-lap-changed", lapId: m.lapId || "", meta: m }}, "*");
+      }}
+    }}
 
-      // Hover inspection crosshair + Playhead + Live Tracking Dots
-      hoverLine = el("line", {{ x1: TP.l, y1: 14, x2: TP.l, y2: 206, stroke: "rgba(255,255,255,0.38)", "stroke-width": 1.1, "stroke-dasharray": "3 3", opacity: 0 }}, traceSvg);
-      playheadLine = el("line", {{ x1: TP.l, y1: 12, x2: TP.l, y2: 206, stroke: "#ffffff", "stroke-width": 1.6, opacity: 0.88 }}, traceSvg);
-      phDotSpd = el("circle", {{ cx: TP.l, cy: sy(samples[0].spd), r: 3.8, fill: speedColor(samples[0].spd), stroke: "#ffffff", "stroke-width": 1.4 }}, traceSvg);
-      phDotThr = el("circle", {{ cx: TP.l, cy: py(samples[0].thr), r: 3.4, fill: "#30d158", stroke: "#ffffff", "stroke-width": 1.2 }}, traceSvg);
-      phDotGmag = el("circle", {{ cx: TP.l, cy: gy(samples[0].gmag || 0), r: 3.8, fill: "#ffffff", stroke: "#0d0d10", "stroke-width": 1.5 }}, traceSvg);
+    // =========================================================================
+    // 5-DROPDOWN CASCADING TELEMETRY LIBRARY CONTROLLER
+    // =========================================================================
+    const selYear = document.getElementById("sel-year");
+    const selTrack = document.getElementById("sel-track");
+    const selSession = document.getElementById("sel-session");
+    const selDriver = document.getElementById("sel-driver");
+    const selTyre = document.getElementById("sel-tyre");
+    const lapCache = new Map();
+    if (INITIAL_DATA.meta && INITIAL_DATA.meta.lapId) {{
+      lapCache.set(INITIAL_DATA.meta.lapId, INITIAL_DATA);
+    }}
+    let INDEX_LAPS = [];
+    let currentLapId = (INITIAL_DATA.meta && INITIAL_DATA.meta.lapId) || "2022_bahrain_Q_LEC_SOFT";
 
-      traceSvg.addEventListener("mousemove", (e) => {{
-        const r = traceSvg.getBoundingClientRect();
-        const sx = ((e.clientX - r.left) / r.width) * TW;
-        if (sx < TP.l || sx > TW - TP.r) {{
-          hoverLine.setAttribute("opacity", "0");
-          traceTooltip.classList.remove("show");
-          return;
+    function setSelectOptions(selEl, options, selectedVal) {{
+      selEl.innerHTML = "";
+      options.forEach((opt) => {{
+        const o = document.createElement("option");
+        o.value = String(opt.value);
+        o.textContent = opt.label;
+        if (String(opt.value) === String(selectedVal)) o.selected = true;
+        selEl.appendChild(o);
+      }});
+    }}
+
+    function resolveCascadingSelection(pref) {{
+      if (!INDEX_LAPS.length) return null;
+      const years = [...new Set(INDEX_LAPS.map((l) => l.year))];
+      const year = years.includes(Number(pref.year)) ? Number(pref.year) : years[0];
+      const byYear = INDEX_LAPS.filter((l) => l.year === year);
+
+      const tracks = [...new Set(byYear.map((l) => l.track))];
+      const track = tracks.includes(pref.track) ? pref.track : tracks[0];
+      const byTrack = byYear.filter((l) => l.track === track);
+
+      const sessions = [...new Set(byTrack.map((l) => l.session))];
+      const session = sessions.includes(pref.session)
+        ? pref.session
+        : (sessions.includes("Q") ? "Q" : sessions[0]);
+      const bySession = byTrack.filter((l) => l.session === session);
+
+      // Unique drivers in fastest-lap order
+      const seenDrv = new Set();
+      const drivers = [];
+      bySession.forEach((l) => {{
+        if (!seenDrv.has(l.driver)) {{
+          seenDrv.add(l.driver);
+          drivers.push(l);
         }}
-        const frac = Math.max(0, Math.min(1, (sx - TP.l) / (TW - TP.l - TP.r)));
-        const hs = sampleAt(frac * LAP_DUR);
-        const hx = tx(hs.t);
-        hoverLine.setAttribute("x1", hx);
-        hoverLine.setAttribute("x2", hx);
-        hoverLine.setAttribute("opacity", "1");
+      }});
+      const driver = seenDrv.has(pref.driver) ? pref.driver : drivers[0].driver;
+      const byDriver = bySession.filter((l) => l.driver === driver);
 
-        const secRect = tracesSectionEl.getBoundingClientRect();
-        const pedStr = hs.brk ? '<span style="color:#ff453a">BRK</span>' : `<span style="color:#30d158">${{Math.round(hs.thr)}}%</span>`;
-        const drsStr = hs.drs ? ' · <span style="color:#30d158">DRS</span>' : "";
-        traceTooltip.innerHTML =
-          `<div>${{fmtClock(hs.t)}} · <strong>${{Math.round(hs.spd)}} km/h</strong> · G${{hs.gear}}${{drsStr}}</div>` +
-          `<div class="tip-sub">Pedal: ${{pedStr}} · Total G: <strong>${{hs.gmag.toFixed(2)}}g</strong></div>`;
-        const relX = e.clientX - secRect.left;
-        const flipLeft = relX > secRect.width - 240;
-        traceTooltip.style.left = `${{flipLeft ? Math.max(10, relX - 215) : relX + 14}}px`;
-        traceTooltip.style.top = "30px";
-        traceTooltip.classList.add("show");
-      }});
-      traceSvg.addEventListener("mouseleave", () => {{
-        hoverLine.setAttribute("opacity", "0");
-        traceTooltip.classList.remove("show");
-      }});
+      const tyres = [...new Set(byDriver.map((l) => l.compound))];
+      const compound = tyres.includes(pref.compound) ? pref.compound : tyres[0];
+      const match = byDriver.find((l) => l.compound === compound) || byDriver[0];
 
-      traceSvg.addEventListener("click", (e) => {{
-        const r = traceSvg.getBoundingClientRect();
-        const sx = ((e.clientX - r.left) / r.width) * TW;
-        const frac = Math.max(0, Math.min(1, (sx - TP.l) / (TW - TP.l - TP.r)));
-        seekTo(frac * LAP_DUR);
-      }});
+      setSelectOptions(selYear, years.map((y) => ({{ value: y, label: String(y) }})), year);
+      setSelectOptions(selTrack, tracks.map((t) => ({{ value: t, label: t }})), track);
+      setSelectOptions(
+        selSession,
+        sessions.map((sc) => {{
+          const hit = byTrack.find((l) => l.session === sc);
+          return {{ value: sc, label: (hit && hit.sessionLabel) || sc }};
+        }}),
+        session
+      );
+      setSelectOptions(
+        selDriver,
+        drivers.map((d) => ({{ value: d.driver, label: d.team ? `${{d.driver}} · ${{d.driverFull}} (${{d.team}})` : `${{d.driver}} · ${{d.driverFull}}` }})),
+        driver
+      );
+      setSelectOptions(selTyre, tyres.map((c) => ({{ value: c, label: c }})), compound);
+      return match;
+    }}
+
+    async function selectLapEntry(entry) {{
+      if (!entry) return;
+      currentLapId = entry.lapId;
+      if (lapCache.has(entry.lapId)) {{
+        mountLapPayload(lapCache.get(entry.lapId), false);
+      }} else {{
+        if (selectorCardEl) selectorCardEl.classList.add("loading");
+        try {{
+          const resp = await fetch(`./telemetry/${{entry.path}}`);
+          if (!resp.ok) throw new Error(`HTTP ${{resp.status}}`);
+          const payload = await resp.json();
+          lapCache.set(entry.lapId, payload);
+          if (currentLapId === entry.lapId) {{
+            mountLapPayload(payload, false);
+          }}
+        }} catch (err) {{
+          console.error("Failed to load lap telemetry:", entry.lapId, err);
+        }} finally {{
+          if (selectorCardEl) selectorCardEl.classList.remove("loading");
+        }}
+      }}
+      if (!URL_PARAMS.get("embed")) {{
+        try {{
+          const u = new URL(window.location.href);
+          u.searchParams.set("lap", entry.lapId);
+          window.history.replaceState({{}}, "", u.toString());
+        }} catch (_) {{}}
+      }}
+    }}
+
+    function onDropdownChange(changedKey) {{
+      const pref = {{
+        year: Number(selYear.value),
+        track: selTrack.value,
+        session: selSession.value,
+        driver: selDriver.value,
+        compound: selTyre.value,
+      }};
+      // When switching Track or Year, prefer Qualifying / fastest driver cleanly
+      if (changedKey === "year" || changedKey === "track") {{
+        // Keep current session/driver if available, else fall back cleanly via resolveCascadingSelection
+      }}
+      const match = resolveCascadingSelection(pref);
+      if (match) selectLapEntry(match);
+    }}
+
+    selYear.addEventListener("change", () => onDropdownChange("year"));
+    selTrack.addEventListener("change", () => onDropdownChange("track"));
+    selSession.addEventListener("change", () => onDropdownChange("session"));
+    selDriver.addEventListener("change", () => onDropdownChange("driver"));
+    selTyre.addEventListener("change", () => onDropdownChange("tyre"));
+
+    async function initTelemetryIndex() {{
+      try {{
+        const resp = await fetch("./telemetry/index.json");
+        if (!resp.ok) return;
+        const idx = await resp.json();
+        if (!idx || !Array.isArray(idx.laps) || !idx.laps.length) return;
+        INDEX_LAPS = idx.laps;
+        const requestedId = URL_PARAMS.get("lap");
+        const requestedTrack = URL_PARAMS.get("track");
+        let target = requestedId ? INDEX_LAPS.find((l) => l.lapId === requestedId) : null;
+        if (!target && requestedTrack) {{
+          target = INDEX_LAPS.find((l) => l.track.toLowerCase() === requestedTrack.toLowerCase() && l.session === "Q")
+            || INDEX_LAPS.find((l) => l.track.toLowerCase() === requestedTrack.toLowerCase());
+        }}
+        if (!target) {{
+          target = INDEX_LAPS.find((l) => l.lapId === idx.defaultLapId) || INDEX_LAPS[0];
+        }}
+        const resolved = resolveCascadingSelection(target);
+        if (resolved && resolved.lapId !== (DATA.meta && DATA.meta.lapId)) {{
+          await selectLapEntry(resolved);
+        }}
+      }} catch (_) {{
+        // Offline file:// fallback keeps embedded INITIAL_DATA seamlessly
+      }}
     }}
 
     // DOM refs
@@ -2655,7 +2523,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       renderFrame(lapTime);
       requestAnimationFrame(tick);
     }}
-    renderFrame(0);
+    mountLapPayload(INITIAL_DATA, false);
+    initTelemetryIndex();
     requestAnimationFrame(tick);
   </script>
 </body>

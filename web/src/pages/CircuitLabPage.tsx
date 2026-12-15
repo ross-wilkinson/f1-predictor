@@ -1,4 +1,6 @@
+import { Activity } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Area,
   AreaChart,
@@ -105,6 +107,13 @@ export function CircuitLabPage() {
               </button>
             );
           })}
+          <Link
+            to={`/telemetry?track=${encodeURIComponent(circuit.shortName)}`}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface-subtle px-3.5 py-1.5 text-[13px] font-semibold text-ink-primary transition-colors hover:border-accent hover:text-accent"
+          >
+            <Activity size={14} aria-hidden="true" />
+            Launch {circuit.shortName} Telemetry →
+          </Link>
         </div>
       </section>
 
