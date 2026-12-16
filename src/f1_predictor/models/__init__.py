@@ -2,8 +2,10 @@
 
 from f1_predictor.models.evaluation import (
     BacktestSummary,
+    compute_order_effect,
     compute_weekend_ranking_metrics,
     evaluate_models_loyo,
+    extract_seat_swap_check,
 )
 from f1_predictor.models.pooled_interaction import (
     INTERACTION_PAIRS_QUALI,
@@ -18,6 +20,8 @@ __all__ = [
     "INTERACTION_PAIRS_QUALI",
     "INTERACTION_PAIRS_RACE",
     "BacktestSummary",
+    "compute_order_effect",
     "compute_weekend_ranking_metrics",
     "evaluate_models_loyo",
+    "extract_seat_swap_check",
 ]

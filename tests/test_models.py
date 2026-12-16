@@ -6,7 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from f1_predictor.models.evaluation import evaluate_models_loyo
+from f1_predictor.features.hierarchical import compute_hierarchical_features
+from f1_predictor.models.evaluation import compute_order_effect, evaluate_models_loyo
 from f1_predictor.models.pooled_interaction import PooledInteractionModel
 from f1_predictor.models.within_track import WithinTrackModel
 
@@ -160,4 +161,129 @@ def test_post_quali_race_mode_loyo_and_models():
     assert "quali_grid_baseline" in summary.index
     assert "within_track_ridge" in summary.index
     assert "pooled_interaction_ridge" in summary.index
+    assert "hierarchical_prior_baseline" in summary.index
+    assert "pooled_hierarchical_elasticnet" in summary.index
+    assert len(summary) == 12
     assert summary.loc["pooled_interaction_ridge", "spearman_rho"] > 0.70
+
+
+def _make_causal_swap_fixture() -> pd.DataFrame:
+    """Create a 3-round, 2-team fixture where driver LAW swaps teams at Round 3."""
+    rows = []
+    # Round 1: Red Bull (VER=P1, LAW=P4 -> slow relative to VER); Racing Bulls (TSU=P2, HAD=P3)
+    # Round 2: Red Bull (VER=P1, LAW=P4); Racing Bulls (TSU=P2, HAD=P3)
+    # Round 3: LAW swaps from Red Bull -> Racing Bulls; TSU swaps Racing Bulls -> Red Bull
+    schedule = [
+        (1, "melbourne", [("VER", "Red Bull Racing", 0.0, 1, 1), ("TSU", "Racing Bulls", 0.3, 2, 2), ("HAD", "Racing Bulls", 0.5, 3, 3), ("LAW", "Red Bull Racing", 1.5, 4, 4)]),
+        (2, "shanghai",  [("VER", "Red Bull Racing", 0.0, 1, 1), ("TSU", "Racing Bulls", 0.3, 2, 2), ("HAD", "Racing Bulls", 0.5, 3, 3), ("LAW", "Red Bull Racing", 1.5, 4, 4)]),
+        (3, "suzuka",    [("VER", "Red Bull Racing", 0.0, 1, 1), ("LAW", "Racing Bulls", 0.4, 2, 2), ("HAD", "Racing Bulls", 0.6, 3, 3), ("TSU", "Red Bull Racing", 1.2, 4, 4)]),
+    ]
+    for rnum, ckey, entries in schedule:
+        for drv, team, qt, qp, rp in entries:
+            rows.append(
+                {
+                    "year": 2025,
+                    "round_num": rnum,
+                    "circuit_key": ckey,
+                    "event_name": ckey.title(),
+                    "Driver": drv,
+                    "Team": team,
+                    "quali_time_delta": qt,
+                    "quali_position": float(qp),
+                    "race_position": float(rp),
+                }
+            )
+    return pd.DataFrame(rows)
+
+
+def test_hierarchical_features_zero_temporal_leakage():
+    """Round r features must depend strictly on rounds < r and never leak future or cross-session targets."""
+    base_df = _make_causal_swap_fixture()
+    base_feat = compute_hierarchical_features(base_df)
+
+    # Round 1 starts with zero current-season observations
+    r1 = base_feat[base_feat["round_num"] == 1]
+    assert np.allclose(r1["quali_constructor_rolling_form"], 0.0)
+    assert np.allclose(r1["quali_driver_within_constructor_offset"], 0.0)
+    assert np.allclose(r1["race_constructor_rolling_form"], 0.0)
+    assert np.allclose(r1["race_driver_within_constructor_offset"], 0.0)
+
+    # Perturb Round 2 & Round 3 targets massively -> Round 1 & Round 2 features up to Round 2 must not change
+    perturbed = base_df.copy()
+    mask_r3 = perturbed["round_num"] == 3
+    perturbed.loc[mask_r3, "quali_time_delta"] = [5.0, -4.0, 3.0, -2.0]
+    perturbed.loc[mask_r3, "race_position"] = [4.0, 3.0, 2.0, 1.0]
+    pert_feat = compute_hierarchical_features(perturbed)
+
+    cols_to_check = [
+        "quali_constructor_rolling_form",
+        "quali_driver_within_constructor_offset",
+        "race_constructor_rolling_form",
+        "race_driver_within_constructor_offset",
+    ]
+    for r_le in (1, 2, 3):
+        # Even Round 3's prior features MUST be identical when Round 3's own outcomes change!
+        a = base_feat[base_feat["round_num"] == r_le].sort_values("Driver")[cols_to_check].to_numpy()
+        b = pert_feat[pert_feat["round_num"] == r_le].sort_values("Driver")[cols_to_check].to_numpy()
+        assert np.allclose(a, b), f"Leakage detected into round {r_le}!"
+
+    # Qualifying priors must be completely invariant to race_position outcomes
+    race_pert = base_df.copy()
+    race_pert["race_position"] = race_pert["race_position"].iloc[::-1].to_numpy()
+    race_pert_feat = compute_hierarchical_features(race_pert)
+    assert np.allclose(
+        base_feat["quali_constructor_rolling_form"],
+        race_pert_feat["quali_constructor_rolling_form"],
+    )
+    assert np.allclose(
+        base_feat["quali_driver_within_constructor_offset"],
+        race_pert_feat["quali_driver_within_constructor_offset"],
+    )
+
+    # Shuffling DataFrame row order must produce identical features per (round_num, Driver)
+    shuffled = compute_hierarchical_features(base_df.sample(frac=1.0, random_state=7))
+    m_orig = base_feat.sort_values(["round_num", "Driver"])[cols_to_check].to_numpy()
+    m_shuf = shuffled.sort_values(["round_num", "Driver"])[cols_to_check].to_numpy()
+    assert np.allclose(m_orig, m_shuf)
+
+
+def test_hierarchical_seat_swap_inherits_new_constructor_form():
+    """When a driver switches Team at Round r, constructor_rolling_form immediately reflects new Team's prior rounds."""
+    df = _make_causal_swap_fixture()
+    feat = compute_hierarchical_features(df)
+
+    r3 = feat[feat["round_num"] == 3].set_index("Driver")
+    # At Round 3, LAW (Racing Bulls) and HAD (Racing Bulls) share Racing Bulls' exact R1-R2 constructor form
+    assert r3.loc["LAW", "quali_constructor_rolling_form"] == pytest.approx(
+        r3.loc["HAD", "quali_constructor_rolling_form"]
+    )
+    assert r3.loc["LAW", "race_constructor_rolling_form"] == pytest.approx(
+        r3.loc["HAD", "race_constructor_rolling_form"]
+    )
+    # Meanwhile TSU (moved to Red Bull Racing) inherits Red Bull Racing's exact R1-R2 constructor form
+    assert r3.loc["TSU", "quali_constructor_rolling_form"] == pytest.approx(
+        r3.loc["VER", "quali_constructor_rolling_form"]
+    )
+    # And Racing Bulls' R1-R2 constructor form (positions 2 & 3, fast avg) differs from Red Bull's (1 & 4, pulled down by 1.5s gap)
+    assert r3.loc["LAW", "quali_constructor_rolling_form"] < r3.loc["VER", "quali_constructor_rolling_form"]
+    # While LAW's driver_within_constructor_offset remains positive (slower than VER in R1-R2) vs HAD (slower than TSU, smaller offset)
+    assert r3.loc["LAW", "quali_driver_within_constructor_offset"] > r3.loc["HAD", "quali_driver_within_constructor_offset"]
+
+
+def test_order_effect_and_12_model_ladder_on_synthetic():
+    df = _make_synthetic_f1_dataset(n_years=3, n_drivers=12)
+    # Add 6 rounds per year by copying circuit entries with distinct round_num
+    parts = []
+    for r in range(1, 7):
+        part = df.copy()
+        part["round_num"] = r
+        part["circuit_key"] = [f"{ck}_{r}" if r > 1 else ck for ck in part["circuit_key"]]
+        parts.append(part)
+    multi = pd.concat(parts, ignore_index=True)
+
+    oe = compute_order_effect(multi, target_kind="quali", years=sorted(multi["year"].unique()))
+    assert oe["target"] == "quali"
+    assert len(oe["models"]) == 4
+    for m in oe["models"]:
+        assert len(m["bins"]) == 6
+        assert m["overallRho"] is not None

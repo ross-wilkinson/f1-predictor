@@ -24,7 +24,18 @@ from f1_predictor.config import PATHS
 from f1_predictor.data import FastF1Loader
 from f1_predictor.data.openf1_client import OpenF1Client, OpenF1Error
 from f1_predictor.features.corners import classify_corner_speed, extract_corner_and_speed_features
-from f1_predictor.models import PooledInteractionModel, WithinTrackModel, evaluate_models_loyo
+from f1_predictor.features.hierarchical import (
+    DEFAULT_2022_CALENDAR_ROUNDS,
+    DEFAULT_2022_ROUND_NUMS,
+    compute_hierarchical_features,
+)
+from f1_predictor.models import (
+    PooledInteractionModel,
+    WithinTrackModel,
+    compute_order_effect,
+    evaluate_models_loyo,
+    extract_seat_swap_check,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -784,19 +795,12 @@ def _extract_openf1_circuit_map(
 
 
 def _merge_datasets() -> pd.DataFrame:
-    """Merge 2022 FastF1 (with corner speeds) + full 2023-2026 OpenF1 dataset without losing corner columns."""
+    """Merge 2022 FastF1 (with corner speeds) + full 2023-2026 OpenF1 dataset + optional corner speed parquet."""
     base_path = PATHS.processed_dir / "f1_weekend_dataset.parquet"
     openf1_path = PATHS.processed_dir / "f1_openf1_2023_2026.parquet"
+    corner_speeds_path = PATHS.processed_dir / "openf1_driver_corner_speeds.parquet"
     base_df = pd.read_parquet(base_path) if base_path.exists() else pd.DataFrame()
 
-    if not openf1_path.exists():
-        return base_df
-
-    of1_df = pd.read_parquet(openf1_path)
-    if len(of1_df) == 0:
-        return base_df
-
-    # Preserve existing 2022 rows in full, plus carry over any 2023 corner-speed columns onto matching OpenF1 rows
     corner_cols = [
         "slow_corner_delta",
         "medium_corner_delta",
@@ -804,7 +808,14 @@ def _merge_datasets() -> pd.DataFrame:
         "top_speed_delta",
         "full_throttle_pct_delta",
     ]
-    if len(base_df) > 0:
+
+    if openf1_path.exists():
+        of1_df = pd.read_parquet(openf1_path)
+    else:
+        of1_df = pd.DataFrame()
+
+    if len(of1_df) > 0 and len(base_df) > 0:
+        # Preserve existing 2022 rows in full, plus carry over any 2023+ corner-speed columns onto matching OpenF1 rows
         keep_2022 = base_df[base_df["year"] == 2022].copy()
         avail_cc = [c for c in corner_cols if c in base_df.columns]
         if avail_cc:
@@ -816,11 +827,128 @@ def _merge_datasets() -> pd.DataFrame:
             of1_df = of1_df.drop(columns=[c for c in avail_cc if c in of1_df.columns], errors="ignore")
             of1_df = of1_df.merge(carry, on=["year", "circuit_key", "Driver"], how="left")
         merged = pd.concat([keep_2022, of1_df], ignore_index=True, sort=False)
-    else:
+    elif len(of1_df) > 0:
         merged = of1_df.copy()
+    else:
+        merged = base_df.copy()
 
     merged = merged.drop_duplicates(subset=["year", "circuit_key", "Driver"], keep="last").reset_index(drop=True)
+
+    # Automatically merge OpenF1 driver corner speeds when cached, filling ONLY nulls without overwriting FastF1 values
+    if corner_speeds_path.exists() and len(merged) > 0:
+        cs_df = pd.read_parquet(corner_speeds_path)
+        avail_cs = [c for c in corner_cols if c in cs_df.columns]
+        req_keys = {"year", "circuit_key", "Driver"}
+        if avail_cs and req_keys.issubset(cs_df.columns):
+            cs_clean = cs_df[["year", "circuit_key", "Driver"] + avail_cs].copy()
+            cs_clean["year"] = pd.to_numeric(cs_clean["year"], errors="coerce").astype("Int64")
+            cs_clean["circuit_key"] = cs_clean["circuit_key"].astype(str)
+            cs_clean["Driver"] = cs_clean["Driver"].astype(str)
+            cs_clean = cs_clean.dropna(subset=["year"]).drop_duplicates(subset=["year", "circuit_key", "Driver"])
+            cs_clean["year"] = cs_clean["year"].astype(int)
+
+            merged["year"] = pd.to_numeric(merged["year"], errors="coerce").astype(int)
+            merged["circuit_key"] = merged["circuit_key"].astype(str)
+            merged["Driver"] = merged["Driver"].astype(str)
+
+            rename_cs = {c: f"{c}__of1cs" for c in avail_cs}
+            merged = merged.merge(
+                cs_clean.rename(columns=rename_cs),
+                on=["year", "circuit_key", "Driver"],
+                how="left",
+            )
+            for col in avail_cs:
+                src_col = f"{col}__of1cs"
+                if col in merged.columns:
+                    merged[col] = merged[col].combine_first(merged[src_col])
+                else:
+                    merged[col] = merged[src_col]
+            merged = merged.drop(columns=list(rename_cs.values()))
+
     return merged
+
+
+def _load_cached_sessions_by_year(client: OpenF1Client, years: list[int]) -> dict[int, pd.DataFrame]:
+    """Load OpenF1 session tables from disk cache (or client) keyed by year."""
+    out: dict[int, pd.DataFrame] = {}
+    for yr in years:
+        try:
+            sdf = client.get_sessions(yr)
+            if len(sdf) > 0:
+                out[yr] = sdf
+        except OpenF1Error as exc:
+            logger.warning("Could not load sessions via client for %d: %s", yr, exc)
+
+    missing = [yr for yr in years if yr not in out]
+    if missing:
+        for p in sorted(client.cache_dir.glob("sessions_*.json")):
+            try:
+                rows = json.loads(p.read_text(encoding="utf-8"))
+                if not isinstance(rows, list) or not rows:
+                    continue
+                sdf = pd.DataFrame(rows)
+                if "year" in sdf.columns and "session_name" in sdf.columns:
+                    yr_val = int(pd.to_numeric(sdf["year"], errors="coerce").dropna().iloc[0])
+                    if yr_val in missing and "Race" in set(sdf["session_name"].astype(str)):
+                        out[yr_val] = sdf
+            except Exception:
+                continue
+    return out
+
+
+def _assign_chronological_rounds(df: pd.DataFrame, client: OpenF1Client) -> pd.DataFrame:
+    """Assign exact chronological `round_num` (1..N within year) and `calendar_round`."""
+    out = df.copy()
+    years_2023_plus = sorted(int(y) for y in out["year"].dropna().unique() if int(y) >= 2023)
+    sessions_by_year = _load_cached_sessions_by_year(client, years_2023_plus)
+
+    round_num_map: dict[tuple[int, str], int] = {
+        (2022, ckey): rnum for ckey, rnum in DEFAULT_2022_ROUND_NUMS.items()
+    }
+    cal_round_map: dict[tuple[int, str], int] = {
+        (2022, ckey): cr for ckey, cr in DEFAULT_2022_CALENDAR_ROUNDS.items()
+    }
+
+    for yr in years_2023_plus:
+        ds_keys = set(out[out["year"].astype(int) == yr]["circuit_key"].astype(str).unique())
+        sdf = sessions_by_year.get(yr, pd.DataFrame())
+        ordered_keys: list[str] = []
+        cal_map_yr: dict[str, int] = {}
+        if len(sdf) > 0 and "session_name" in sdf.columns and "date_start" in sdf.columns:
+            work = sdf.copy()
+            if "is_cancelled" in work.columns:
+                work = work[~work["is_cancelled"].fillna(False).astype(bool)]
+            races = work[work["session_name"].astype(str) == "Race"].copy()
+            races["ckey"] = races.apply(
+                lambda r: _slug_circuit(str(r.get("circuit_short_name") or r.get("location") or "")),
+                axis=1,
+            )
+            races["dt"] = pd.to_datetime(races["date_start"], utc=True, errors="coerce")
+            races = races.dropna(subset=["dt"]).sort_values("dt").drop_duplicates("ckey")
+            for idx_cal, (_, rrow) in enumerate(races.iterrows(), start=1):
+                ck = str(rrow["ckey"])
+                cal_map_yr[ck] = idx_cal
+                if ck in ds_keys:
+                    ordered_keys.append(ck)
+
+        # Append any unmatched dataset keys deterministically after official calendar entries
+        for ck in sorted(ds_keys - set(ordered_keys)):
+            ordered_keys.append(ck)
+
+        for idx_rn, ck in enumerate(ordered_keys, start=1):
+            round_num_map[(yr, ck)] = idx_rn
+            cal_round_map[(yr, ck)] = cal_map_yr.get(ck, idx_rn)
+
+    rnums: list[int] = []
+    crounds: list[int] = []
+    for yr, ck in zip(out["year"].astype(int), out["circuit_key"].astype(str)):
+        rnums.append(round_num_map.get((yr, ck), 1))
+        crounds.append(cal_round_map.get((yr, ck), 1))
+
+    out["round_num"] = rnums
+    out["calendar_round"] = crounds
+    out["round_number"] = crounds
+    return out
 
 
 def export_all() -> Path:
@@ -875,11 +1003,15 @@ def export_all() -> Path:
         else:
             df[col] = mapped
 
+    # Assign exact chronological round_num + calendar_round and compute causal hierarchical rolling priors
+    df = _assign_chronological_rounds(df, client)
+    df = compute_hierarchical_features(df)
+
     # Save enriched merged dataset back to f1_weekend_dataset.parquet
     df.to_parquet(PATHS.processed_dir / "f1_weekend_dataset.parquet", index=False)
     print(f"    Saved merged dataset: {len(df)} rows across {df.groupby(['year', 'circuit_key']).ngroups} weekends & {len(circuits)} mapped circuits")
 
-    print("2/4 Running 10-model LOYO Complexity Ladder across Qualifying, Race (Pre-Quali), and Race (Post-Quali)...")
+    print("2/4 Running 12-model LOYO Complexity Ladder + Within-Season Order-Effect Analysis...")
     q_bt = evaluate_models_loyo(df, target_kind="quali", min_circuit_samples=25)
     r_bt = evaluate_models_loyo(df, target_kind="race", min_circuit_samples=25)
     rpq_bt = evaluate_models_loyo(df, target_kind="race_post_quali", min_circuit_samples=25)
@@ -888,6 +1020,11 @@ def export_all() -> Path:
         print(f"\n=== {tag} COMPLEXITY LADDER ({df.groupby(['year', 'circuit_key']).ngroups} WEEKENDS) ===")
         cols = ["tier", "model", "spearman_rho", "kendall_tau", "mean_pos_error", "top3_hits", "p1_hit"]
         print(bt.summary_table[cols].to_string(index=False, float_format=lambda x: f"{x:.3f}"))
+
+    oe_q = compute_order_effect(df, target_kind="quali")
+    oe_r = compute_order_effect(df, target_kind="race")
+    oe_rpq = compute_order_effect(df, target_kind="race_post_quali")
+    seat_swap = extract_seat_swap_check(df, q_bt, r_bt, rpq_bt)
 
     print("\n3/4 Fitting final Within-Track & Pooled Interaction models for weight inspection...")
     wt_q_en = WithinTrackModel(target_kind="quali", regularizer="elasticnet", min_circuit_samples=25).fit(df)
@@ -920,7 +1057,7 @@ def export_all() -> Path:
 
     weekends = []
     seen_year_events: set[tuple[int, str]] = set()
-    for (year, ckey), grp in merged.groupby(["year", "circuit_key"], sort=True):
+    for (year, round_num, ckey), grp in merged.groupby(["year", "round_num", "circuit_key"], sort=True):
         drivers = []
         for _, row in grp.iterrows():
             drivers.append(
@@ -953,34 +1090,40 @@ def export_all() -> Path:
                     "raceStatus": _clean_val(row.get("race_status")),
                     "qualiPreds": {
                         "team_prior_baseline": _clean_val(row.get("quali_pred_team_prior_baseline")),
+                        "hierarchical_prior_baseline": _clean_val(row.get("quali_pred_hierarchical_prior_baseline")),
                         "fp_pace_baseline": _clean_val(row.get("quali_pred_fp_pace_baseline")),
                         "global_pace_ridge": _clean_val(row.get("quali_pred_global_pace_ridge")),
                         "global_all_ridge": _clean_val(row.get("quali_pred_global_all_ridge")),
                         "within_track_elasticnet": _clean_val(row.get("quali_pred_within_track_elasticnet")),
                         "within_track_ridge": _clean_val(row.get("quali_pred_within_track_ridge")),
                         "pooled_interaction_elasticnet": _clean_val(row.get("quali_pred_pooled_interaction_elasticnet")),
+                        "pooled_hierarchical_elasticnet": _clean_val(row.get("quali_pred_pooled_hierarchical_elasticnet")),
                         "pooled_interaction_ridge": _clean_val(row.get("quali_pred_pooled_interaction_ridge")),
                         "global_gbr": _clean_val(row.get("quali_pred_global_gbr")),
                     },
                     "racePreds": {
                         "team_prior_baseline": _clean_val(row.get("race_pred_team_prior_baseline")),
+                        "hierarchical_prior_baseline": _clean_val(row.get("race_pred_hierarchical_prior_baseline")),
                         "fp_pace_baseline": _clean_val(row.get("race_pred_fp_pace_baseline")),
                         "global_pace_ridge": _clean_val(row.get("race_pred_global_pace_ridge")),
                         "global_all_ridge": _clean_val(row.get("race_pred_global_all_ridge")),
                         "within_track_elasticnet": _clean_val(row.get("race_pred_within_track_elasticnet")),
                         "within_track_ridge": _clean_val(row.get("race_pred_within_track_ridge")),
                         "pooled_interaction_elasticnet": _clean_val(row.get("race_pred_pooled_interaction_elasticnet")),
+                        "pooled_hierarchical_elasticnet": _clean_val(row.get("race_pred_pooled_hierarchical_elasticnet")),
                         "pooled_interaction_ridge": _clean_val(row.get("race_pred_pooled_interaction_ridge")),
                         "global_gbr": _clean_val(row.get("race_pred_global_gbr")),
                     },
                     "racePostQualiPreds": {
                         "team_prior_baseline": _clean_val(row.get("racepq_pred_team_prior_baseline")),
+                        "hierarchical_prior_baseline": _clean_val(row.get("racepq_pred_hierarchical_prior_baseline")),
                         "quali_grid_baseline": _clean_val(row.get("racepq_pred_quali_grid_baseline")),
                         "global_pace_ridge": _clean_val(row.get("racepq_pred_global_pace_ridge")),
                         "global_all_ridge": _clean_val(row.get("racepq_pred_global_all_ridge")),
                         "within_track_elasticnet": _clean_val(row.get("racepq_pred_within_track_elasticnet")),
                         "within_track_ridge": _clean_val(row.get("racepq_pred_within_track_ridge")),
                         "pooled_interaction_elasticnet": _clean_val(row.get("racepq_pred_pooled_interaction_elasticnet")),
+                        "pooled_hierarchical_elasticnet": _clean_val(row.get("racepq_pred_pooled_hierarchical_elasticnet")),
                         "pooled_interaction_ridge": _clean_val(row.get("racepq_pred_pooled_interaction_ridge")),
                         "global_gbr": _clean_val(row.get("racepq_pred_global_gbr")),
                     },
@@ -997,10 +1140,13 @@ def export_all() -> Path:
         if (year_int, ev_label) in seen_year_events:
             ev_label = f"{ev_label} ({cmeta['short_name']})"
         seen_year_events.add((year_int, ev_label))
+        cal_round = int(grp["calendar_round"].iloc[0]) if "calendar_round" in grp.columns else int(round_num)
         weekends.append(
             {
                 "id": f"{year_int}-{ckey_str}",
                 "year": year_int,
+                "roundNum": int(round_num),
+                "calendarRound": cal_round,
                 "circuitKey": ckey_str,
                 "eventName": ev_label,
                 "weekendFormat": str(grp["weekend_format"].iloc[0]),
@@ -1061,6 +1207,12 @@ def export_all() -> Path:
                 for row in rpq_bt.per_weekend_metrics.to_dict(orient="records")
             ],
         },
+        "orderEffect": {
+            "quali": oe_q,
+            "race": oe_r,
+            "race_post_quali": oe_rpq,
+        },
+        "seatSwapCheck": seat_swap,
         "weights": {
             "withinTrackQualiRidge": df_to_weight_records(wt_q_ri.get_all_circuit_weights()),
             "withinTrackQualiElasticNet": df_to_weight_records(wt_q_en.get_all_circuit_weights()),

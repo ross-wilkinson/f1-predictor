@@ -142,3 +142,13 @@ TRACK_LAYOUT_FEATURES = [
     "straight_fraction",
     "corners_per_km",
 ]
+
+HIERARCHICAL_QUALI_PRIOR_FEATURES = [
+    "quali_constructor_rolling_form",
+    "quali_driver_within_constructor_offset",
+]
+
+HIERARCHICAL_RACE_PRIOR_FEATURES = [
+    "race_constructor_rolling_form",
+    "race_driver_within_constructor_offset",
+]

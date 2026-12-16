@@ -6,6 +6,13 @@ from f1_predictor.features.corners import (
     extract_corner_and_speed_features,
 )
 from f1_predictor.features.dataset import build_multi_weekend_dataset, build_weekend_features
+from f1_predictor.features.hierarchical import (
+    CONSTRUCTOR_LINEAGE_ALIASES,
+    HIERARCHICAL_COLUMNS,
+    compute_hierarchical_features,
+    compute_weekend_standardized_signals,
+    ensure_round_num_column,
+)
 from f1_predictor.features.normalize import (
     aggregate_session_features,
     normalize_session_deltas,
@@ -21,4 +28,9 @@ __all__ = [
     "aggregate_session_features",
     "build_weekend_features",
     "build_multi_weekend_dataset",
+    "CONSTRUCTOR_LINEAGE_ALIASES",
+    "HIERARCHICAL_COLUMNS",
+    "ensure_round_num_column",
+    "compute_weekend_standardized_signals",
+    "compute_hierarchical_features",
 ]
