@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from scipy.ndimage import gaussian_filter1d
 
 from f1_predictor.config import CORNER_CONFIG, CornerConfig
 
@@ -22,8 +23,33 @@ class CornerRegimeResult:
 def classify_corner_speed(
     min_apex_kmh: float,
     cfg: CornerConfig = CORNER_CONFIG,
+    *,
+    v_p95: float | None = None,
+    apex_lateral_g: float | None = None,
 ) -> str:
-    """Classify a corner into slow (<130 km/h), medium (130-210), or fast (>210)."""
+    """Classify a corner into slow, medium, or fast using configured regime mode.
+
+    Supported ``cfg.regime_mode`` values:
+      - ``"fixed_kmh"``: ``< slow_max_kmh`` slow, ``<= medium_max_kmh`` medium, else fast.
+      - ``"era_quantile"``: ``< 0.42 * v_p95`` slow, ``<= 0.68 * v_p95`` medium, else fast.
+      - ``"lateral_g"``: ``< 2.5g`` slow, ``<= 4.0g`` medium, else fast (via ``lateral_g_thresholds``).
+    """
+    mode = str(getattr(cfg, "regime_mode", "fixed_kmh")).strip().lower()
+    if mode == "lateral_g" and apex_lateral_g is not None and np.isfinite(apex_lateral_g):
+        lo_g, hi_g = cfg.lateral_g_thresholds
+        if apex_lateral_g < lo_g:
+            return "slow"
+        if apex_lateral_g <= hi_g:
+            return "medium"
+        return "fast"
+
+    if mode == "era_quantile" and v_p95 is not None and np.isfinite(v_p95) and v_p95 > 0.0:
+        if min_apex_kmh < 0.42 * float(v_p95):
+            return "slow"
+        if min_apex_kmh <= 0.68 * float(v_p95):
+            return "medium"
+        return "fast"
+
     if min_apex_kmh < cfg.slow_max_kmh:
         return "slow"
     if min_apex_kmh <= cfg.medium_max_kmh:
@@ -208,6 +234,79 @@ def _slice_corner_min_speed_bounds(
     return float(np.nanmin(s[mask]))
 
 
+def _compute_track_curvature_profile(
+    driver_telemetry: dict[str, list[pd.DataFrame]],
+    track_length_m: float,
+    grid_step_m: float = 5.0,
+    sigma: float = 3.0,
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Build Gaussian-smoothed, Distance-calibrated curvature kappa(d) on a 5m grid."""
+    best_tel: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
+    best_count = 0
+
+    for tel_list in driver_telemetry.values():
+        for tel in tel_list:
+            x_col = "X" if "X" in tel.columns else ("x" if "x" in tel.columns else None)
+            y_col = "Y" if "Y" in tel.columns else ("y" if "y" in tel.columns else None)
+            if x_col is None or y_col is None or "Distance" not in tel.columns:
+                continue
+            d = pd.to_numeric(tel["Distance"], errors="coerce").to_numpy(dtype=float)
+            x = pd.to_numeric(tel[x_col], errors="coerce").to_numpy(dtype=float)
+            y = pd.to_numeric(tel[y_col], errors="coerce").to_numpy(dtype=float)
+            valid = np.isfinite(d) & np.isfinite(x) & np.isfinite(y)
+            cnt = int(valid.sum())
+            if cnt >= 25 and cnt > best_count:
+                d_v, x_v, y_v = d[valid], x[valid], y[valid]
+                if float(np.max(d_v) - np.min(d_v)) > 100.0:
+                    best_count = cnt
+                    best_tel = (d_v, x_v, y_v)
+
+    if best_tel is None:
+        return None
+
+    d_v, x_v, y_v = best_tel
+    order = np.argsort(d_v)
+    d_v, x_v, y_v = d_v[order], x_v[order], y_v[order]
+    uniq_d, uniq_idx = np.unique(d_v, return_index=True)
+    if len(uniq_d) < 25:
+        return None
+    x_v = x_v[uniq_idx]
+    y_v = y_v[uniq_idx]
+
+    grid = np.arange(0.0, max(track_length_m, float(uniq_d[-1]), 100.0) + grid_step_m, grid_step_m)
+    x_g = np.interp(grid, uniq_d, x_v)
+    y_g = np.interp(grid, uniq_d, y_v)
+
+    ptp_max = max(float(np.ptp(x_g)), float(np.ptp(y_g)), 1.0)
+    is_closed = float(np.hypot(x_g[-1] - x_g[0], y_g[-1] - y_g[0])) < 0.12 * ptp_max
+    smooth_mode = "wrap" if is_closed else "nearest"
+    x_smooth = gaussian_filter1d(x_g, sigma=sigma, mode=smooth_mode)
+    y_smooth = gaussian_filter1d(y_g, sigma=sigma, mode=smooth_mode)
+
+    span_mask = (grid >= float(uniq_d[0])) & (grid <= float(uniq_d[-1]))
+    if int(span_mask.sum()) < 10:
+        span_mask = np.ones(len(grid), dtype=bool)
+    l_dist = float(grid[span_mask][-1] - grid[span_mask][0])
+    l_xy = float(np.sum(np.hypot(np.diff(x_smooth[span_mask]), np.diff(y_smooth[span_mask]))))
+    if l_xy <= 1e-9 or l_dist <= 0.0:
+        return None
+
+    scale = l_dist / l_xy
+    x_m = x_smooth * scale
+    y_m = y_smooth * scale
+
+    dx = np.gradient(x_m)
+    dy = np.gradient(y_m)
+    ds = np.hypot(dx, dy)
+    valid_ds = ds > 1e-9
+    tx = np.where(valid_ds, dx / np.maximum(ds, 1e-9), 0.0)
+    ty = np.where(valid_ds, dy / np.maximum(ds, 1e-9), 0.0)
+    dtx = np.gradient(tx) / np.maximum(ds, 1e-9)
+    dty = np.gradient(ty) / np.maximum(ds, 1e-9)
+    kappa = np.where(valid_ds, np.hypot(dtx, dty), 0.0)
+    return grid, kappa
+
+
 def extract_corner_and_speed_features(
     corners_df: pd.DataFrame,
     driver_telemetry: dict[str, list[pd.DataFrame]],
@@ -217,10 +316,11 @@ def extract_corner_and_speed_features(
     """Segment telemetry around every CircuitInfo corner and compute driver regime speeds.
 
     1. Computes non-overlapping corner [entry_distance_m, exit_distance_m] bounds (or fixed ±50m).
-    2. For each driver and corner corridor, records their best (max across representative fast
-       laps) minimum speed between entry and exit—handling early- vs. late-apex line differences.
-    3. Classifies each corner at the track level using the session median minimum speed across
-       all drivers so every driver is evaluated on identical Slow/Medium/Fast corner sets.
+    2. Computes distance-weighted straight_fraction and full_throttle_pct via trapezoidal
+       integration over ``dd = np.diff(d, prepend=d[0])``.
+    3. Classifies each corner at the track level via ``cfg.regime_mode``:
+       ``"fixed_kmh"``, ``"era_quantile"`` (relative to session ``v_p95``), or
+       ``"lateral_g"`` (peak lateral acceleration on Gaussian-smoothed calibrated (X, Y)).
     4. Computes per-corner deltas relative to the corner's session median, then averages within
        each regime, and builds the circuit layout fingerprint for pooled interaction models.
     """
@@ -243,6 +343,7 @@ def extract_corner_and_speed_features(
 
     corner_records: list[dict[str, object]] = []
     driver_lap_metrics: dict[str, dict[str, float]] = {}
+    lap_p95_speeds: list[float] = []
 
     for drv, tel_list in driver_telemetry.items():
         top_speeds: list[float] = []
@@ -250,17 +351,32 @@ def extract_corner_and_speed_features(
         straight_fracs: list[float] = []
 
         for tel in tel_list:
-            spd = tel["Speed"].to_numpy()
-            if len(spd) > 0:
-                top_speeds.append(float(np.nanpercentile(spd, 99.5)))
+            d = pd.to_numeric(tel["Distance"], errors="coerce").to_numpy(dtype=float)
+            spd = pd.to_numeric(tel["Speed"], errors="coerce").to_numpy(dtype=float)
+            valid_spd = spd[np.isfinite(spd)]
+            if len(valid_spd) > 0:
+                top_speeds.append(float(np.nanpercentile(valid_spd, 99.5)))
+                lap_p95_speeds.append(float(np.nanpercentile(valid_spd, 95.0)))
             if "Throttle" in tel.columns:
-                thr = pd.to_numeric(tel["Throttle"], errors="coerce").to_numpy()
-                valid_thr = thr[np.isfinite(thr)]
-                if len(valid_thr) > 0:
-                    full_throttle_pcts.append(float(np.mean(valid_thr >= 95.0)))
-                    straight_fracs.append(
-                        float(np.mean((valid_thr >= 95.0) & (spd[: len(valid_thr)] >= 240.0)))
-                    )
+                thr = pd.to_numeric(tel["Throttle"], errors="coerce").to_numpy(dtype=float)
+                valid_mask = np.isfinite(d) & np.isfinite(spd) & np.isfinite(thr)
+                if int(valid_mask.sum()) >= 2:
+                    d_v = d[valid_mask]
+                    s_v = spd[valid_mask]
+                    t_v = thr[valid_mask]
+                    order = np.argsort(d_v)
+                    d_v, s_v, t_v = d_v[order], s_v[order], t_v[order]
+                    dd = np.diff(d_v, prepend=d_v[0])
+                    dd = np.clip(dd, 0.0, 250.0)
+                    tot_d = float(np.sum(dd))
+                    if tot_d > 0.0:
+                        full_throttle_pcts.append(float(np.sum(dd[t_v >= 95.0]) / tot_d))
+                        straight_fracs.append(
+                            float(np.sum(dd[(t_v >= 95.0) & (s_v >= 240.0)]) / tot_d)
+                        )
+                    else:
+                        full_throttle_pcts.append(float(np.mean(t_v >= 95.0)))
+                        straight_fracs.append(float(np.mean((t_v >= 95.0) & (s_v >= 240.0))))
 
         driver_lap_metrics[drv] = {
             "top_speed_kmh": float(np.nanmax(top_speeds)) if top_speeds else np.nan,
@@ -310,13 +426,58 @@ def extract_corner_and_speed_features(
         .median()
         .rename(columns={"min_apex_speed_kmh": "median_apex_speed_kmh"})
     )
-    corner_stats["regime"] = corner_stats["median_apex_speed_kmh"].map(
-        lambda v: classify_corner_speed(float(v), cfg)
-    )
     corner_catalog = bounded_corners.merge(corner_stats, on="CornerId", how="left")
 
+    # Compute era straight-speed benchmark v_p95 from uniform distance grid (causal, current session)
+    _, ref_speed = _build_reference_speed_profile(driver_telemetry, track_length_m, grid_step_m=5.0)
+    valid_ref = ref_speed[np.isfinite(ref_speed)]
+    if len(valid_ref) >= 20:
+        v_p95 = float(np.nanpercentile(valid_ref, 95.0))
+    elif lap_p95_speeds:
+        v_p95 = float(np.nanmedian(lap_p95_speeds))
+    else:
+        v_p95 = float("nan")
+
+    # Compute peak lateral G from smoothed calibrated (X, Y) when position telemetry is present
+    curv_profile = _compute_track_curvature_profile(driver_telemetry, track_length_m, grid_step_m=5.0, sigma=3.0)
+    apex_lat_g_vals: list[float] = []
+    regimes: list[object] = []
+    for _, crow in corner_catalog.iterrows():
+        med_v = crow.get("median_apex_speed_kmh", np.nan)
+        if pd.isna(med_v) or not np.isfinite(float(med_v)):
+            apex_lat_g_vals.append(np.nan)
+            regimes.append(np.nan)
+            continue
+
+        med_vf = float(med_v)
+        lat_g = np.nan
+        if curv_profile is not None:
+            k_grid, kappa = curv_profile
+            ent_m = float(crow["entry_distance_m"])
+            ext_m = float(crow["exit_distance_m"])
+            k_mask = (k_grid >= ent_m) & (k_grid <= ext_m)
+            if not np.any(k_mask):
+                k_mask = (k_grid >= ent_m - 15.0) & (k_grid <= ext_m + 15.0)
+            if np.any(k_mask):
+                kappa_peak = float(np.nanmax(kappa[k_mask]))
+                if np.isfinite(kappa_peak):
+                    lat_g = float(((med_vf / 3.6) ** 2) * kappa_peak / 9.80665)
+
+        apex_lat_g_vals.append(lat_g)
+        regimes.append(
+            classify_corner_speed(
+                med_vf,
+                cfg,
+                v_p95=v_p95 if np.isfinite(v_p95) else None,
+                apex_lateral_g=lat_g if np.isfinite(lat_g) else None,
+            )
+        )
+
+    corner_catalog["apex_lateral_g"] = apex_lat_g_vals
+    corner_catalog["regime"] = regimes
+
     rec_df = rec_df.merge(
-        corner_stats[["CornerId", "median_apex_speed_kmh", "regime"]],
+        corner_catalog[["CornerId", "median_apex_speed_kmh", "regime"]],
         on="CornerId",
         how="left",
     )

@@ -1,9 +1,20 @@
-"""Modeling strategy: Regularized within-track models and pooled track-interaction models."""
+"""Modeling strategy: Regularized within-track, pooled track-interaction, hierarchical attrition, and championship models."""
 
+from f1_predictor.models.attrition import (
+    AttritionRaceForecast,
+    HierarchicalAttritionModel,
+    score_race_probabilities,
+)
+from f1_predictor.models.championship import (
+    evaluate_championship_backtest,
+    simulate_remaining_championship,
+)
 from f1_predictor.models.evaluation import (
     BacktestSummary,
+    CausalBacktestBundle,
     compute_order_effect,
     compute_weekend_ranking_metrics,
+    evaluate_models_causal,
     evaluate_models_loyo,
     extract_seat_swap_check,
 )
@@ -19,9 +30,16 @@ __all__ = [
     "PooledInteractionModel",
     "INTERACTION_PAIRS_QUALI",
     "INTERACTION_PAIRS_RACE",
+    "HierarchicalAttritionModel",
+    "AttritionRaceForecast",
+    "score_race_probabilities",
+    "evaluate_championship_backtest",
+    "simulate_remaining_championship",
     "BacktestSummary",
+    "CausalBacktestBundle",
     "compute_order_effect",
     "compute_weekend_ranking_metrics",
+    "evaluate_models_causal",
     "evaluate_models_loyo",
     "extract_seat_swap_check",
 ]

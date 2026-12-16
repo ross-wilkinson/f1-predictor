@@ -257,6 +257,18 @@ class FastF1Loader:
         def td_to_sec(series: pd.Series) -> pd.Series:
             return pd.to_timedelta(series, errors="coerce").dt.total_seconds()
 
+        if "LapStartTime" in laps.columns:
+            lap_start_seconds = td_to_sec(laps["LapStartTime"])
+        elif "LapStartDate" in laps.columns:
+            dt_start = pd.to_datetime(laps["LapStartDate"], format="ISO8601", utc=True, errors="coerce")
+            lap_start_seconds = (
+                (dt_start - dt_start.min()).dt.total_seconds()
+                if dt_start.notna().any()
+                else np.nan
+            )
+        else:
+            lap_start_seconds = np.nan
+
         out = pd.DataFrame(
             {
                 "Driver": laps["Driver"].astype(str),
@@ -270,6 +282,7 @@ class FastF1Loader:
                 "TyreLife": pd.to_numeric(laps["TyreLife"], errors="coerce")
                 if "TyreLife" in laps.columns
                 else np.nan,
+                "LapStartSeconds": lap_start_seconds,
                 "LapTimeSeconds": td_to_sec(laps["LapTime"]),
                 "Sector1Seconds": td_to_sec(laps["Sector1Time"]),
                 "Sector2Seconds": td_to_sec(laps["Sector2Time"]),
@@ -406,13 +419,40 @@ class FastF1Loader:
             med = df["quali_best_time"].median()
             df["quali_time_delta"] = df["quali_best_time"] - med
             df["quali_pct_delta"] = (df["quali_best_time"] - med) / med * 100.0
+            df["quali_no_time_flag"] = df["quali_best_time"].isna()
         return df
 
     @staticmethod
-    def extract_race_targets(session: Any) -> pd.DataFrame:
-        """Extract Grand Prix Race outcomes: finish position, status, and median race pace delta."""
+    def _extract_session_date_iso(session: Any) -> str | None:
+        """Extract ISO YYYY-MM-DD session date from a FastF1 session object."""
+        candidates: list[Any] = [getattr(session, "date", None)]
+        ev = getattr(session, "event", None)
+        if ev is not None and hasattr(ev, "get"):
+            candidates.extend([ev.get("EventDate"), ev.get("Session5DateUtc"), ev.get("Session5Date")])
+        s_info = getattr(session, "session_info", None)
+        if isinstance(s_info, dict):
+            candidates.append(s_info.get("StartDate"))
+        for val in candidates:
+            if val is not None and pd.notna(val):
+                try:
+                    return pd.Timestamp(val).strftime("%Y-%m-%d")
+                except Exception:
+                    continue
+        return None
+
+    @staticmethod
+    def extract_race_targets(
+        session: Any,
+        *,
+        quali_targets: pd.DataFrame | None = None,
+    ) -> pd.DataFrame:
+        """Extract Grand Prix Race outcomes: finish position, grid/pit-lane flags, and median race pace delta."""
         results = session.results
         laps = session.laps
+        started_drivers: set[str] = set()
+        if laps is not None and len(laps) > 0 and "Driver" in laps.columns:
+            started_drivers = {str(d) for d in laps["Driver"].dropna().unique()}
+
         rows = []
         if results is not None and len(results) > 0:
             for _, row in results.iterrows():
@@ -423,21 +463,58 @@ class FastF1Loader:
                 grid = pd.to_numeric(row.get("GridPosition"), errors="coerce")
                 points = pd.to_numeric(row.get("Points"), errors="coerce")
                 status = str(row.get("Status", ""))
+                status_lower = status.strip().lower()
+                is_dns = (
+                    "did not start" in status_lower
+                    or status_lower == "dns"
+                    or "withdrawn" in status_lower
+                    or status_lower == "wd"
+                )
+                driver_started = (not is_dns) and (
+                    drv in started_drivers or len(started_drivers) == 0 or pd.notna(pos)
+                )
+                pit_lane_start = bool(pd.notna(grid) and float(grid) == 0.0 and driver_started)
+                if pd.notna(grid) and float(grid) == 0.0 and not driver_started:
+                    grid = np.nan
+
                 classified = pd.notna(pos) and (
-                    "finished" in status.lower() or "lap" in status.lower() or status.startswith("+")
+                    "finished" in status_lower or "lap" in status_lower or status_lower.startswith("+")
                 )
-                rows.append(
-                    {
-                        "Driver": drv,
-                        "Team": str(row.get("TeamName", "")),
-                        "race_position": pos,
-                        "grid_position": grid,
-                        "race_points": points,
-                        "race_status": status,
-                        "race_classified": bool(classified),
-                    }
-                )
+                row_dict: dict[str, Any] = {
+                    "Driver": drv,
+                    "Team": str(row.get("TeamName", "")),
+                    "race_position": pos,
+                    "grid_position": grid,
+                    "pit_lane_start_flag": pit_lane_start,
+                    "race_points": points,
+                    "race_status": status,
+                    "race_classified": bool(classified),
+                }
+                if "quali_position" in row.index and pd.notna(row.get("quali_position")):
+                    row_dict["quali_position"] = pd.to_numeric(row.get("quali_position"), errors="coerce")
+                rows.append(row_dict)
         df = pd.DataFrame(rows)
+        if len(df) > 0:
+            pos_grid = df.loc[df["grid_position"] > 0, "grid_position"]
+            max_grid_pos = float(pos_grid.max()) if len(pos_grid) > 0 else float(len(df))
+            if df["pit_lane_start_flag"].any():
+                df.loc[df["pit_lane_start_flag"], "grid_position"] = max_grid_pos + 1.0
+
+            if quali_targets is not None and "quali_position" in quali_targets.columns:
+                q_map = (
+                    quali_targets.dropna(subset=["Driver"])
+                    .drop_duplicates("Driver")
+                    .set_index("Driver")["quali_position"]
+                )
+                q_pos = pd.to_numeric(df["Driver"].map(q_map), errors="coerce")
+                df["grid_penalty_delta"] = df["grid_position"] - q_pos
+            elif "quali_position" in df.columns:
+                df["grid_penalty_delta"] = df["grid_position"] - pd.to_numeric(df["quali_position"], errors="coerce")
+            else:
+                df["grid_penalty_delta"] = np.nan
+
+            df["race_date"] = FastF1Loader._extract_session_date_iso(session)
+
         if len(df) > 0 and laps is not None and len(laps) > 0:
             clean = laps[
                 laps["LapTime"].notna()

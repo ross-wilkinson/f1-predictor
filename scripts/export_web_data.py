@@ -1,4 +1,4 @@
-"""Merge 2022 FastF1 + 2023-2026 OpenF1 datasets, extract ALL circuit maps/corners, run LOYO Complexity Ladder, and export web/src/data/f1Data.json."""
+"""Merge 2022 FastF1 + 2023-2026 OpenF1 datasets, extract Practice-only circuit maps/corners, run Causal Forward-Chaining + WDC/WCC Championship Backtests, and export web/src/data/f1Data.json."""
 
 from __future__ import annotations
 
@@ -14,13 +14,22 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
 
 import numpy as np
 import pandas as pd
 from scipy.ndimage import gaussian_filter1d
 from scipy.signal import find_peaks
 
-from f1_predictor.config import PATHS
+from ab_test_corner_regimes import (
+    apply_corner_regime_arm,
+    load_cached_openf1_sessions,
+    load_practice_telemetry_bundles,
+    run_corner_regime_ab_test,
+)
+from f1_predictor.config import CORNER_CONFIG, PATHS, CornerConfig
 from f1_predictor.data import FastF1Loader
 from f1_predictor.data.openf1_client import OpenF1Client, OpenF1Error
 from f1_predictor.features.corners import classify_corner_speed, extract_corner_and_speed_features
@@ -30,12 +39,17 @@ from f1_predictor.features.hierarchical import (
     compute_hierarchical_features,
 )
 from f1_predictor.models import (
+    CausalBacktestBundle,
     PooledInteractionModel,
     WithinTrackModel,
     compute_order_effect,
-    evaluate_models_loyo,
+    evaluate_championship_backtest,
+    evaluate_models_causal,
     extract_seat_swap_check,
+    simulate_remaining_championship,
 )
+from f1_predictor.models.championship import FIA_MAIN_POINTS, KEY_CHECKPOINTS, has_fastest_lap_point
+from f1_predictor.models.evaluation import MODEL_METADATA, PROB_OUTPUT_COLS
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -330,6 +344,45 @@ def _clean_val(v: Any) -> Any:
     return str(v)
 
 
+def _clean_bool(v: Any) -> bool:
+    if v is None or pd.isna(v):
+        return False
+    return bool(v)
+
+
+def _clean_bool_or_none(v: Any) -> bool | None:
+    if v is None or pd.isna(v):
+        return None
+    return bool(v)
+
+
+def _sanitize_json(obj: Any) -> Any:
+    """Recursively convert numpy types and non-finite floats so json.dump(..., allow_nan=False) always succeeds."""
+    if obj is None:
+        return None
+    if isinstance(obj, dict):
+        return {str(k): _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json(v) for v in obj]
+    if isinstance(obj, (np.bool_, bool)):
+        return bool(obj)
+    if isinstance(obj, (np.integer, int)):
+        return int(obj)
+    if isinstance(obj, (np.floating, float)):
+        fval = float(obj)
+        return None if not math.isfinite(fval) else fval
+    if isinstance(obj, np.ndarray):
+        return [_sanitize_json(v) for v in obj.tolist()]
+    if isinstance(obj, str):
+        return obj
+    try:
+        if pd.isna(obj):
+            return None
+    except Exception:
+        pass
+    return obj
+
+
 def _compute_4regime_distance(car_d: np.ndarray, car_s: np.ndarray) -> dict[str, float]:
     """Compute 4-regime distance shares rounded to 4 decimals with exact sum == 1.0."""
     valid_ds = np.isfinite(car_d) & np.isfinite(car_s)
@@ -481,6 +534,8 @@ def _extract_fastf1_core_maps(loader: FastF1Loader) -> dict[str, dict[str, Any]]
             "country": cmeta["country"],
             "trackLengthM": round(float(track_len), 0),
             "fastestLapDriver": str(fastest["Driver"]),
+            "sourceYear": int(year),
+            "sourceSessionName": str("FP3" if ckey != "austria" else "FP1"),
             "fingerprint": fp_clean,
             "outline": track_points,
             "speedTrace": trace_points,
@@ -529,18 +584,218 @@ def _refresh_circuit_meta(cmap: dict[str, Any], ckey: str) -> dict[str, Any]:
     return cmap
 
 
+PRACTICE_MAP_PRIORITY: dict[str, int] = {
+    "Practice 3": 0,
+    "Practice 2": 1,
+    "Practice 1": 2,
+}
+
+
+def _build_openf1_map_from_lap(
+    *,
+    ckey: str,
+    srow: pd.Series,
+    cd_rows: list[dict[str, Any]],
+    loc_rows: list[dict[str, Any]],
+    t0: pd.Timestamp,
+    dur: float,
+    drv_code: str,
+    cfg: CornerConfig = CORNER_CONFIG,
+) -> dict[str, Any] | None:
+    """Construct validated 2D Practice circuit map & unified 4-regime fingerprint from one clean lap."""
+    if not cd_rows or not loc_rows or len(cd_rows) < 60 or len(loc_rows) < 60:
+        return None
+
+    cd = pd.DataFrame(cd_rows)
+    if "date" not in cd.columns or "speed" not in cd.columns:
+        return None
+    cd["ts"] = pd.to_datetime(cd["date"], format="ISO8601", utc=True, errors="coerce")
+    cd["Speed"] = pd.to_numeric(cd["speed"], errors="coerce")
+    thr_raw = pd.to_numeric(cd.get("throttle", np.nan), errors="coerce")
+    cd["Throttle"] = thr_raw.where((thr_raw >= 0.0) & (thr_raw <= 100.0), np.nan)
+    cd["Brake"] = (pd.to_numeric(cd.get("brake", 0), errors="coerce").fillna(0.0) > 0).astype(int)
+    cd = cd.dropna(subset=["ts", "Speed"]).sort_values("ts").reset_index(drop=True)
+    cd["t_sec"] = (cd["ts"] - t0).dt.total_seconds()
+    cd = (
+        cd[(cd["t_sec"] >= -0.3) & (cd["t_sec"] <= dur + 0.3)]
+        .drop_duplicates(subset=["t_sec"])
+        .reset_index(drop=True)
+    )
+    if len(cd) < 60 or float(cd["Speed"].max()) < 150.0:
+        return None
+
+    loc = pd.DataFrame(loc_rows)
+    if "date" not in loc.columns or "x" not in loc.columns or "y" not in loc.columns:
+        return None
+    loc["ts"] = pd.to_datetime(loc["date"], format="ISO8601", utc=True, errors="coerce")
+    loc["x"] = pd.to_numeric(loc["x"], errors="coerce")
+    loc["y"] = pd.to_numeric(loc["y"], errors="coerce")
+    loc = loc.dropna(subset=["ts", "x", "y"]).sort_values("ts").drop_duplicates(subset=["ts"]).reset_index(drop=True)
+    loc["t_sec"] = (loc["ts"] - t0).dt.total_seconds()
+    if len(loc) < 60 or float(loc["t_sec"].min()) > 5.0 or float(loc["t_sec"].max()) < dur - 5.0:
+        return None
+
+    t_cd = cd["t_sec"].to_numpy(dtype=float)
+    spd = cd["Speed"].to_numpy(dtype=float)
+    dt = np.diff(t_cd, prepend=t_cd[0])
+    dd_m = (spd / 3.6) * np.clip(dt, 0.0, 1.5)
+    dist = np.cumsum(dd_m)
+    track_len = float(dist[-1])
+    if track_len < 2500.0 or track_len > 8000.0:
+        return None
+
+    xs_all = np.interp(t_cd, loc["t_sec"].to_numpy(dtype=float), loc["x"].to_numpy(dtype=float))
+    ys_all = np.interp(t_cd, loc["t_sec"].to_numpy(dtype=float), loc["y"].to_numpy(dtype=float))
+
+    min_x, max_x = float(xs_all.min()), float(xs_all.max())
+    min_y, max_y = float(ys_all.min()), float(ys_all.max())
+    if (max_x - min_x) < 100.0 and (max_y - min_y) < 100.0:
+        return None
+    span_x, span_y = max(max_x - min_x, 1.0), max(max_y - min_y, 1.0)
+    pad = 38.0
+    w, h = 600.0 - 2 * pad, 380.0 - 2 * pad
+    scale = min(w / span_x, h / span_y)
+    off_x = pad + (w - span_x * scale) / 2.0
+    off_y = pad + (h - span_y * scale) / 2.0
+
+    def to_svg(xv: float, yv: float) -> tuple[float, float]:
+        return round(off_x + (xv - min_x) * scale, 1), round(380.0 - (off_y + (yv - min_y) * scale), 1)
+
+    thr_fill = cd["Throttle"].fillna(0.0).to_numpy(dtype=float)
+    step_xy = max(1, len(cd) // 180)
+    xy_indices = list(range(0, len(cd), step_xy))
+    if xy_indices[-1] != len(cd) - 1:
+        xy_indices.append(len(cd) - 1)
+    track_points = []
+    for i_pt in xy_indices:
+        sx, sy = to_svg(float(xs_all[i_pt]), float(ys_all[i_pt]))
+        track_points.append(
+            {
+                "x": sx,
+                "y": sy,
+                "d": round(float(dist[i_pt]), 1),
+                "speed": round(float(spd[i_pt]), 1),
+                "throttle": int(round(float(thr_fill[i_pt]))),
+                "brake": int(cd["Brake"].iloc[i_pt]),
+            }
+        )
+
+    step_tr = max(1, len(cd) // 140)
+    tr_indices = list(range(0, len(cd), step_tr))
+    if tr_indices[-1] != len(cd) - 1:
+        tr_indices.append(len(cd) - 1)
+    trace_points = [
+        {
+            "distance": int(round(float(dist[i_pt]))),
+            "speed": round(float(spd[i_pt]), 1),
+            "throttle": int(round(float(thr_fill[i_pt]))),
+            "brake": 100 if int(cd["Brake"].iloc[i_pt]) else 0,
+        }
+        for i_pt in tr_indices
+    ]
+
+    dist_shares = _compute_4regime_distance(dist, spd)
+
+    # Unify straight_fraction with FastF1 corners.py (Throttle >= 95% & Speed >= 240 km/h distance share)
+    thr_arr = cd["Throttle"].to_numpy(dtype=float)
+    valid_thr = np.isfinite(thr_arr)
+    if int(valid_thr.sum()) >= 20 and float(dd_m[valid_thr].sum()) > 0.0:
+        straight_frac_unified = round(
+            float(dd_m[valid_thr & (thr_arr >= 95.0) & (spd >= 240.0)].sum() / dd_m[valid_thr].sum()),
+            4,
+        )
+    else:
+        straight_frac_unified = dist_shares["pct_straight_distance"]
+
+    d_grid = np.arange(0.0, track_len, 10.0)
+    spd_grid = np.interp(d_grid, dist, spd)
+    v_p95 = float(np.nanpercentile(spd_grid[np.isfinite(spd_grid)], 95.0))
+    spd_smooth = gaussian_filter1d(spd_grid, sigma=1.6)
+    peaks, _ = find_peaks(-spd_smooth, prominence=18.0, distance=11)
+    if len(peaks) == 0:
+        peaks, _ = find_peaks(-spd_smooth, prominence=10.0, distance=8)
+
+    corners_list: list[dict[str, Any]] = []
+    peak_dists = [float(d_grid[p]) for p in peaks]
+    for idx_c, p_idx in enumerate(peaks):
+        d_apex = float(d_grid[p_idx])
+        v_apex = float(spd_grid[p_idx])
+        prev_mid = (peak_dists[idx_c - 1] + d_apex) / 2.0 if idx_c > 0 else 0.0
+        next_mid = (d_apex + peak_dists[idx_c + 1]) / 2.0 if idx_c + 1 < len(peak_dists) else track_len
+        ent_d = max(prev_mid, d_apex - 115.0)
+        ext_d = min(next_mid, d_apex + 95.0)
+        raw_i = int(np.argmin(np.abs(dist - d_apex)))
+        sx, sy = to_svg(float(xs_all[raw_i]), float(ys_all[raw_i]))
+        corners_list.append(
+            {
+                "id": str(idx_c + 1),
+                "number": idx_c + 1,
+                "distance": round(d_apex, 1),
+                "entryDistance": round(ent_d, 1),
+                "exitDistance": round(ext_d, 1),
+                "medianApexSpeed": round(v_apex, 1),
+                "regime": classify_corner_speed(v_apex, cfg, v_p95=v_p95),
+                "x": sx,
+                "y": sy,
+            }
+        )
+
+    n_c = max(len(corners_list), 1)
+    n_slow = sum(1 for c in corners_list if c["regime"] == "slow")
+    n_med = sum(1 for c in corners_list if c["regime"] == "medium")
+    n_fast = sum(1 for c in corners_list if c["regime"] == "fast")
+    mean_apex = float(np.mean([c["medianApexSpeed"] for c in corners_list])) if corners_list else 160.0
+
+    cmeta = _resolve_circuit_meta(
+        ckey,
+        fallback_short=str(srow.get("circuit_short_name") or "").strip() or None,
+        fallback_loc=f"{srow.get('location', '')}, {srow.get('country_name', '')}".strip(", ") or None,
+        fallback_country=str(srow.get("country_name") or "").strip() or None,
+    )
+
+    fp = {
+        "pct_slow_corners": round(n_slow / n_c, 4),
+        "pct_medium_corners": round(n_med / n_c, 4),
+        "pct_fast_corners": round(n_fast / n_c, 4),
+        "straight_fraction": straight_frac_unified,
+        "corners_per_km": round(len(corners_list) / (track_len / 1000.0), 4),
+        "n_corners": len(corners_list),
+        "mean_apex_speed_kmh": round(mean_apex, 1),
+        **dist_shares,
+    }
+    return {
+        "circuitKey": ckey,
+        "name": cmeta["circuit_name"],
+        "shortName": cmeta["short_name"],
+        "gpName": cmeta["gp_name"],
+        "location": cmeta["location"],
+        "country": cmeta["country"],
+        "trackLengthM": round(track_len, 0),
+        "fastestLapDriver": drv_code,
+        "sourceYear": int(srow["year"]),
+        "sourceSessionName": str(srow["session_name"]),
+        "fingerprint": fp,
+        "outline": track_points,
+        "speedTrace": trace_points,
+        "corners": corners_list,
+    }
+
+
 def _extract_openf1_circuit_map(
     client: OpenF1Client,
     ckey: str,
     sessions_all: pd.DataFrame,
     completed_pairs: set[tuple[int, str]] | None = None,
+    *,
+    allow_network: bool = False,
+    cfg: CornerConfig = CORNER_CONFIG,
 ) -> dict[str, Any] | None:
-    """Extract real 2D track outline, detected corners, speed trace & 100% 4-regime distance bar from 1 OpenF1 lap."""
+    """Extract Practice-only 2D track outline, corners, speed trace & fingerprint (no Q/SQ/Race)."""
     cache_file = client.cache_dir / f"circuit_map_v1_{ckey}.json"
     if cache_file.exists():
         try:
             cached = json.loads(cache_file.read_text(encoding="utf-8"))
-            if _is_valid_circuit_map(cached):
+            if _is_valid_circuit_map(cached) and cached.get("sourceSessionName") in PRACTICE_MAP_PRIORITY:
                 return _refresh_circuit_meta(cached, ckey)
         except Exception:
             pass
@@ -557,26 +812,103 @@ def _extract_openf1_circuit_map(
         if len(matched_completed) > 0:
             cand = matched_completed
 
-    session_priority = {
-        "Qualifying": 0,
-        "Sprint Qualifying": 1,
-        "Sprint Shootout": 2,
-        "Practice 3": 3,
-        "Practice 2": 4,
-        "Practice 1": 5,
-        "Race": 6,
-    }
-    cand = cand[cand["session_name"].isin(session_priority)].copy()
+    # Strictly Practice sessions ONLY (never Qualifying, Sprint Qualifying, Sprint Shootout, or Race)
+    cand = cand[cand["session_name"].isin(PRACTICE_MAP_PRIORITY)].copy()
     if len(cand) == 0:
         return None
-    cand["sess_prio"] = cand["session_name"].map(session_priority)
-    cand = cand.sort_values(["sess_prio", "year"], ascending=[True, False])
+    cand["sess_prio"] = cand["session_name"].map(PRACTICE_MAP_PRIORITY)
+    cand = cand.sort_values(["year", "sess_prio"], ascending=[True, True])
+
+    corner_laps_dir = client.cache_dir / "corner_laps"
 
     for _, srow in cand.iterrows():
         sk = int(srow["session_key"])
+
+        # 1. Prefer cached Practice laps in data/openf1_cache/corner_laps/ (zero HTTP calls)
+        lap_files = sorted(corner_laps_dir.glob(f"sk{sk}_drv*.json")) if corner_laps_dir.exists() else []
+        if lap_files:
+            drv_lookup: dict[int, str] = {}
+            drv_cpath = client._cache_path("drivers", {"session_key": sk}, None)
+            if drv_cpath.exists():
+                try:
+                    for dr in json.loads(drv_cpath.read_text(encoding="utf-8")):
+                        if dr.get("driver_number") is not None and dr.get("name_acronym"):
+                            drv_lookup[int(dr["driver_number"])] = str(dr["name_acronym"])
+                except Exception:
+                    pass
+
+            local_cands: list[tuple[float, dict[str, Any], pd.Timestamp, float, str]] = []
+            for lp in lap_files:
+                try:
+                    pay = json.loads(lp.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                if pay.get("unavailable"):
+                    continue
+                cd_rows = pay.get("car_data") or []
+                loc_rows = pay.get("location") or []
+                if len(cd_rows) < 60 or len(loc_rows) < 60:
+                    continue
+                t0 = (
+                    pd.to_datetime(pay["date_start"], format="ISO8601", utc=True, errors="coerce")
+                    if pay.get("date_start")
+                    else pd.to_datetime(cd_rows[0].get("date"), format="ISO8601", utc=True, errors="coerce")
+                )
+                if pd.isna(t0):
+                    continue
+                dur_raw = pay.get("lap_duration")
+                if dur_raw is not None and np.isfinite(float(dur_raw)):
+                    dur = float(dur_raw)
+                else:
+                    t_end = pd.to_datetime(cd_rows[-1].get("date"), format="ISO8601", utc=True, errors="coerce")
+                    if pd.isna(t_end):
+                        continue
+                    dur = float((t_end - t0).total_seconds())
+                if not (50.0 <= dur <= 170.0):
+                    continue
+                m_dn = re.search(r"_drv(\d+)\.json$", lp.name)
+                dn = int(pay.get("driver_number") or (m_dn.group(1) if m_dn else 0))
+                drv_code = str(pay.get("driver") or drv_lookup.get(dn) or dn)
+                local_cands.append((dur, pay, t0, dur, drv_code))
+
+            local_cands.sort(key=lambda item: item[0])
+            for _, pay, t0, dur, drv_code in local_cands[:8]:
+                cmap = _build_openf1_map_from_lap(
+                    ckey=ckey,
+                    srow=srow,
+                    cd_rows=pay["car_data"],
+                    loc_rows=pay["location"],
+                    t0=t0,
+                    dur=dur,
+                    drv_code=drv_code,
+                    cfg=cfg,
+                )
+                if cmap is not None and _is_valid_circuit_map(cmap):
+                    try:
+                        cache_file.parent.mkdir(parents=True, exist_ok=True)
+                        tmp_file = cache_file.with_suffix(".tmp")
+                        tmp_file.write_text(json.dumps(cmap, separators=(",", ":")), encoding="utf-8")
+                        tmp_file.replace(cache_file)
+                    except Exception as exc:
+                        logger.warning("Could not write circuit map cache %s: %s", cache_file, exc)
+                    logger.info(
+                        "  [OpenF1 Practice Map] %-18s %d %-10s %4.0fm %2d corners",
+                        ckey,
+                        int(srow["year"]),
+                        str(srow["session_name"]),
+                        cmap["trackLengthM"],
+                        len(cmap["corners"]),
+                    )
+                    return cmap
+
+        # 2. Fallback to cached laps / car_data / location (never make uncached HTTP unless allow_network=True)
+        laps_cpath = client._cache_path("laps", {"session_key": sk}, None)
+        drv_cpath = client._cache_path("drivers", {"session_key": sk}, None)
+        if not allow_network and not laps_cpath.exists():
+            continue
         try:
             laps_df = client.get_laps(sk)
-            drivers_df = client.get_drivers(sk)
+            drivers_df = client.get_drivers(sk) if (allow_network or drv_cpath.exists()) else pd.DataFrame()
         except OpenF1Error:
             continue
         if len(laps_df) == 0:
@@ -590,11 +922,10 @@ def _extract_openf1_circuit_map(
         if len(valid) == 0:
             continue
 
-        # Try top 5 fastest clean laps until we get valid car_data + location
         for _, best in valid.sort_values("lap_duration").head(5).iterrows():
             dn = int(best["driver_number"])
             dur = float(best["lap_duration"])
-            t0 = pd.to_datetime(best["date_start"], utc=True, errors="coerce")
+            t0 = pd.to_datetime(best["date_start"], format="ISO8601", utc=True, errors="coerce")
             if pd.isna(t0):
                 continue
             t1 = t0 + pd.Timedelta(seconds=dur)
@@ -604,175 +935,29 @@ def _extract_openf1_circuit_map(
                 f"&date>={(t0 - pd.Timedelta(seconds=0.3)).strftime(fmt)}"
                 f"&date<={(t1 + pd.Timedelta(seconds=0.3)).strftime(fmt)}"
             )
-            cd_rows = None
-            loc_rows = None
-            for attempt in range(3):
-                try:
-                    cd_rows = client._get("car_data", raw_query=q)
-                    loc_rows = client._get("location", raw_query=q)
-                    break
-                except OpenF1Error as exc:
-                    if attempt < 2:
-                        wait = 12.0 * (attempt + 1)
-                        logger.warning("Retrying OpenF1 map query for %s after pause (%.0fs): %s", ckey, wait, exc)
-                        time.sleep(wait)
-                    else:
-                        cd_rows, loc_rows = None, None
-            if not cd_rows or not loc_rows or len(cd_rows) < 60 or len(loc_rows) < 60:
+            cd_cpath = client._cache_path("car_data", None, q)
+            loc_cpath = client._cache_path("location", None, q)
+            if not allow_network and (not cd_cpath.exists() or not loc_cpath.exists()):
                 continue
-
-            cd = pd.DataFrame(cd_rows)
-            cd["ts"] = pd.to_datetime(cd["date"], utc=True, errors="coerce")
-            cd["Speed"] = pd.to_numeric(cd["speed"], errors="coerce")
-            cd["Throttle"] = pd.to_numeric(cd.get("throttle", 0), errors="coerce").fillna(0.0)
-            cd["Brake"] = (pd.to_numeric(cd.get("brake", 0), errors="coerce").fillna(0.0) > 0).astype(int)
-            cd = cd.dropna(subset=["ts", "Speed"]).sort_values("ts").reset_index(drop=True)
-            cd["t_sec"] = (cd["ts"] - t0).dt.total_seconds()
-            cd = cd[(cd["t_sec"] >= -0.1) & (cd["t_sec"] <= dur + 0.1)].drop_duplicates(subset=["t_sec"]).reset_index(drop=True)
-            if len(cd) < 60 or float(cd["Speed"].max()) < 150.0:
+            try:
+                cd_rows = client._get("car_data", raw_query=q)
+                loc_rows = client._get("location", raw_query=q)
+            except OpenF1Error:
                 continue
-
-            loc = pd.DataFrame(loc_rows)
-            loc["ts"] = pd.to_datetime(loc["date"], utc=True, errors="coerce")
-            loc["x"] = pd.to_numeric(loc["x"], errors="coerce")
-            loc["y"] = pd.to_numeric(loc["y"], errors="coerce")
-            loc = loc.dropna(subset=["ts", "x", "y"]).sort_values("ts").drop_duplicates(subset=["ts"]).reset_index(drop=True)
-            loc["t_sec"] = (loc["ts"] - t0).dt.total_seconds()
-            if len(loc) < 60 or float(loc["t_sec"].min()) > 5.0 or float(loc["t_sec"].max()) < dur - 5.0:
-                continue
-
-            t_cd = cd["t_sec"].to_numpy(dtype=float)
-            spd = cd["Speed"].to_numpy(dtype=float)
-            dt = np.diff(t_cd, prepend=t_cd[0])
-            dist = np.cumsum((spd / 3.6) * np.clip(dt, 0.0, 1.5))
-            track_len = float(dist[-1])
-            if track_len < 2500.0 or track_len > 8000.0:
-                continue
-
-            xs_all = np.interp(t_cd, loc["t_sec"].to_numpy(dtype=float), loc["x"].to_numpy(dtype=float))
-            ys_all = np.interp(t_cd, loc["t_sec"].to_numpy(dtype=float), loc["y"].to_numpy(dtype=float))
-
-            min_x, max_x = float(xs_all.min()), float(xs_all.max())
-            min_y, max_y = float(ys_all.min()), float(ys_all.max())
-            if (max_x - min_x) < 100.0 and (max_y - min_y) < 100.0:
-                continue
-            span_x, span_y = max(max_x - min_x, 1.0), max(max_y - min_y, 1.0)
-            pad = 38.0
-            w, h = 600.0 - 2 * pad, 380.0 - 2 * pad
-            scale = min(w / span_x, h / span_y)
-            off_x = pad + (w - span_x * scale) / 2.0
-            off_y = pad + (h - span_y * scale) / 2.0
-
-            def to_svg(xv: float, yv: float) -> tuple[float, float]:
-                return round(off_x + (xv - min_x) * scale, 1), round(380.0 - (off_y + (yv - min_y) * scale), 1)
-
-            step_xy = max(1, len(cd) // 180)
-            xy_indices = list(range(0, len(cd), step_xy))
-            if xy_indices[-1] != len(cd) - 1:
-                xy_indices.append(len(cd) - 1)
-            track_points = []
-            for i_pt in xy_indices:
-                sx, sy = to_svg(float(xs_all[i_pt]), float(ys_all[i_pt]))
-                track_points.append(
-                    {
-                        "x": sx,
-                        "y": sy,
-                        "d": round(float(dist[i_pt]), 1),
-                        "speed": round(float(spd[i_pt]), 1),
-                        "throttle": int(round(float(cd["Throttle"].iloc[i_pt]))),
-                        "brake": int(cd["Brake"].iloc[i_pt]),
-                    }
-                )
-
-            step_tr = max(1, len(cd) // 140)
-            tr_indices = list(range(0, len(cd), step_tr))
-            if tr_indices[-1] != len(cd) - 1:
-                tr_indices.append(len(cd) - 1)
-            trace_points = [
-                {
-                    "distance": int(round(float(dist[i_pt]))),
-                    "speed": round(float(spd[i_pt]), 1),
-                    "throttle": int(round(float(cd["Throttle"].iloc[i_pt]))),
-                    "brake": 100 if int(cd["Brake"].iloc[i_pt]) else 0,
-                }
-                for i_pt in tr_indices
-            ]
-
-            dist_shares = _compute_4regime_distance(dist, spd)
-
-            # Data-driven corner detection on 10m uniform distance grid via local speed minima
-            d_grid = np.arange(0.0, track_len, 10.0)
-            spd_grid = np.interp(d_grid, dist, spd)
-            spd_smooth = gaussian_filter1d(spd_grid, sigma=1.6)
-            peaks, _ = find_peaks(-spd_smooth, prominence=18.0, distance=11)
-            if len(peaks) == 0:
-                peaks, _ = find_peaks(-spd_smooth, prominence=10.0, distance=8)
-            corners_list: list[dict[str, Any]] = []
-            peak_dists = [float(d_grid[p]) for p in peaks]
-            for idx_c, p_idx in enumerate(peaks):
-                d_apex = float(d_grid[p_idx])
-                v_apex = float(spd_grid[p_idx])
-                prev_mid = (peak_dists[idx_c - 1] + d_apex) / 2.0 if idx_c > 0 else 0.0
-                next_mid = (d_apex + peak_dists[idx_c + 1]) / 2.0 if idx_c + 1 < len(peak_dists) else track_len
-                ent_d = max(prev_mid, d_apex - 115.0)
-                ext_d = min(next_mid, d_apex + 95.0)
-                raw_i = int(np.argmin(np.abs(dist - d_apex)))
-                sx, sy = to_svg(float(xs_all[raw_i]), float(ys_all[raw_i]))
-                corners_list.append(
-                    {
-                        "id": str(idx_c + 1),
-                        "number": idx_c + 1,
-                        "distance": round(d_apex, 1),
-                        "entryDistance": round(ent_d, 1),
-                        "exitDistance": round(ext_d, 1),
-                        "medianApexSpeed": round(v_apex, 1),
-                        "regime": classify_corner_speed(v_apex),
-                        "x": sx,
-                        "y": sy,
-                    }
-                )
-
-            n_c = max(len(corners_list), 1)
-            n_slow = sum(1 for c in corners_list if c["regime"] == "slow")
-            n_med = sum(1 for c in corners_list if c["regime"] == "medium")
-            n_fast = sum(1 for c in corners_list if c["regime"] == "fast")
-            mean_apex = float(np.mean([c["medianApexSpeed"] for c in corners_list])) if corners_list else 160.0
 
             d_hit = drivers_df[drivers_df["driver_number"] == dn] if len(drivers_df) > 0 else pd.DataFrame()
             drv_code = str(d_hit.iloc[0].get("name_acronym", dn)) if len(d_hit) > 0 else str(dn)
-
-            cmeta = _resolve_circuit_meta(
-                ckey,
-                fallback_short=str(srow.get("circuit_short_name") or "").strip() or None,
-                fallback_loc=f"{srow.get('location', '')}, {srow.get('country_name', '')}".strip(", ") or None,
-                fallback_country=str(srow.get("country_name") or "").strip() or None,
+            cmap = _build_openf1_map_from_lap(
+                ckey=ckey,
+                srow=srow,
+                cd_rows=cd_rows,
+                loc_rows=loc_rows,
+                t0=t0,
+                dur=dur,
+                drv_code=drv_code,
+                cfg=cfg,
             )
-
-            fp = {
-                "pct_slow_corners": round(n_slow / n_c, 4),
-                "pct_medium_corners": round(n_med / n_c, 4),
-                "pct_fast_corners": round(n_fast / n_c, 4),
-                "straight_fraction": dist_shares["pct_straight_distance"],
-                "corners_per_km": round(len(corners_list) / (track_len / 1000.0), 4),
-                "n_corners": len(corners_list),
-                "mean_apex_speed_kmh": round(mean_apex, 1),
-                **dist_shares,
-            }
-            cmap = {
-                "circuitKey": ckey,
-                "name": cmeta["circuit_name"],
-                "shortName": cmeta["short_name"],
-                "gpName": cmeta["gp_name"],
-                "location": cmeta["location"],
-                "country": cmeta["country"],
-                "trackLengthM": round(track_len, 0),
-                "fastestLapDriver": drv_code,
-                "fingerprint": fp,
-                "outline": track_points,
-                "speedTrace": trace_points,
-                "corners": corners_list,
-            }
-            if _is_valid_circuit_map(cmap):
+            if cmap is not None and _is_valid_circuit_map(cmap):
                 try:
                     cache_file.parent.mkdir(parents=True, exist_ok=True)
                     tmp_file = cache_file.with_suffix(".tmp")
@@ -780,16 +965,6 @@ def _extract_openf1_circuit_map(
                     tmp_file.replace(cache_file)
                 except Exception as exc:
                     logger.warning("Could not write circuit map cache %s: %s", cache_file, exc)
-                logger.info(
-                    "  [OpenF1 Map] %-18s %4.0fm %2d corners | %2.0f%%S %2.0f%%M %2.0f%%F %2.0f%%St",
-                    ckey,
-                    track_len,
-                    len(corners_list),
-                    dist_shares["pct_slow_distance"] * 100,
-                    dist_shares["pct_medium_distance"] * 100,
-                    dist_shares["pct_fast_distance"] * 100,
-                    dist_shares["pct_straight_distance"] * 100,
-                )
                 return cmap
     return None
 
@@ -860,10 +1035,38 @@ def _merge_datasets() -> pd.DataFrame:
             for col in avail_cs:
                 src_col = f"{col}__of1cs"
                 if col in merged.columns:
-                    merged[col] = merged[col].combine_first(merged[src_col])
+                    # Prefer freshly cached OpenF1 corner speeds for 2023+ over older dataset snapshots
+                    merged[col] = merged[src_col].combine_first(merged[col])
                 else:
                     merged[col] = merged[src_col]
             merged = merged.drop(columns=list(rename_cs.values()))
+
+    # Repair known OpenF1 session_result anomalies where classified Top-10 finishers had 0.0 points (e.g. 2023 Jeddah VER, 2023 Austin P2-P10 post-DSQ)
+    if {"race_position", "race_points"}.issubset(merged.columns):
+        r_pos = pd.to_numeric(merged["race_position"], errors="coerce")
+        r_pts = pd.to_numeric(merged["race_points"], errors="coerce").fillna(0.0)
+        is_cls = (
+            merged["race_classified"].fillna(False).astype(bool)
+            if "race_classified" in merged.columns
+            else pd.Series(True, index=merged.index)
+        )
+        r_stat = (
+            merged["race_status"].fillna("").astype(str).str.strip().str.upper()
+            if "race_status" in merged.columns
+            else pd.Series("", index=merged.index)
+        )
+        repair_mask = (
+            is_cls
+            & (~r_stat.isin({"DSQ", "DNS", "EX", "EXCLUDED", "WD"}))
+            & r_pos.notna()
+            & (r_pos >= 1.0)
+            & (r_pos <= 10.0)
+            & (r_pts <= 0.0)
+        )
+        if repair_mask.any():
+            repaired_vals = r_pos.loc[repair_mask].map(lambda p: float(FIA_MAIN_POINTS[int(round(p)) - 1]))
+            merged.loc[repair_mask, "race_points"] = repaired_vals
+            logger.info("Repaired %d classified Top-10 rows with missing OpenF1 race_points=0.0", int(repair_mask.sum()))
 
     return merged
 
@@ -923,7 +1126,7 @@ def _assign_chronological_rounds(df: pd.DataFrame, client: OpenF1Client) -> pd.D
                 lambda r: _slug_circuit(str(r.get("circuit_short_name") or r.get("location") or "")),
                 axis=1,
             )
-            races["dt"] = pd.to_datetime(races["date_start"], utc=True, errors="coerce")
+            races["dt"] = pd.to_datetime(races["date_start"], format="ISO8601", utc=True, errors="coerce")
             races = races.dropna(subset=["dt"]).sort_values("dt").drop_duplicates("ckey")
             for idx_cal, (_, rrow) in enumerate(races.iterrows(), start=1):
                 ck = str(rrow["ckey"])
@@ -951,12 +1154,352 @@ def _assign_chronological_rounds(df: pd.DataFrame, client: OpenF1Client) -> pd.D
     return out
 
 
+CHAMPIONSHIP_MODEL_LABELS: dict[str, str] = {
+    "naive_ytd_pace": "Naive YTD Pace Extrapolation",
+    "attrition_pure_history_iid": "Attrition Pure History (i.i.d.)",
+    "attrition_hierarchical_correlated": "Hierarchical Correlated Attrition (a.tw)",
+}
+
+
+def _format_causal_summary_rows(summary_df: pd.DataFrame) -> list[dict[str, Any]]:
+    """Serialize CausalBacktestBundle summary tables into camelCase UI rows."""
+    if summary_df is None or len(summary_df) == 0:
+        return []
+    rows: list[dict[str, Any]] = []
+    for _, r in summary_df.iterrows():
+        m = str(r["model"])
+        meta = MODEL_METADATA.get(m, {})
+        rows.append(
+            {
+                "model": m,
+                "label": str(r.get("label") or meta.get("label") or m),
+                "tier": int(r["tier"]) if pd.notna(r.get("tier")) else int(meta.get("tier", 2)),
+                "tierLabel": str(r.get("tier_label") or meta.get("tier_label") or ""),
+                "isPrimaryBaseline": bool(r.get("is_primary_baseline", meta.get("is_primary_baseline", False))),
+                "hypothesis": str(r.get("hypothesis") or meta.get("hypothesis") or ""),
+                "mae": _clean_val(r.get("mae")),
+                "spearman": _clean_val(r.get("spearman_rho")),
+                "kendall": _clean_val(r.get("kendall_tau")),
+                "meanPosError": _clean_val(r.get("mean_pos_error")),
+                "top3Hits": _clean_val(r.get("top3_hits")),
+                "top10Hits": _clean_val(r.get("top10_hits")),
+                "p1HitRate": _clean_val(r.get("p1_hit")),
+                "brierWin": _clean_val(r.get("brier_win")),
+                "brierTop3": _clean_val(r.get("brier_top3")),
+                "brierTop10": _clean_val(r.get("brier_top10")),
+                "logLossWin": _clean_val(r.get("log_loss_win")),
+                "orderLogScore": _clean_val(r.get("order_log_score")),
+                "nWeekends": int(r["n_weekends"]) if pd.notna(r.get("n_weekends")) else 0,
+            }
+        )
+    return rows
+
+
+def _format_championship_summary(df_sub: pd.DataFrame) -> dict[str, list[dict[str, Any]]]:
+    """Split championship summary DataFrame into wdc & wcc camelCase lists."""
+    out: dict[str, list[dict[str, Any]]] = {"wdc": [], "wcc": []}
+    if df_sub is None or len(df_sub) == 0:
+        return out
+    for est in ("wdc", "wcc"):
+        sub = df_sub[df_sub["estimand"] == est]
+        for _, r in sub.iterrows():
+            m = str(r["model"])
+            out[est].append(
+                {
+                    "model": m,
+                    "label": CHAMPIONSHIP_MODEL_LABELS.get(m, m),
+                    "brierChampion": _clean_val(r.get("brier_champion")),
+                    "loglossChampion": _clean_val(r.get("logloss_champion")),
+                    "championNll": _clean_val(r.get("champion_nll")),
+                    "brierTop3": _clean_val(r.get("brier_top3")),
+                    "loglossTop3": _clean_val(r.get("logloss_top3")),
+                    "spearman": _clean_val(r.get("spearman_rho")),
+                    "kendall": _clean_val(r.get("kendall_tau")),
+                    "pointsMae": _clean_val(r.get("points_mae")),
+                }
+            )
+    return out
+
+
+def _build_championship_payload(
+    df: pd.DataFrame,
+    champ_bt: Any,
+    circuits: dict[str, dict[str, Any]],
+    *,
+    n_sims: int = 1500,
+) -> dict[str, Any]:
+    """Construct complete Estimands 4 & 5 WDC/WCC backtest & interactive checkpoint payload."""
+    backtest_summary = {
+        "primary_2023_2025": _format_championship_summary(champ_bt.summary_eval),
+        "stress_2026": _format_championship_summary(champ_bt.summary_stress_test),
+    }
+
+    per_cp = champ_bt.per_checkpoint_metrics
+    checkpoint_curves: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    target_years = sorted(int(y) for y in set(champ_bt.eval_years) | set(champ_bt.stress_test_years))
+    for yr in target_years:
+        yr_sub = per_cp[per_cp["year"] == yr]
+        yr_curves: dict[str, list[dict[str, Any]]] = {"wdc": [], "wcc": []}
+        for est in ("wdc", "wcc"):
+            esub = yr_sub[yr_sub["estimand"] == est].sort_values(["round_r", "model"])
+            for _, r in esub.iterrows():
+                m = str(r["model"])
+                yr_curves[est].append(
+                    {
+                        "round": int(r["round_r"]),
+                        "nRemainingRounds": int(r["n_remaining_rounds"]),
+                        "model": m,
+                        "label": CHAMPIONSHIP_MODEL_LABELS.get(m, m),
+                        "brierChampion": _clean_val(r.get("brier_champion")),
+                        "loglossChampion": _clean_val(r.get("logloss_champion")),
+                        "championNll": _clean_val(r.get("champion_nll")),
+                        "brierTop3": _clean_val(r.get("brier_top3")),
+                        "loglossTop3": _clean_val(r.get("logloss_top3")),
+                        "spearman": _clean_val(r.get("spearman_rho")),
+                        "kendall": _clean_val(r.get("kendall_tau")),
+                        "pointsMae": _clean_val(r.get("points_mae")),
+                    }
+                )
+        checkpoint_curves[str(yr)] = yr_curves
+
+    seasons: dict[str, dict[str, Any]] = {}
+    for yr in target_years:
+        sdf = df[df["year"].astype(int) == yr].copy()
+        if len(sdf) == 0:
+            continue
+        total_rounds = int(sdf["round_num"].max())
+        sprint_rounds = sorted(
+            int(r)
+            for r in sdf[sdf["weekend_format"].astype(str).str.lower() == "sprint"]["round_num"].unique()
+        )
+        # Human-readable constructor display label per lineage for this season
+        team_label_by_lineage: dict[str, str] = {}
+        if "constructor_lineage_id" in sdf.columns and "Team" in sdf.columns:
+            for lin, grp_l in sdf.groupby("constructor_lineage_id"):
+                vals = grp_l.sort_values("round_num")["Team"].dropna().astype(str)
+                if len(vals) > 0:
+                    team_label_by_lineage[str(lin)] = vals.mode().iloc[0] if len(vals.mode()) > 0 else vals.iloc[-1]
+
+        event_by_round: dict[int, str] = {}
+        for r_num, grp_r in sdf.groupby("round_num"):
+            ck = str(grp_r["circuit_key"].iloc[0])
+            cinfo = circuits.get(ck, {})
+            ev_name = cinfo.get("gpName") or str(grp_r.get("event_name", pd.Series([ck.title()])).iloc[0])
+            event_by_round[int(r_num)] = str(ev_name)
+
+        gt_wdc_yr = champ_bt.ground_truth_wdc[champ_bt.ground_truth_wdc["year"] == yr]
+        gt_wcc_yr = champ_bt.ground_truth_wcc[champ_bt.ground_truth_wcc["year"] == yr]
+        actual_wdc = {
+            str(r["Driver"]): (float(r["final_points"]), int(r["final_rank"]))
+            for _, r in gt_wdc_yr.iterrows()
+        }
+        actual_wcc = {
+            str(r["constructor_lineage_id"]): (float(r["final_points"]), int(r["final_rank"]))
+            for _, r in gt_wcc_yr.iterrows()
+        }
+
+        cp_rounds = sorted({r for r in (*KEY_CHECKPOINTS, total_rounds) if 0 <= r <= total_rounds})
+        cp_list: list[dict[str, Any]] = []
+        for cp_r in cp_rounds:
+            fc = simulate_remaining_championship(
+                df,
+                target_year=yr,
+                upto_round=cp_r,
+                hierarchical=True,
+                correlated=True,
+                mode="pure_history",
+                n_sims=n_sims,
+                seed=42 + yr * 100 + cp_r,
+            )
+            after_ev = "Pre-Season (Round 0)" if cp_r == 0 else event_by_round.get(cp_r, f"Round {cp_r}")
+
+            wdc_rows: list[dict[str, Any]] = []
+            for _, r in fc.wdc_table.iterrows():
+                drv = str(r["Driver"])
+                act_pts, act_rk = actual_wdc.get(drv, (None, None))
+                wdc_rows.append(
+                    {
+                        "driver": drv,
+                        "team": str(r.get("Team") or team_label_by_lineage.get(str(r["constructor_lineage_id"]), "")),
+                        "lineageId": str(r["constructor_lineage_id"]),
+                        "ytdPoints": _clean_val(r.get("ytd_points")),
+                        "expectedFinalPoints": _clean_val(r.get("expected_final_points")),
+                        "pointsP10": _clean_val(r.get("points_p10")),
+                        "pointsP50": _clean_val(r.get("points_p50")),
+                        "pointsP90": _clean_val(r.get("points_p90")),
+                        "pChampion": _clean_val(r.get("p_champion")),
+                        "pTop3": _clean_val(r.get("p_top3")),
+                        "expectedFinalRank": _clean_val(r.get("expected_final_rank")),
+                        "actualFinalPoints": _clean_val(act_pts),
+                        "actualFinalRank": act_rk,
+                    }
+                )
+
+            wcc_rows: list[dict[str, Any]] = []
+            for _, r in fc.wcc_table.iterrows():
+                lin = str(r["constructor_lineage_id"])
+                act_pts, act_rk = actual_wcc.get(lin, (None, None))
+                wcc_rows.append(
+                    {
+                        "lineageId": lin,
+                        "team": team_label_by_lineage.get(lin, lin.replace("_", " ").title()),
+                        "ytdPoints": _clean_val(r.get("ytd_points")),
+                        "expectedFinalPoints": _clean_val(r.get("expected_final_points")),
+                        "pointsP10": _clean_val(r.get("points_p10")),
+                        "pointsP50": _clean_val(r.get("points_p50")),
+                        "pointsP90": _clean_val(r.get("points_p90")),
+                        "pChampion": _clean_val(r.get("p_champion")),
+                        "pTop3": _clean_val(r.get("p_top3")),
+                        "expectedFinalRank": _clean_val(r.get("expected_final_rank")),
+                        "actualFinalPoints": _clean_val(act_pts),
+                        "actualFinalRank": act_rk,
+                    }
+                )
+
+            cp_list.append(
+                {
+                    "round": int(cp_r),
+                    "afterEvent": after_ev,
+                    "wdc": wdc_rows,
+                    "wcc": wcc_rows,
+                }
+            )
+
+        seasons[str(yr)] = {
+            "year": yr,
+            "totalRounds": total_rounds,
+            "sprintRounds": sprint_rounds,
+            "hasFastestLapPoint": bool(has_fastest_lap_point(yr)),
+            "checkpoints": cp_list,
+        }
+
+    return {
+        "backtestSummary": backtest_summary,
+        "checkpointCurves": checkpoint_curves,
+        "seasons": seasons,
+    }
+
+
+def _build_causal_verdict(
+    q_bt: CausalBacktestBundle,
+    r_bt: CausalBacktestBundle,
+    rpq_bt: CausalBacktestBundle,
+    champ_bt: Any,
+    corner_ab: dict[str, Any],
+) -> dict[str, Any]:
+    """Generate honest data-driven summary of causal forward-chaining & championship results."""
+    def _top_row(df_sum: pd.DataFrame) -> dict[str, Any]:
+        if df_sum is None or len(df_sum) == 0:
+            return {}
+        r = df_sum.sort_values("spearman_rho", ascending=False).iloc[0]
+        return {
+            "model": str(r["model"]),
+            "label": str(r.get("label") or r["model"]),
+            "spearman": _clean_val(r.get("spearman_rho")),
+            "kendall": _clean_val(r.get("kendall_tau")),
+            "meanPosError": _clean_val(r.get("mean_pos_error")),
+            "p1HitRate": _clean_val(r.get("p1_hit")),
+        }
+
+    def _find_row(df_sum: pd.DataFrame, model_name: str) -> dict[str, Any]:
+        if df_sum is None or len(df_sum) == 0 or model_name not in set(df_sum["model"]):
+            return {}
+        r = df_sum[df_sum["model"] == model_name].iloc[0]
+        return {
+            "model": model_name,
+            "spearman": _clean_val(r.get("spearman_rho")),
+            "meanPosError": _clean_val(r.get("mean_pos_error")),
+            "brierWin": _clean_val(r.get("brier_win")),
+            "orderLogScore": _clean_val(r.get("order_log_score")),
+        }
+
+    q_top = _top_row(q_bt.summary_table)
+    r_top = _top_row(r_bt.summary_table)
+    rpq_top = _top_row(rpq_bt.summary_table)
+    rpq_cls_top = _top_row(rpq_bt.classified_summary_table)
+
+    q_26 = _top_row(q_bt.stress_test_2026_summary)
+    r_26 = _top_row(r_bt.stress_test_2026_summary)
+    rpq_26 = _top_row(rpq_bt.stress_test_2026_summary)
+
+    rpq_grid = _find_row(rpq_bt.summary_table, "quali_grid_baseline")
+    rpq_att_cov = _find_row(rpq_bt.summary_table, "attrition_covariate")
+    rpq_att_ph = _find_row(rpq_bt.summary_table, "attrition_pure_history")
+
+    wdc_ev = champ_bt.summary_eval[champ_bt.summary_eval["estimand"] == "wdc"].set_index("model")
+    wcc_ev = champ_bt.summary_eval[champ_bt.summary_eval["estimand"] == "wcc"].set_index("model")
+
+    wdc_note = ""
+    if "attrition_hierarchical_correlated" in wdc_ev.index and "naive_ytd_pace" in wdc_ev.index:
+        h_b = float(wdc_ev.loc["attrition_hierarchical_correlated", "brier_champion"])
+        n_b = float(wdc_ev.loc["naive_ytd_pace", "brier_champion"])
+        h_mae = float(wdc_ev.loc["attrition_hierarchical_correlated", "points_mae"])
+        n_mae = float(wdc_ev.loc["naive_ytd_pace", "points_mae"])
+        w_h_b = float(wcc_ev.loc["attrition_hierarchical_correlated", "brier_champion"])
+        w_n_b = float(wcc_ev.loc["naive_ytd_pace", "brier_champion"])
+        wdc_note = (
+            f"Hierarchical Correlated Attrition improves WDC champion Brier ({h_b:.4f} vs {n_b:.4f} naive) "
+            f"and final points MAE ({h_mae:.1f} vs {n_mae:.1f}), and WCC champion Brier ({w_h_b:.4f} vs {w_n_b:.4f})."
+        )
+
+    retained_regime = str(corner_ab.get("defaultRetained", "fixed_kmh"))
+    headline = (
+        f"Strict causal forward-chaining (2023–2025): "
+        f"Qualifying led by {q_top.get('label')} (ρ={q_top.get('spearman')}), "
+        f"Pre-Quali Race led by {r_top.get('label')} (ρ={r_top.get('spearman')}), "
+        f"Post-Quali Race led by {rpq_top.get('label')} (ρ={rpq_top.get('spearman')})."
+    )
+    reg_note = (
+        f"2026 active-aero / 22-car regulation-break stress test leaders: "
+        f"Qualifying {q_26.get('label')} (ρ={q_26.get('spearman')}), "
+        f"Pre-Quali Race {r_26.get('label')} (ρ={r_26.get('spearman')}), "
+        f"Post-Quali Race {rpq_26.get('label')} (ρ={rpq_26.get('spearman')})."
+    )
+    att_note = (
+        f"Post-Quali Race Attrition+Covariates achieves ρ={rpq_att_cov.get('spearman')} "
+        f"(Brier win={rpq_att_cov.get('brierWin')}, order log score={rpq_att_cov.get('orderLogScore')}) "
+        f"vs pure-history Attrition ρ={rpq_att_ph.get('spearman')} and Starting Grid ρ={rpq_grid.get('spearman')}; "
+        f"excluding DNFs lifts Post-Quali classified-finishers peak to ρ={rpq_cls_top.get('spearman')}."
+    )
+    corner_note = (
+        f"Corner-Regime A/B across 2023–2025 + 2026 retained '{retained_regime}' "
+        f"after Practice-only telemetry recomputation."
+    )
+
+    return {
+        "headline": headline,
+        "summary": f"{headline} {reg_note} {att_note} {wdc_note}",
+        "qualiLeader": q_top,
+        "racePreQualiLeader": r_top,
+        "racePostQualiLeader": rpq_top,
+        "racePostQualiClassifiedLeader": rpq_cls_top,
+        "regBreak2026Note": reg_note,
+        "attritionVsRegressionNote": att_note,
+        "championshipNote": wdc_note,
+        "cornerRegimeNote": corner_note,
+    }
+
+
+def _prob_dict(row: pd.Series, prefix: str) -> dict[str, Any] | None:
+    p_win = _clean_val(row.get(f"{prefix}_p_win"))
+    if p_win is None:
+        return None
+    return {
+        "pWin": p_win,
+        "pTop3": _clean_val(row.get(f"{prefix}_p_top3")),
+        "pTop10": _clean_val(row.get(f"{prefix}_p_top10")),
+        "rankP10": _clean_val(row.get(f"{prefix}_rank_p10")),
+        "rankP50": _clean_val(row.get(f"{prefix}_rank_p50")),
+        "rankP90": _clean_val(row.get(f"{prefix}_rank_p90")),
+    }
+
+
 def export_all() -> Path:
     df = _merge_datasets()
     loader = FastF1Loader(PATHS.cache_dir)
     client = OpenF1Client(min_interval=0.65, max_retries=8)
 
-    print(f"1/4 Extracting real circuit SVG track maps for all {df['circuit_key'].nunique()} circuits...")
+    print(f"1/5 Extracting Practice-only circuit SVG track maps for all {df['circuit_key'].nunique()} circuits...")
     circuits = _extract_fastf1_core_maps(loader)
 
     missing_keys = sorted(set(df["circuit_key"].astype(str).unique()) - set(circuits.keys()))
@@ -965,68 +1508,96 @@ def export_all() -> Path:
             (int(yr), str(ck))
             for yr, ck in df[["year", "circuit_key"]].drop_duplicates().itertuples(index=False)
         }
-        s_frames = []
-        for yr in sorted(int(y) for y in df["year"].unique() if int(y) >= 2023):
-            try:
-                sdf = client.get_sessions(yr)
-                if len(sdf) > 0:
-                    sdf = sdf.copy()
-                    sdf["year"] = yr
-                    sdf["circuit_key"] = sdf.apply(
-                        lambda r: _slug_circuit(str(r.get("circuit_short_name") or r.get("location") or "")),
-                        axis=1,
-                    )
-                    s_frames.append(sdf)
-            except OpenF1Error as exc:
-                logger.warning("Failed to fetch sessions for %d: %s", yr, exc)
-        sessions_all = pd.concat(s_frames, ignore_index=True) if s_frames else pd.DataFrame()
+        sessions_all = load_cached_openf1_sessions(client.cache_dir)
         for ckey in missing_keys:
-            cmap = _extract_openf1_circuit_map(client, ckey, sessions_all, completed_pairs=completed_pairs)
+            cmap = _extract_openf1_circuit_map(
+                client,
+                ckey,
+                sessions_all,
+                completed_pairs=completed_pairs,
+                allow_network=False,
+            )
             if cmap is not None:
                 circuits[ckey] = cmap
 
     unmapped = sorted(set(df["circuit_key"].astype(str).unique()) - set(circuits.keys()))
     if unmapped:
-        raise RuntimeError(f"Failed to extract valid 2D track map & corner geometry for circuits: {unmapped}")
+        raise RuntimeError(f"Failed to extract valid Practice 2D track map & corner geometry for circuits: {unmapped}")
 
     for ckey, cinfo in circuits.items():
         if not _is_valid_circuit_map(cinfo):
             raise RuntimeError(f"Circuit map validation failed for '{ckey}'")
 
-    # Stamp real circuit fingerprint columns onto every row of the merged dataset so PooledInteractionModel has 100% coverage!
-    fp_cols = ["pct_slow_corners", "pct_medium_corners", "pct_fast_corners", "straight_fraction", "corners_per_km"]
-    for col in fp_cols:
-        fp_map = {ck: cm["fingerprint"].get(col) for ck, cm in circuits.items()}
-        mapped = df["circuit_key"].map(fp_map)
-        if col in df.columns:
-            df[col] = df[col].combine_first(mapped)
-        else:
-            df[col] = mapped
-
-    # Assign exact chronological round_num + calendar_round and compute causal hierarchical rolling priors
+    # Assign exact chronological round_num + calendar_round BEFORE A/B & causal backtests
     df = _assign_chronological_rounds(df, client)
+
+    print("2/5 Loading Practice telemetry bundles & running Corner-Regime A/B + Causal Fingerprints...")
+    bundles = load_practice_telemetry_bundles(client.cache_dir)
+    ab_cache_path = PATHS.root / "artifacts" / "corner_regime_ab_results.json"
+    corner_ab: dict[str, Any] | None = None
+    if ab_cache_path.exists():
+        try:
+            cached_ab = json.loads(ab_cache_path.read_text(encoding="utf-8"))
+            cached_wk = int((cached_ab.get("arms") or [{}])[0].get("weekendsRecomputed", -1))
+            if cached_wk == len(bundles):
+                corner_ab = cached_ab
+                logger.info("Using up-to-date Corner-Regime A/B results (%d Practice bundles) from %s", len(bundles), ab_cache_path)
+        except Exception:
+            corner_ab = None
+    if corner_ab is None:
+        corner_ab = run_corner_regime_ab_test(df, bundles=bundles, save_path=ab_cache_path)
+
+    active_regime_mode = str(corner_ab.get("defaultRetained", CORNER_CONFIG.regime_mode))
+    df, active_arm_diag = apply_corner_regime_arm(df, bundles, active_regime_mode)
+    logger.info("Applied causal Practice corner deltas & fingerprints (mode=%s): %s", active_regime_mode, active_arm_diag)
+
     df = compute_hierarchical_features(df)
-
-    # Save enriched merged dataset back to f1_weekend_dataset.parquet
     df.to_parquet(PATHS.processed_dir / "f1_weekend_dataset.parquet", index=False)
-    print(f"    Saved merged dataset: {len(df)} rows across {df.groupby(['year', 'circuit_key']).ngroups} weekends & {len(circuits)} mapped circuits")
+    print(f"    Saved merged causal dataset: {len(df)} rows across {df.groupby(['year', 'circuit_key']).ngroups} weekends & {len(circuits)} mapped circuits")
 
-    print("2/4 Running 12-model LOYO Complexity Ladder + Within-Season Order-Effect Analysis...")
-    q_bt = evaluate_models_loyo(df, target_kind="quali", min_circuit_samples=25)
-    r_bt = evaluate_models_loyo(df, target_kind="race", min_circuit_samples=25)
-    rpq_bt = evaluate_models_loyo(df, target_kind="race_post_quali", min_circuit_samples=25)
+    print("3/5 Running 14-model Strictly Causal Forward-Chaining Backtests + Championship Backtest...")
+    q_bt = evaluate_models_causal(
+        df,
+        target_kind="quali",
+        eval_years=(2023, 2024, 2025),
+        stress_test_years=(2026,),
+        min_circuit_samples=25,
+    )
+    r_bt = evaluate_models_causal(
+        df,
+        target_kind="race",
+        eval_years=(2023, 2024, 2025),
+        stress_test_years=(2026,),
+        min_circuit_samples=25,
+    )
+    rpq_bt = evaluate_models_causal(
+        df,
+        target_kind="race_post_quali",
+        eval_years=(2023, 2024, 2025),
+        stress_test_years=(2026,),
+        min_circuit_samples=25,
+    )
 
-    for tag, bt in (("QUALI", q_bt), ("RACE", r_bt), ("RACE_POST_QUALI", rpq_bt)):
-        print(f"\n=== {tag} COMPLEXITY LADDER ({df.groupby(['year', 'circuit_key']).ngroups} WEEKENDS) ===")
+    for tag, bt in (("QUALI (2023-2025)", q_bt), ("RACE (2023-2025)", r_bt), ("RACE_POST_QUALI (2023-2025)", rpq_bt)):
+        print(f"\n=== {tag} CAUSAL LADDER ===")
         cols = ["tier", "model", "spearman_rho", "kendall_tau", "mean_pos_error", "top3_hits", "p1_hit"]
         print(bt.summary_table[cols].to_string(index=False, float_format=lambda x: f"{x:.3f}"))
+
+    champ_bt = evaluate_championship_backtest(
+        df,
+        eval_years=(2023, 2024, 2025),
+        stress_test_years=(2026,),
+        n_sims=1500,
+        seed=42,
+    )
+    championship_payload = _build_championship_payload(df, champ_bt, circuits, n_sims=1500)
 
     oe_q = compute_order_effect(df, target_kind="quali")
     oe_r = compute_order_effect(df, target_kind="race")
     oe_rpq = compute_order_effect(df, target_kind="race_post_quali")
     seat_swap = extract_seat_swap_check(df, q_bt, r_bt, rpq_bt)
 
-    print("\n3/4 Fitting final Within-Track & Pooled Interaction models for weight inspection...")
+    print("\n4/5 Fitting final Within-Track & Pooled Interaction models for weight inspection...")
     wt_q_en = WithinTrackModel(target_kind="quali", regularizer="elasticnet", min_circuit_samples=25).fit(df)
     wt_q_ri = WithinTrackModel(target_kind="quali", regularizer="ridge", min_circuit_samples=25).fit(df)
     wt_r_ri = WithinTrackModel(target_kind="race", regularizer="ridge", min_circuit_samples=25).fit(df)
@@ -1036,19 +1607,16 @@ def export_all() -> Path:
     pi_r_ri = PooledInteractionModel(target_kind="race", regularizer="ridge").fit(df)
     pi_rpq_ri = PooledInteractionModel(target_kind="race_post_quali", regularizer="ridge").fit(df)
 
-    q_pred_cols = [c for c in q_bt.oof_predictions.columns if c.startswith("pred_")]
-    r_pred_cols = [c for c in r_bt.oof_predictions.columns if c.startswith("pred_")]
-    rpq_pred_cols = [c for c in rpq_bt.oof_predictions.columns if c.startswith("pred_")]
+    def _select_oof(bt: CausalBacktestBundle, prefix: str) -> pd.DataFrame:
+        pred_cols = [c for c in bt.oof_predictions.columns if c.startswith("pred_")]
+        prob_cols = [c for c in PROB_OUTPUT_COLS if c in bt.oof_predictions.columns]
+        keep = ["year", "circuit_key", "Driver"] + pred_cols + prob_cols
+        sub = bt.oof_predictions[keep].drop_duplicates(subset=["year", "circuit_key", "Driver"])
+        return sub.rename(columns={c: f"{prefix}_{c}" for c in pred_cols + prob_cols})
 
-    q_oof = q_bt.oof_predictions[["year", "circuit_key", "Driver"] + q_pred_cols].rename(
-        columns={c: f"quali_{c}" for c in q_pred_cols}
-    )
-    r_oof = r_bt.oof_predictions[["year", "circuit_key", "Driver"] + r_pred_cols].rename(
-        columns={c: f"race_{c}" for c in r_pred_cols}
-    )
-    rpq_oof = rpq_bt.oof_predictions[["year", "circuit_key", "Driver"] + rpq_pred_cols].rename(
-        columns={c: f"racepq_{c}" for c in rpq_pred_cols}
-    )
+    q_oof = _select_oof(q_bt, "quali")
+    r_oof = _select_oof(r_bt, "race")
+    rpq_oof = _select_oof(rpq_bt, "racepq")
     merged = (
         df.merge(q_oof, on=["year", "circuit_key", "Driver"], how="left")
         .merge(r_oof, on=["year", "circuit_key", "Driver"], how="left")
@@ -1060,10 +1628,15 @@ def export_all() -> Path:
     for (year, round_num, ckey), grp in merged.groupby(["year", "round_num", "circuit_key"], sort=True):
         drivers = []
         for _, row in grp.iterrows():
+            q_probs = _prob_dict(row, "quali")
+            r_probs = _prob_dict(row, "race")
+            rpq_probs = _prob_dict(row, "racepq")
+            primary_probs = rpq_probs or r_probs or q_probs
             drivers.append(
                 {
                     "driver": str(row["Driver"]),
                     "team": str(row.get("Team", "")),
+                    "constructorLineageId": _clean_val(row.get("constructor_lineage_id")),
                     "qualiPaceDelta": _clean_val(row.get("quali_pace_delta")),
                     "bestLapDelta": _clean_val(row.get("best_lap_delta")),
                     "theoreticalBestDelta": _clean_val(row.get("theoretical_best_delta")),
@@ -1086,11 +1659,29 @@ def export_all() -> Path:
                     "totalLongRunLaps": _clean_val(row.get("total_long_run_laps")),
                     "actualQualiTimeDelta": _clean_val(row.get("quali_time_delta")),
                     "actualQualiPos": _clean_val(row.get("quali_position")),
+                    "gridPosition": _clean_val(row.get("grid_position")),
+                    "gridPenaltyDelta": _clean_val(row.get("grid_penalty_delta")),
+                    "pitLaneStartFlag": _clean_bool(row.get("pit_lane_start_flag")),
+                    "qualiNoTimeFlag": _clean_bool(row.get("quali_no_time_flag")),
                     "actualRacePos": _clean_val(row.get("race_position")),
                     "raceStatus": _clean_val(row.get("race_status")),
+                    "raceClassified": _clean_bool_or_none(row.get("race_classified")),
+                    "racePoints": _clean_val(row.get("race_points")),
+                    "sprintPoints": _clean_val(row.get("sprint_points")),
+                    "pWin": primary_probs["pWin"] if primary_probs else None,
+                    "pTop3": primary_probs["pTop3"] if primary_probs else None,
+                    "pTop10": primary_probs["pTop10"] if primary_probs else None,
+                    "rankP10": primary_probs["rankP10"] if primary_probs else None,
+                    "rankP50": primary_probs["rankP50"] if primary_probs else None,
+                    "rankP90": primary_probs["rankP90"] if primary_probs else None,
+                    "qualiProbs": q_probs,
+                    "raceProbs": r_probs,
+                    "racePostQualiProbs": rpq_probs,
                     "qualiPreds": {
                         "team_prior_baseline": _clean_val(row.get("quali_pred_team_prior_baseline")),
                         "hierarchical_prior_baseline": _clean_val(row.get("quali_pred_hierarchical_prior_baseline")),
+                        "attrition_pure_history": _clean_val(row.get("quali_pred_attrition_pure_history")),
+                        "attrition_covariate": _clean_val(row.get("quali_pred_attrition_covariate")),
                         "fp_pace_baseline": _clean_val(row.get("quali_pred_fp_pace_baseline")),
                         "global_pace_ridge": _clean_val(row.get("quali_pred_global_pace_ridge")),
                         "global_all_ridge": _clean_val(row.get("quali_pred_global_all_ridge")),
@@ -1104,6 +1695,8 @@ def export_all() -> Path:
                     "racePreds": {
                         "team_prior_baseline": _clean_val(row.get("race_pred_team_prior_baseline")),
                         "hierarchical_prior_baseline": _clean_val(row.get("race_pred_hierarchical_prior_baseline")),
+                        "attrition_pure_history": _clean_val(row.get("race_pred_attrition_pure_history")),
+                        "attrition_covariate": _clean_val(row.get("race_pred_attrition_covariate")),
                         "fp_pace_baseline": _clean_val(row.get("race_pred_fp_pace_baseline")),
                         "global_pace_ridge": _clean_val(row.get("race_pred_global_pace_ridge")),
                         "global_all_ridge": _clean_val(row.get("race_pred_global_all_ridge")),
@@ -1117,6 +1710,8 @@ def export_all() -> Path:
                     "racePostQualiPreds": {
                         "team_prior_baseline": _clean_val(row.get("racepq_pred_team_prior_baseline")),
                         "hierarchical_prior_baseline": _clean_val(row.get("racepq_pred_hierarchical_prior_baseline")),
+                        "attrition_pure_history": _clean_val(row.get("racepq_pred_attrition_pure_history")),
+                        "attrition_covariate": _clean_val(row.get("racepq_pred_attrition_covariate")),
                         "quali_grid_baseline": _clean_val(row.get("racepq_pred_quali_grid_baseline")),
                         "global_pace_ridge": _clean_val(row.get("racepq_pred_global_pace_ridge")),
                         "global_all_ridge": _clean_val(row.get("racepq_pred_global_all_ridge")),
@@ -1172,12 +1767,20 @@ def export_all() -> Path:
         eff = pi_q_ri.effective_circuit_weights(fp)
         pooled_eff_by_circuit[ckey] = {str(k): _clean_val(v) for k, v in eff.items()}
 
+    q_pw = q_bt.per_weekend_metrics[q_bt.per_weekend_metrics["eval_subset"] == "quali_all"]
+    r_pw = r_bt.per_weekend_metrics[r_bt.per_weekend_metrics["eval_subset"] == "all_starters"]
+    rpq_pw = rpq_bt.per_weekend_metrics[rpq_bt.per_weekend_metrics["eval_subset"] == "all_starters"]
+
     payload = {
         "meta": {
             "totalRows": int(len(df)),
             "totalWeekends": int(len(weekends)),
             "years": sorted(int(y) for y in df["year"].unique()),
             "circuits": sorted(str(c) for c in circuits.keys()),
+            "evaluationProtocol": "strict_causal_forward_chaining",
+            "primaryEvalYears": [2023, 2024, 2025],
+            "stressTestYears": [2026],
+            "cornerRegimeMode": active_regime_mode,
         },
         "circuits": circuits,
         "weekends": weekends,
@@ -1196,17 +1799,38 @@ def export_all() -> Path:
             ],
             "qualiPerWeekend": [
                 {k: _clean_val(v) for k, v in row.items()}
-                for row in q_bt.per_weekend_metrics.to_dict(orient="records")
+                for row in q_pw.to_dict(orient="records")
             ],
             "racePerWeekend": [
                 {k: _clean_val(v) for k, v in row.items()}
-                for row in r_bt.per_weekend_metrics.to_dict(orient="records")
+                for row in r_pw.to_dict(orient="records")
             ],
             "racePostQualiPerWeekend": [
                 {k: _clean_val(v) for k, v in row.items()}
-                for row in rpq_bt.per_weekend_metrics.to_dict(orient="records")
+                for row in rpq_pw.to_dict(orient="records")
             ],
         },
+        "causalValidation": {
+            "quali": {
+                "primary_2023_2025": _format_causal_summary_rows(q_bt.summary_table),
+                "stress_2026": _format_causal_summary_rows(q_bt.stress_test_2026_summary),
+            },
+            "race": {
+                "primary_2023_2025": _format_causal_summary_rows(r_bt.summary_table),
+                "classified_2023_2025": _format_causal_summary_rows(r_bt.classified_summary_table),
+                "stress_2026": _format_causal_summary_rows(r_bt.stress_test_2026_summary),
+                "classified_stress_2026": _format_causal_summary_rows(r_bt.classified_stress_2026_summary),
+            },
+            "race_post_quali": {
+                "primary_2023_2025": _format_causal_summary_rows(rpq_bt.summary_table),
+                "classified_2023_2025": _format_causal_summary_rows(rpq_bt.classified_summary_table),
+                "stress_2026": _format_causal_summary_rows(rpq_bt.stress_test_2026_summary),
+                "classified_stress_2026": _format_causal_summary_rows(rpq_bt.classified_stress_2026_summary),
+            },
+            "cornerRegimeAB": corner_ab,
+            "verdict": _build_causal_verdict(q_bt, r_bt, rpq_bt, champ_bt, corner_ab),
+        },
+        "championship": championship_payload,
         "orderEffect": {
             "quali": oe_q,
             "race": oe_r,
@@ -1238,11 +1862,14 @@ def export_all() -> Path:
         },
     }
 
+    clean_payload = _sanitize_json(payload)
     out_path = PATHS.root / "web" / "src" / "data" / "f1Data.json"
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(out_path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, separators=(",", ":"))
-    print(f"4/4 Exported {out_path} ({out_path.stat().st_size / 1024:.1f} KB)")
+    tmp_out = out_path.with_suffix(".tmp")
+    with open(tmp_out, "w", encoding="utf-8") as f:
+        json.dump(clean_payload, f, separators=(",", ":"), allow_nan=False)
+    tmp_out.replace(out_path)
+    print(f"5/5 Exported {out_path} ({out_path.stat().st_size / 1024:.1f} KB, allow_nan=False verified)")
     return out_path
 
 

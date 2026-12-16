@@ -1,219 +1,254 @@
-"""Build full 2023-2026 OpenF1 free-tier Grand Prix dataset with leakage-free Sprint weekend integration.
+"""Build full 2023-2026 OpenF1 Grand Prix dataset and merge with 2022 FastF1 into f1_weekend_dataset.parquet.
 
-Implements the Sprint Weekend Strategy:
-  - Standard weekends: FP1 + FP2 + FP3 -> predict Main Qualifying & Main Race.
-  - 2024-2026 Sprint weekends (FP1 -> SQ -> Sprint -> Main Q -> Main Race):
-      * Main Qualifying uses FP1 + Sprint Quali + Sprint Race (all occur strictly before Main Q).
-      * Main Race uses FP1 + Sprint Quali + Sprint Race (+ Main Q in post-Quali mode).
-  - 2023 Sprint weekends (FP1 -> Main Q -> SQ -> Sprint -> Main Race):
-      * Main Qualifying uses FP1 only (zero future leakage from Saturday Sprint).
-      * Main Race uses FP1 + Sprint Shootout + Sprint Race (+ Main Q in post-Quali mode).
-
-All HTTP responses are permanently cached in data/openf1_cache/ with polite pacing so re-runs
-complete in seconds. Writes incremental checkpoints after every season.
+Implements the unified Phase 2 pipeline:
+  - Routes all OpenF1 sessions through ``OpenF1Client.normalize_openf1_laps`` ->
+    ``extract_stint_features`` -> ``normalize_session_deltas`` -> ``aggregate_session_features``.
+  - Filters FP1-only rookie testers via ``detect_rookie_fp1_drivers``.
+  - Enforces strict Sprint Weekend zero-leakage:
+      * 2024-2026 Sprint weekends (FP1 -> SQ -> Sprint -> Main Q -> Main Race):
+          FP1 + SQ + S feed both Main Qualifying and Main Race.
+      * 2023 Sprint weekends (FP1 -> Main Q -> SQ -> Sprint -> Main Race):
+          Main Qualifying uses FP1 ONLY (never falls back to SQ/S!).
+          Main Race uses FP1 + SQ + S.
+  - Merges cached ``starting_grid``, ``session_result`` (points, classified status,
+    number_of_laps-ordered DNF/DNS/DSQ), ``race_date``, ``quali_no_time_flag``,
+    and coalesced ``Team`` across Q/R/FP drivers.
+  - Rebuilds 2022 FastF1 rows (from local cache when available), merges cached
+    ``openf1_driver_corner_speeds.parquet`` for 2023+ without overwriting 2022 FastF1,
+    causally forward-fills track fingerprints, computes causal hierarchical priors,
+    and saves ``data/processed/f1_weekend_dataset.parquet``.
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import logging
-import re
+import sys
 from pathlib import Path
 from typing import Any
 
+import fastf1
 import numpy as np
 import pandas as pd
 
-from f1_predictor.config import PATHS
-from f1_predictor.data.openf1_client import OpenF1Client, OpenF1Error
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+
+from f1_predictor.config import PATHS, canonicalize_circuit_key  # noqa: E402
+from f1_predictor.data.fastf1_loader import FastF1Loader  # noqa: E402
+from f1_predictor.data.openf1_client import OpenF1Client, OpenF1Error  # noqa: E402
+from f1_predictor.features.dataset import build_multi_weekend_dataset  # noqa: E402
+from f1_predictor.features.hierarchical import (  # noqa: E402
+    DEFAULT_2022_CALENDAR_ROUNDS,
+    DEFAULT_2022_ROUND_NUMS,
+    compute_hierarchical_features,
+)
+from f1_predictor.features.normalize import (  # noqa: E402
+    RAW_TO_DELTA_MAP,
+    aggregate_session_features,
+    normalize_session_deltas,
+)
+from f1_predictor.features.stints import detect_rookie_fp1_drivers, extract_stint_features  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
+_2022_FASTF1_EVENTS: tuple[str, ...] = ("Bahrain", "Monaco", "Silverstone", "Austria", "Monza")
 
-def _slug_circuit(name: str) -> str:
-    s = re.sub(r"[^a-z0-9]+", "_", str(name).strip().lower()).strip("_")
-    aliases = {
-        "sakhir": "bahrain",
-        "monte_carlo": "monaco",
-        "spielberg": "austria",
-        "red_bull_ring": "austria",
-        "silverstone": "silverstone",
-        "monza": "monza",
-    }
-    return aliases.get(s, s)
+_TRACK_FP_COLS: tuple[str, ...] = (
+    "pct_slow_corners",
+    "pct_medium_corners",
+    "pct_fast_corners",
+    "straight_fraction",
+    "corners_per_km",
+    "n_corners",
+    "mean_apex_speed_kmh",
+)
+
+_CORNER_SPEED_COLS: tuple[str, ...] = (
+    "slow_corner_delta",
+    "medium_corner_delta",
+    "fast_corner_delta",
+    "top_speed_delta",
+    "full_throttle_pct_delta",
+)
 
 
-def _extract_session_driver_stats(
-    laps_df: pd.DataFrame,
-    stints_df: pd.DataFrame,
+def _is_valid_str(val: object) -> bool:
+    if val is None or pd.isna(val):
+        return False
+    s = str(val).strip()
+    return bool(s) and s.lower() not in {"nan", "none", "null", "<na>"}
+
+
+def _build_driver_lookup(
     drivers_df: pd.DataFrame,
-    *,
-    is_sprint_race: bool = False,
-) -> pd.DataFrame:
-    """Compute clean quali-sim pace, sector splits, speed traps, and long-run/deg stats per driver."""
-    if len(laps_df) == 0 or len(drivers_df) == 0:
-        return pd.DataFrame()
-
-    drv_map: dict[int, tuple[str, str]] = {}
+    dnum_to_code: dict[int, str] | None = None,
+    driver_team_map: dict[str, str] | None = None,
+) -> dict[int, str]:
+    """Extract driver_number -> acronym map and update coalesced acronym/team lookups."""
+    local_map: dict[int, str] = {}
+    if drivers_df is None or len(drivers_df) == 0:
+        return local_map
     for _, r in drivers_df.iterrows():
-        if pd.notna(r.get("driver_number")):
-            dn = int(r["driver_number"])
-            drv_map[dn] = (str(r.get("name_acronym", dn)), str(r.get("team_name", "")))
-
-    stint_lookup: dict[tuple[int, int], tuple[int, str]] = {}
-    if len(stints_df) > 0:
-        for _, srow in stints_df.iterrows():
-            dn = srow.get("driver_number")
-            ls = srow.get("lap_start")
-            le = srow.get("lap_end")
-            sn = srow.get("stint_number", 1)
-            cp = str(srow.get("compound", "UNKNOWN")).upper()
-            if pd.notna(dn) and pd.notna(ls) and pd.notna(le):
-                for li in range(int(ls), int(le) + 1):
-                    stint_lookup[(int(dn), li)] = (int(sn), cp)
-
-    df = laps_df.copy()
-    df["driver_number"] = pd.to_numeric(df["driver_number"], errors="coerce")
-    df["lap_number"] = pd.to_numeric(df.get("lap_number"), errors="coerce")
-    df["lap_duration"] = pd.to_numeric(df.get("lap_duration"), errors="coerce")
-    df["duration_sector_1"] = pd.to_numeric(df.get("duration_sector_1"), errors="coerce")
-    df["duration_sector_2"] = pd.to_numeric(df.get("duration_sector_2"), errors="coerce")
-    df["duration_sector_3"] = pd.to_numeric(df.get("duration_sector_3"), errors="coerce")
-    df["st_speed"] = pd.to_numeric(df.get("st_speed"), errors="coerce")
-    df = df.dropna(subset=["driver_number", "lap_duration"]).copy()
-    if "is_pit_out_lap" in df.columns:
-        df = df[~df["is_pit_out_lap"].fillna(False).astype(bool)]
-    if len(df) == 0:
-        return pd.DataFrame()
-
-    # Drop extreme slow/safety-car/in-lap outliers (> 108% of session median fastest)
-    session_min = float(df["lap_duration"].quantile(0.05))
-    df = df[(df["lap_duration"] >= max(50.0, session_min * 0.94)) & (df["lap_duration"] <= session_min * 1.12)].copy()
-    if is_sprint_race and "lap_number" in df.columns:
-        # Exclude standing-start Lap 1 from race pace & tyre deg slopes
-        df = df[df["lap_number"] >= 2].copy()
-    if len(df) == 0:
-        return pd.DataFrame()
-
-    stint_ids = []
-    compounds = []
-    for dn, ln in zip(df["driver_number"].astype(int), df["lap_number"].fillna(-1).astype(int)):
-        sn, cp = stint_lookup.get((dn, ln), (1, "UNKNOWN"))
-        stint_ids.append(sn)
-        compounds.append(cp)
-    df["stint"] = stint_ids
-    df["compound"] = compounds
-
-    rows: list[dict[str, Any]] = []
-    for dn_raw, grp in df.groupby("driver_number"):
+        dn_raw = pd.to_numeric(r.get("driver_number"), errors="coerce")
+        if pd.isna(dn_raw):
+            continue
         dn = int(dn_raw)
-        drv_code, team = drv_map.get(dn, (str(dn), ""))
-        best_lap = float(grp["lap_duration"].min())
-        s1 = float(grp["duration_sector_1"].min()) if grp["duration_sector_1"].notna().any() else np.nan
-        s2 = float(grp["duration_sector_2"].min()) if grp["duration_sector_2"].notna().any() else np.nan
-        s3 = float(grp["duration_sector_3"].min()) if grp["duration_sector_3"].notna().any() else np.nan
-        theo = (s1 + s2 + s3) if np.isfinite(s1) and np.isfinite(s2) and np.isfinite(s3) else best_lap
-        trap = float(grp["st_speed"].quantile(0.95)) if grp["st_speed"].notna().any() else np.nan
-
-        # Short-run / quali-sim pace: fastest clean lap on SOFT (or overall best if no softs)
-        softs = grp[grp["compound"] == "SOFT"]
-        quali_pace = float(softs["lap_duration"].min()) if len(softs) > 0 else best_lap
-
-        # Long-run race stint: >= 5 consecutive clean timed laps in same stint (or full Sprint race!)
-        lr_paces: list[float] = []
-        lr_slopes: list[float] = []
-        lr_cons: list[float] = []
-        lr_laps = 0
-        for _, sgrp in grp.groupby("stint"):
-            sgrp = sgrp.sort_values("lap_number")
-            if len(sgrp) < 5:
-                continue
-            med_s = float(sgrp["lap_duration"].median())
-            clean = sgrp[sgrp["lap_duration"] <= med_s * 1.035]
-            if len(clean) < 5:
-                continue
-            t_vals = clean["lap_duration"].to_numpy(dtype=float)
-            x_idx = np.arange(len(t_vals), dtype=float)
-            lr_paces.append(float(np.median(t_vals)))
-            lr_cons.append(float(np.std(t_vals)))
-            lr_laps += len(clean)
-            if len(t_vals) >= 5:
-                slope = float(np.polyfit(x_idx, t_vals, 1)[0])
-                if -0.4 <= slope <= 0.8:
-                    lr_slopes.append(slope)
-
-        rows.append(
-            {
-                "Driver": drv_code,
-                "DriverNumber": dn,
-                "Team": team,
-                "best_lap": best_lap,
-                "quali_pace": quali_pace,
-                "theoretical_best": theo,
-                "s1": s1,
-                "s2": s2,
-                "s3": s3,
-                "speed_trap": trap,
-                "long_run_pace": float(np.mean(lr_paces)) if lr_paces else np.nan,
-                "tire_deg_slope": float(np.mean(lr_slopes)) if lr_slopes else np.nan,
-                "long_run_consistency": float(np.mean(lr_cons)) if lr_cons else np.nan,
-                "n_laps": int(len(grp)),
-                "n_lr_laps": int(lr_laps),
-            }
-        )
-
-    out = pd.DataFrame(rows)
-    if len(out) == 0:
-        return out
-
-    # Cross-era session-median centering (eliminates regulation, tyre & fuel-baseline shifts)
-    for col, dcol in (
-        ("best_lap", "best_lap_delta"),
-        ("quali_pace", "quali_pace_delta"),
-        ("theoretical_best", "theoretical_best_delta"),
-        ("s1", "s1_delta"),
-        ("s2", "s2_delta"),
-        ("s3", "s3_delta"),
-        ("speed_trap", "speed_trap_delta"),
-        ("long_run_pace", "long_run_pace_delta"),
-        ("tire_deg_slope", "tire_deg_slope_delta"),
-        ("long_run_consistency", "long_run_consistency_delta"),
-    ):
-        if out[col].notna().sum() >= 3:
-            med = float(out[col].median())
-            out[dcol] = out[col] - med
-        else:
-            out[dcol] = np.nan
-    return out
+        acr = r.get("name_acronym")
+        code = str(acr).strip() if _is_valid_str(acr) else str(dn)
+        local_map[dn] = code
+        if dnum_to_code is not None and (dn not in dnum_to_code or not dnum_to_code[dn]):
+            dnum_to_code[dn] = code
+        tm = r.get("team_name")
+        if driver_team_map is not None and _is_valid_str(tm) and code not in driver_team_map:
+            driver_team_map[code] = str(tm).strip()
+    return local_map
 
 
-def _fetch_session_result_pos(client: OpenF1Client, session_key: int, drivers_df: pd.DataFrame) -> dict[str, float]:
+def _fetch_sprint_session_results(
+    client: OpenF1Client,
+    session_key: int,
+    drivers_df: pd.DataFrame,
+) -> tuple[dict[str, float], dict[str, float]]:
+    """Return (position_map, points_map) for Sprint Qualifying or Sprint Race."""
     res = client._get("session_result", {"session_key": session_key})
     if not res:
-        return {}
-    dmap = {
-        int(r["driver_number"]): str(r.get("name_acronym", r["driver_number"]))
-        for _, r in drivers_df.iterrows()
-        if pd.notna(r.get("driver_number"))
-    }
+        return {}, {}
+    dmap = _build_driver_lookup(drivers_df)
     pos_map: dict[str, float] = {}
+    pts_map: dict[str, float] = {}
     max_p = 0
-    missing: list[str] = []
+    missing: list[tuple[int, float, int]] = []
     for item in res:
-        dn = item.get("driver_number")
-        if dn is None:
+        dn_raw = pd.to_numeric(item.get("driver_number"), errors="coerce")
+        if pd.isna(dn_raw):
             continue
-        code = dmap.get(int(dn), str(dn))
-        p = item.get("position")
-        if p is not None and np.isfinite(float(p)):
+        dn = int(dn_raw)
+        code = dmap.get(dn, str(dn))
+        pts = pd.to_numeric(item.get("points"), errors="coerce")
+        pts_map[code] = float(pts) if pd.notna(pts) else 0.0
+
+        p = pd.to_numeric(item.get("position"), errors="coerce")
+        if pd.notna(p) and np.isfinite(float(p)):
             pos_map[code] = float(p)
             max_p = max(max_p, int(p))
         else:
-            missing.append(code)
-    for off, code in enumerate(missing, start=1):
+            dnf = bool(item.get("dnf", False))
+            dns = bool(item.get("dns", False))
+            dsq = bool(item.get("dsq", False))
+            prio = 2 if dsq else (1 if dns else 0)
+            laps_done = pd.to_numeric(item.get("number_of_laps"), errors="coerce")
+            nl = float(laps_done) if pd.notna(laps_done) else 0.0
+            missing.append((prio, -nl, dn))
+
+    missing.sort()
+    for off, (_, _, dn) in enumerate(missing, start=1):
+        code = dmap.get(dn, str(dn))
         pos_map[code] = float(max_p + off)
-    return pos_map
+    return pos_map, pts_map
+
+
+def _parse_qualifying_targets(
+    q_res_raw: list[dict[str, Any]],
+    q_dmap: dict[int, str],
+    driver_team_map: dict[str, str],
+) -> pd.DataFrame:
+    q_t_rows: list[dict[str, Any]] = []
+    for item in q_res_raw:
+        dn_raw = pd.to_numeric(item.get("driver_number"), errors="coerce")
+        if pd.isna(dn_raw):
+            continue
+        dn = int(dn_raw)
+        code = q_dmap.get(dn, str(dn))
+        dur = item.get("duration")
+        best_q = np.nan
+        if isinstance(dur, list):
+            vt = [float(x) for x in dur if x is not None and np.isfinite(float(x)) and float(x) > 0]
+            if vt:
+                best_q = min(vt)
+        elif dur is not None and np.isfinite(float(dur)):
+            best_q = float(dur)
+        pos = pd.to_numeric(item.get("position"), errors="coerce")
+        q_t_rows.append(
+            {
+                "Driver": code,
+                "DriverNumber_q": dn,
+                "Team_q": driver_team_map.get(code, ""),
+                "quali_position": float(pos) if pd.notna(pos) else np.nan,
+                "quali_best_time": best_q,
+                "quali_no_time_flag": bool(pd.isna(best_q)),
+                "_q_dsq": bool(item.get("dsq", False)),
+            }
+        )
+    q_tdf = pd.DataFrame(q_t_rows)
+    if len(q_tdf) == 0:
+        return q_tdf
+    q_tdf = q_tdf.drop_duplicates("Driver", keep="first").reset_index(drop=True)
+    if q_tdf["quali_best_time"].notna().any():
+        med_q = float(q_tdf["quali_best_time"].median())
+        q_tdf["quali_time_delta"] = q_tdf["quali_best_time"] - med_q
+        q_tdf["quali_pct_delta"] = 100.0 * (q_tdf["quali_best_time"] - med_q) / med_q
+    else:
+        q_tdf["quali_time_delta"] = np.nan
+        q_tdf["quali_pct_delta"] = np.nan
+    return q_tdf
+
+
+def _parse_race_targets(
+    r_res_raw: list[dict[str, Any]],
+    r_dmap: dict[int, str],
+    driver_team_map: dict[str, str],
+) -> pd.DataFrame:
+    r_t_rows: list[dict[str, Any]] = []
+    for item in r_res_raw:
+        dn_raw = pd.to_numeric(item.get("driver_number"), errors="coerce")
+        if pd.isna(dn_raw):
+            continue
+        dn = int(dn_raw)
+        code = r_dmap.get(dn, str(dn))
+        pos = pd.to_numeric(item.get("position"), errors="coerce")
+        pts = pd.to_numeric(item.get("points"), errors="coerce")
+        dnf = bool(item.get("dnf", False))
+        dns = bool(item.get("dns", False))
+        dsq = bool(item.get("dsq", False))
+        laps_done = pd.to_numeric(item.get("number_of_laps"), errors="coerce")
+        n_laps = float(laps_done) if pd.notna(laps_done) else 0.0
+        status = "DNF" if dnf else ("DNS" if dns else ("DSQ" if dsq else "Finished"))
+        classified = bool(pd.notna(pos) and not dnf and not dns and not dsq)
+        r_t_rows.append(
+            {
+                "Driver": code,
+                "DriverNumber_r": dn,
+                "Team_r": driver_team_map.get(code, ""),
+                "race_position": float(pos) if pd.notna(pos) else np.nan,
+                "race_points": float(pts) if pd.notna(pts) else 0.0,
+                "race_status": status,
+                "race_classified": classified,
+                "_r_laps": n_laps,
+                "_r_prio": 2 if dsq else (1 if dns else 0),
+                "_r_dn": dn,
+            }
+        )
+    r_tdf = pd.DataFrame(r_t_rows)
+    if len(r_tdf) == 0:
+        return r_tdf
+    r_tdf = r_tdf.drop_duplicates("Driver", keep="first").reset_index(drop=True)
+
+    if r_tdf["race_position"].isna().any():
+        max_p = int(r_tdf["race_position"].max(skipna=True)) if r_tdf["race_position"].notna().any() else 0
+        na_rows = r_tdf[r_tdf["race_position"].isna()].sort_values(
+            by=["_r_prio", "_r_laps", "_r_dn"],
+            ascending=[True, False, True],
+        )
+        for off, idx in enumerate(na_rows.index, start=1):
+            r_tdf.loc[idx, "race_position"] = float(max_p + off)
+
+    return r_tdf.drop(columns=["_r_laps", "_r_prio", "_r_dn"], errors="ignore")
 
 
 def build_openf1_season(client: OpenF1Client, year: int) -> pd.DataFrame:
@@ -222,14 +257,35 @@ def build_openf1_season(client: OpenF1Client, year: int) -> pd.DataFrame:
         return pd.DataFrame()
 
     sessions = sessions.copy()
+    if "is_cancelled" in sessions.columns:
+        canc = sessions["is_cancelled"].astype("boolean").fillna(False).to_numpy(dtype=bool)
+        sessions = sessions[~canc].copy()
     sessions["ts_start"] = pd.to_datetime(sessions.get("date_start"), utc=True, errors="coerce")
-    all_rows: list[pd.DataFrame] = []
 
-    for mkey, mgrp in sessions.groupby("meeting_key", sort=False):
-        mgrp = mgrp.sort_values("ts_start")
+    # Sort meetings chronologically by Race timestamp (for deterministic calendar_round / round_num)
+    race_rows = sessions[sessions["session_name"].astype(str) == "Race"].sort_values("ts_start")
+    meeting_cal_round: dict[Any, int] = {}
+    for cal_idx, (_, rrow) in enumerate(race_rows.iterrows(), start=1):
+        mk = rrow.get("meeting_key")
+        if mk not in meeting_cal_round:
+            meeting_cal_round[mk] = cal_idx
+
+    meeting_order = sorted(
+        sessions["meeting_key"].dropna().unique(),
+        key=lambda mk: (
+            sessions.loc[sessions["meeting_key"] == mk, "ts_start"].min(),
+            meeting_cal_round.get(mk, 999),
+        ),
+    )
+
+    all_rows: list[pd.DataFrame] = []
+    completed_round_num = 0
+
+    for mkey in meeting_order:
+        mgrp = sessions[sessions["meeting_key"] == mkey].sort_values("ts_start")
         snames = set(mgrp["session_name"].astype(str))
         if "Qualifying" not in snames or "Race" not in snames:
-            continue  # skip pre-season testing or incomplete future events
+            continue
 
         q_row = mgrp[mgrp["session_name"] == "Qualifying"].iloc[-1]
         r_row = mgrp[mgrp["session_name"] == "Race"].iloc[-1]
@@ -239,15 +295,16 @@ def build_openf1_season(client: OpenF1Client, year: int) -> pd.DataFrame:
         r_ts = r_row["ts_start"]
 
         circuit_short = str(q_row.get("circuit_short_name") or q_row.get("location") or mkey)
-        ckey = _slug_circuit(circuit_short)
-        country = str(q_row.get("country_name", circuit_short))
+        country = str(q_row.get("country_name") or circuit_short)
         event_name = f"{country} Grand Prix"
+        ckey = canonicalize_circuit_key(circuit_short, event_name)
         is_sprint = "Sprint" in snames
         wk_fmt = "sprint" if is_sprint else "standard"
+        race_date = r_ts.strftime("%Y-%m-%d") if pd.notna(r_ts) else None
 
-        # Fetch targets first; skip future 2026 races that haven't happened yet (no race result!)
         try:
             q_drivers = client.get_drivers(q_key)
+            r_drivers = client.get_drivers(r_key)
             q_res_raw = client._get("session_result", {"session_key": q_key})
             r_res_raw = client._get("session_result", {"session_key": r_key})
         except OpenF1Error as exc:
@@ -257,80 +314,11 @@ def build_openf1_season(client: OpenF1Client, year: int) -> pd.DataFrame:
             logger.info("Skipping %s %s (no completed Q/R results yet)", year, event_name)
             continue
 
-        # Target tables
-        q_targets = client.fetch_qualifying_targets(year, circuit_short) if False else None
-        # Build targets directly from session_key so duplicate circuit names in same country never collide
-        q_dmap = {
-            int(r["driver_number"]): (str(r.get("name_acronym", r["driver_number"])), str(r.get("team_name", "")))
-            for _, r in q_drivers.iterrows()
-            if pd.notna(r.get("driver_number"))
-        }
-        q_t_rows = []
-        for item in q_res_raw:
-            dn = int(item["driver_number"])
-            code, tm = q_dmap.get(dn, (str(dn), ""))
-            dur = item.get("duration")
-            best_q = np.nan
-            if isinstance(dur, list):
-                vt = [float(x) for x in dur if x is not None and np.isfinite(float(x)) and float(x) > 0]
-                if vt:
-                    best_q = min(vt)
-            elif dur is not None and np.isfinite(float(dur)):
-                best_q = float(dur)
-            q_t_rows.append(
-                {
-                    "Driver": code,
-                    "Team": tm,
-                    "quali_position": pd.to_numeric(item.get("position"), errors="coerce"),
-                    "quali_best_time": best_q,
-                }
-            )
-        q_tdf = pd.DataFrame(q_t_rows)
-        if len(q_tdf) == 0:
-            continue
-        if q_tdf["quali_best_time"].notna().any():
-            med_q = float(q_tdf["quali_best_time"].median())
-            q_tdf["quali_time_delta"] = q_tdf["quali_best_time"] - med_q
-        else:
-            q_tdf["quali_time_delta"] = np.nan
-
-        r_drivers = client.get_drivers(r_key)
-        r_dmap = {
-            int(r["driver_number"]): str(r.get("name_acronym", r["driver_number"]))
-            for _, r in r_drivers.iterrows()
-            if pd.notna(r.get("driver_number"))
-        }
-        r_t_rows = []
-        for item in r_res_raw:
-            dn = int(item["driver_number"])
-            code = r_dmap.get(dn, str(dn))
-            pos = pd.to_numeric(item.get("position"), errors="coerce")
-            dnf = bool(item.get("dnf", False))
-            dns = bool(item.get("dns", False))
-            dsq = bool(item.get("dsq", False))
-            r_t_rows.append(
-                {
-                    "Driver": code,
-                    "race_position": pos,
-                    "race_status": "DNF" if dnf else ("DNS" if dns else ("DSQ" if dsq else "Finished")),
-                }
-            )
-        r_tdf = pd.DataFrame(r_t_rows)
-        if len(r_tdf) > 0 and r_tdf["race_position"].isna().any():
-            max_p = int(r_tdf["race_position"].max(skipna=True)) if r_tdf["race_position"].notna().any() else 0
-            for off, idx in enumerate(r_tdf[r_tdf["race_position"].isna()].index, start=1):
-                r_tdf.loc[idx, "race_position"] = float(max_p + off)
-
-        # Gather all pre-Race input sessions (FP1/FP2/FP3 + Sprint Quali/Shootout + Sprint Race)
-        pre_quali_frames: list[pd.DataFrame] = []
-        pre_race_frames: list[pd.DataFrame] = []
-        sessions_used: list[str] = []
-        sq_pos_map: dict[str, float] = {}
-        sr_pos_map: dict[str, float] = {}
-        sq_pace_map: dict[str, float] = {}
-        sr_lr_map: dict[str, float] = {}
-        sr_deg_map: dict[str, float] = {}
-        sr_cons_map: dict[str, float] = {}
+        # Coalesce driver number -> acronym and acronym -> Team across R, Q, and FP sessions
+        dnum_to_code: dict[int, str] = {}
+        driver_team_map: dict[str, str] = {}
+        r_dmap = _build_driver_lookup(r_drivers, dnum_to_code, driver_team_map)
+        q_dmap = _build_driver_lookup(q_drivers, dnum_to_code, driver_team_map)
 
         code_map = {
             "Practice 1": "FP1",
@@ -340,6 +328,14 @@ def build_openf1_season(client: OpenF1Client, year: int) -> pd.DataFrame:
             "Sprint Shootout": "SQ",
             "Sprint": "S",
         }
+
+        raw_laps_by_code: dict[str, pd.DataFrame] = {}
+        session_drivers_by_code: dict[str, pd.DataFrame] = {}
+        before_q_flags: dict[str, bool] = {}
+        sessions_used: list[str] = []
+        sq_pos_map: dict[str, float] = {}
+        sr_pos_map: dict[str, float] = {}
+        sr_pts_map: dict[str, float] = {}
 
         for _, srow in mgrp.iterrows():
             sname = str(srow["session_name"])
@@ -355,85 +351,258 @@ def build_openf1_season(client: OpenF1Client, year: int) -> pd.DataFrame:
             try:
                 s_drv = client.get_drivers(sk)
                 s_laps = client.get_laps(sk)
-                s_stints = client.get_stints(sk)
             except OpenF1Error:
                 continue
-            stats = _extract_session_driver_stats(s_laps, s_stints, s_drv, is_sprint_race=(scode == "S"))
-            if len(stats) == 0:
+            try:
+                s_stints = client.get_stints(sk)
+            except OpenF1Error:
+                s_stints = pd.DataFrame()
+
+            _build_driver_lookup(s_drv, dnum_to_code, driver_team_map)
+            norm_laps = OpenF1Client.normalize_openf1_laps(s_laps, s_stints, s_drv)
+            if len(norm_laps) == 0:
                 continue
+
+            raw_laps_by_code[scode] = norm_laps
+            session_drivers_by_code[scode] = s_drv
+            before_q_flags[scode] = bool(before_q)
             sessions_used.append(scode)
-            pre_race_frames.append(stats)
-            if before_q:
-                pre_quali_frames.append(stats)
 
             if scode == "SQ":
-                sq_pos_map = _fetch_session_result_pos(client, sk, s_drv)
-                for _, sr in stats.iterrows():
-                    if pd.notna(sr.get("quali_pace_delta")):
-                        sq_pace_map[str(sr["Driver"])] = float(sr["quali_pace_delta"])
+                sq_pos_map, _ = _fetch_sprint_session_results(client, sk, s_drv)
             elif scode == "S":
-                sr_pos_map = _fetch_session_result_pos(client, sk, s_drv)
-                for _, sr in stats.iterrows():
-                    drv = str(sr["Driver"])
-                    if pd.notna(sr.get("long_run_pace_delta")):
-                        sr_lr_map[drv] = float(sr["long_run_pace_delta"])
-                    if pd.notna(sr.get("tire_deg_slope_delta")):
-                        sr_deg_map[drv] = float(sr["tire_deg_slope_delta"])
-                    if pd.notna(sr.get("long_run_consistency_delta")):
-                        sr_cons_map[drv] = float(sr["long_run_consistency_delta"])
+                sr_pos_map, sr_pts_map = _fetch_sprint_session_results(client, sk, s_drv)
 
-        if not pre_race_frames:
+        if not raw_laps_by_code:
             continue
 
-        # Aggregate pre-Quali features (strictly zero leakage!) & pre-Race features (including Sprint Race!)
-        pq_cat = pd.concat(pre_quali_frames if pre_quali_frames else pre_race_frames, ignore_index=True)
-        pr_cat = pd.concat(pre_race_frames, ignore_index=True)
+        # Detect FP1-only rookie testers against all subsequent weekend drivers (FP2/FP3/SQ/S/Q/R)
+        rookies: set[str] = set()
+        if "FP1" in raw_laps_by_code:
+            other_drivers: set[str] = set(r_dmap.values()) | set(q_dmap.values())
+            for sc, ldf in raw_laps_by_code.items():
+                if sc != "FP1" and "Driver" in ldf.columns:
+                    other_drivers.update(str(d).strip() for d in ldf["Driver"].dropna() if _is_valid_str(d))
+            rookies = detect_rookie_fp1_drivers(raw_laps_by_code["FP1"], other_drivers)
 
-        mean_cols = [
+        # Unified Phase 2 pipeline: extract_stint_features -> rookie guard -> normalize_session_deltas
+        norm_sessions: dict[str, pd.DataFrame] = {}
+        for scode, norm_laps in raw_laps_by_code.items():
+            stint_df = extract_stint_features(
+                norm_laps,
+                year=year,
+                is_sprint_race=(scode == "S"),
+            )
+            if len(stint_df) == 0:
+                continue
+            if scode == "FP1" and rookies:
+                filtered = stint_df[~stint_df["Driver"].isin(rookies)].copy()
+                if len(filtered) > 0:
+                    stint_df = filtered
+            norm_df = normalize_session_deltas(stint_df)
+            if len(norm_df) > 0:
+                norm_sessions[scode] = norm_df
+
+        if not norm_sessions:
+            continue
+
+        # Separate pre-Quali vs pre-Race sessions (Conflict #7 fix: NEVER fallback SQ/S into year <= 2023 Q!)
+        pre_quali_norm = {c: df for c, df in norm_sessions.items() if before_q_flags.get(c, False)}
+        pre_race_norm = norm_sessions
+
+        if is_sprint and int(year) <= 2023:
+            pq_agg = (
+                aggregate_session_features(
+                    pre_quali_norm,
+                    circuit_key=ckey,
+                    year=year,
+                    is_sprint=True,
+                    stage="pre_quali",
+                )
+                if pre_quali_norm
+                else pd.DataFrame(columns=["Driver"])
+            )
+            pr_agg = aggregate_session_features(
+                pre_race_norm,
+                circuit_key=ckey,
+                year=year,
+                is_sprint=True,
+                stage="gp",
+            )
+        else:
+            pq_source = pre_quali_norm if pre_quali_norm else pre_race_norm
+            pq_agg = aggregate_session_features(
+                pq_source,
+                circuit_key=ckey,
+                year=year,
+                is_sprint=is_sprint,
+                stage="gp",
+            )
+            pr_agg = aggregate_session_features(
+                pre_race_norm,
+                circuit_key=ckey,
+                year=year,
+                is_sprint=is_sprint,
+                stage="gp",
+            )
+
+        q_tdf = _parse_qualifying_targets(q_res_raw, q_dmap, driver_team_map)
+        r_tdf = _parse_race_targets(r_res_raw, r_dmap, driver_team_map)
+        if len(q_tdf) == 0 or len(r_tdf) == 0:
+            continue
+
+        wk = q_tdf.merge(r_tdf, on="Driver", how="outer")
+
+        # Coalesce Team across Q -> R -> FP sessions so SAR/BOR/SAI/STR/VER never have Team=NaN
+        t_q = wk["Team_q"].where(wk["Team_q"].map(_is_valid_str))
+        t_r = wk["Team_r"].where(wk["Team_r"].map(_is_valid_str))
+        t_fp = wk["Driver"].map(driver_team_map)
+        wk["Team"] = t_q.combine_first(t_r).combine_first(t_fp).fillna("")
+
+        # Merge Starting Grid (prefer cached session_key directly to avoid uncached 404s; never Sprint grid)
+        try:
+            r_sg_cached = client._cache_path("starting_grid", {"session_key": int(r_key)}, None).exists()
+            q_sg_cached = client._cache_path("starting_grid", {"session_key": int(q_key)}, None).exists()
+            if q_sg_cached and not r_sg_cached:
+                grid_df = client.fetch_starting_grid(
+                    year,
+                    circuit_short,
+                    quali_session_key=q_key,
+                )
+            else:
+                grid_df = client.fetch_starting_grid(
+                    year,
+                    circuit_short,
+                    race_session_key=r_key,
+                    quali_session_key=q_key,
+                    meeting_key=int(mkey),
+                )
+        except OpenF1Error:
+            grid_df = pd.DataFrame(columns=["driver_number", "grid_position", "lap_duration"])
+
+        if len(grid_df) > 0:
+            grid_work = grid_df.copy()
+            grid_work["dn_int"] = pd.to_numeric(grid_work["driver_number"], errors="coerce")
+            grid_work = grid_work.dropna(subset=["dn_int"]).copy()
+            grid_work["Driver"] = grid_work["dn_int"].astype(int).map(lambda dn: dnum_to_code.get(dn, str(dn)))
+            grid_map = (
+                grid_work.drop_duplicates("Driver")
+                .set_index("Driver")["grid_position"]
+                .to_dict()
+            )
+            wk["grid_position"] = pd.to_numeric(wk["Driver"].map(grid_map), errors="coerce")
+        else:
+            wk["grid_position"] = np.nan
+
+        # Ensure quali_no_time_flag & tail quali_position for Q1 non-qualifiers / missed-Q entrants
+        wk["quali_no_time_flag"] = wk["quali_best_time"].isna().astype(bool)
+        if wk["quali_position"].isna().any():
+            max_q = int(wk["quali_position"].max(skipna=True)) if wk["quali_position"].notna().any() else 0
+            wk["_q_dsq_ord"] = wk["_q_dsq"].fillna(False).astype(bool)
+            na_q = wk[wk["quali_position"].isna()].sort_values(
+                by=["_q_dsq_ord", "quali_best_time", "grid_position", "Driver"],
+                ascending=[True, True, True, True],
+                na_position="last",
+            )
+            for off, idx in enumerate(na_q.index, start=1):
+                wk.loc[idx, "quali_position"] = float(max_q + off)
+
+        # Pit-lane start detection (started race but missing from starting_grid or grid_position == 0)
+        driver_started = wk["race_status"].fillna("Finished") != "DNS"
+        has_valid_grid = len(grid_df) > 0 and grid_df["grid_position"].notna().any()
+        if has_valid_grid:
+            wk["pit_lane_start_flag"] = (
+                driver_started & (wk["grid_position"].isna() | (wk["grid_position"] == 0.0))
+            ).astype(bool)
+            pos_grid = wk.loc[wk["grid_position"] > 0, "grid_position"]
+            max_grid = float(pos_grid.max()) if len(pos_grid) > 0 else float(driver_started.sum())
+            if wk["pit_lane_start_flag"].any():
+                wk.loc[wk["pit_lane_start_flag"], "grid_position"] = max_grid + 1.0
+            wk.loc[(~driver_started) & (wk["grid_position"] == 0.0), "grid_position"] = np.nan
+        else:
+            wk["pit_lane_start_flag"] = False
+
+        wk["grid_penalty_delta"] = wk["grid_position"] - wk["quali_position"]
+        wk["race_date"] = race_date
+
+        wk = wk.drop(
+            columns=["DriverNumber_q", "DriverNumber_r", "Team_q", "Team_r", "_q_dsq", "_q_dsq_ord"],
+            errors="ignore",
+        )
+
+        # Merge pre-Quali & pre-Race practice features cleanly
+        quali_feat_cols = [
             "quali_pace_delta",
             "best_lap_delta",
             "theoretical_best_delta",
+            "ideal_lap_gap_delta",
             "s1_delta",
             "s2_delta",
             "s3_delta",
             "speed_trap_delta",
+            "n_sessions_used",
         ]
-        pq_agg = pq_cat.groupby("Driver", as_index=False)[mean_cols].mean()
-        pr_lr = pr_cat.groupby("Driver", as_index=False)[
-            ["long_run_pace_delta", "tire_deg_slope_delta", "long_run_consistency_delta"]
-        ].mean()
-        pr_laps = pr_cat.groupby("Driver", as_index=False)[["n_laps", "n_lr_laps"]].sum().rename(
-            columns={"n_laps": "total_fp_laps", "n_lr_laps": "total_long_run_laps"}
-        )
+        pq_keep = ["Driver"] + [c for c in quali_feat_cols if c in pq_agg.columns]
+        if len(pq_agg) > 0 and len(pq_keep) > 1:
+            wk = wk.merge(pq_agg[pq_keep], on="Driver", how="left")
+        else:
+            for c in quali_feat_cols:
+                wk[c] = np.nan
 
-        wk = (
-            q_tdf.merge(r_tdf, on="Driver", how="outer")
-            .merge(pq_agg, on="Driver", how="left")
-            .merge(pr_lr, on="Driver", how="left")
-            .merge(pr_laps, on="Driver", how="left")
-        )
-        # Prefer genuine Sprint Race competitive long-run / deg metrics when available!
-        if sr_lr_map:
+        race_feat_cols = [
+            "long_run_pace_delta",
+            "tire_deg_slope_delta",
+            "long_run_consistency_delta",
+            "total_fp_laps",
+            "total_long_run_laps",
+        ]
+        pr_keep = ["Driver"] + [c for c in race_feat_cols if c in pr_agg.columns]
+        if len(pr_agg) > 0 and len(pr_keep) > 1:
+            wk = wk.merge(pr_agg[pr_keep], on="Driver", how="left")
+        else:
+            for c in race_feat_cols:
+                wk[c] = np.nan
+
+        # Sprint targets & Sprint Race competitive long-run overrides
+        if is_sprint:
             wk["sprint_race_pos"] = wk["Driver"].map(sr_pos_map)
             wk["sprint_quali_pos"] = wk["Driver"].map(sq_pos_map)
-            wk["sprint_quali_pace_delta"] = wk["Driver"].map(sq_pace_map)
-            wk["long_run_pace_delta"] = wk["Driver"].map(sr_lr_map).combine_first(wk["long_run_pace_delta"])
-            wk["tire_deg_slope_delta"] = wk["Driver"].map(sr_deg_map).combine_first(wk["tire_deg_slope_delta"])
-            wk["long_run_consistency_delta"] = wk["Driver"].map(sr_cons_map).combine_first(wk["long_run_consistency_delta"])
+            wk["sprint_points"] = wk["Driver"].map(sr_pts_map).fillna(0.0) if sr_pts_map else 0.0
+            if "SQ" in norm_sessions and "quali_pace_delta" in norm_sessions["SQ"].columns:
+                sq_pace_map = (
+                    norm_sessions["SQ"].drop_duplicates("Driver").set_index("Driver")["quali_pace_delta"].to_dict()
+                )
+                wk["sprint_quali_pace_delta"] = wk["Driver"].map(sq_pace_map)
+            else:
+                wk["sprint_quali_pace_delta"] = np.nan
+
+            if "S" in norm_sessions:
+                s_idx = norm_sessions["S"].drop_duplicates("Driver").set_index("Driver")
+                for col in ("long_run_pace_delta", "tire_deg_slope_delta", "long_run_consistency_delta"):
+                    if col in s_idx.columns:
+                        wk[col] = wk["Driver"].map(s_idx[col]).combine_first(wk[col])
         else:
             wk["sprint_race_pos"] = np.nan
             wk["sprint_quali_pos"] = np.nan
             wk["sprint_quali_pace_delta"] = np.nan
+            wk["sprint_points"] = 0.0
 
+        completed_round_num += 1
+        cal_rnd = meeting_cal_round.get(mkey, completed_round_num)
         wk["year"] = int(year)
+        wk["round_number"] = int(cal_rnd)
+        wk["calendar_round"] = int(cal_rnd)
+        wk["round_num"] = int(completed_round_num)
         wk["circuit_key"] = ckey
         wk["event_name"] = event_name
         wk["weekend_format"] = wk_fmt
         wk["sessions_used"] = ",".join(sessions_used)
+
         all_rows.append(wk)
         logger.info(
-            "  [%d] %-24s (%-8s) sessions=%-18s drivers=%d",
+            "  [%d] R%02d %-24s (%-8s) sessions=%-18s drivers=%d",
             year,
+            cal_rnd,
             event_name,
             wk_fmt,
             ",".join(sessions_used),
@@ -443,6 +612,160 @@ def build_openf1_season(client: OpenF1Client, year: int) -> pd.DataFrame:
     return pd.concat(all_rows, ignore_index=True) if all_rows else pd.DataFrame()
 
 
+def _load_or_rebuild_2022_fastf1(existing_weekend_path: Path) -> pd.DataFrame:
+    """Rebuild 2022 FastF1 rows from local cache using Phase 2 feature extraction."""
+    cache_2022 = PATHS.cache_dir / "2022"
+    if cache_2022.exists():
+        try:
+            logger.info("Rebuilding 2022 FastF1 rows from offline cache %s...", cache_2022)
+            fastf1.Cache.offline_mode(True)
+            loader = FastF1Loader(PATHS.cache_dir)
+            tmp_2022 = PATHS.processed_dir / "f1_fastf1_2022.parquet"
+            df_2022 = build_multi_weekend_dataset(
+                loader,
+                [(2022, ev) for ev in _2022_FASTF1_EVENTS],
+                output_path=tmp_2022,
+                use_cache_file=False,
+            )
+            if tmp_2022.exists():
+                tmp_2022.unlink()
+            if len(df_2022) > 0:
+                df_2022["circuit_key"] = df_2022["circuit_key"].astype(str).map(canonicalize_circuit_key)
+                df_2022["calendar_round"] = df_2022["circuit_key"].map(DEFAULT_2022_CALENDAR_ROUNDS).fillna(
+                    pd.to_numeric(df_2022.get("round_number"), errors="coerce")
+                )
+                df_2022["round_num"] = df_2022["circuit_key"].map(DEFAULT_2022_ROUND_NUMS).fillna(
+                    pd.to_numeric(df_2022.get("round_num"), errors="coerce")
+                )
+                logger.info("Rebuilt %d 2022 FastF1 rows across %d circuits.", len(df_2022), df_2022["circuit_key"].nunique())
+                return df_2022
+        except Exception as exc:
+            logger.warning("Offline 2022 FastF1 rebuild failed (%s); falling back to existing 2022 rows.", exc)
+        finally:
+            try:
+                fastf1.Cache.offline_mode(False)
+            except Exception:
+                pass
+
+    if existing_weekend_path.exists():
+        prev = pd.read_parquet(existing_weekend_path)
+        prev_2022 = prev[prev["year"] == 2022].copy()
+        if len(prev_2022) > 0:
+            prev_2022["circuit_key"] = prev_2022["circuit_key"].astype(str).map(canonicalize_circuit_key)
+            return prev_2022
+    return pd.DataFrame()
+
+
+def _merge_cached_corner_speeds(combined: pd.DataFrame, corner_speeds_path: Path) -> pd.DataFrame:
+    """Merge cached OpenF1 corner speeds onto 2023+ rows without overwriting 2022 FastF1 values."""
+    if not corner_speeds_path.exists() or len(combined) == 0:
+        return combined
+    cs_df = pd.read_parquet(corner_speeds_path)
+    avail_cs = [c for c in _CORNER_SPEED_COLS if c in cs_df.columns]
+    if not avail_cs or not {"year", "circuit_key", "Driver"}.issubset(cs_df.columns):
+        return combined
+
+    cs_clean = cs_df[["year", "circuit_key", "Driver"] + avail_cs].copy()
+    cs_clean["year"] = pd.to_numeric(cs_clean["year"], errors="coerce")
+    cs_clean = cs_clean.dropna(subset=["year"]).copy()
+    cs_clean["year"] = cs_clean["year"].astype(int)
+    cs_clean = cs_clean[cs_clean["year"] >= 2023].copy()
+    if len(cs_clean) == 0:
+        return combined
+
+    cs_clean["circuit_key"] = cs_clean["circuit_key"].astype(str).map(canonicalize_circuit_key)
+    cs_clean["Driver"] = cs_clean["Driver"].astype(str)
+    cs_clean = cs_clean.drop_duplicates(subset=["year", "circuit_key", "Driver"])
+
+    out = combined.copy()
+    out["year"] = pd.to_numeric(out["year"], errors="coerce").astype(int)
+    out["circuit_key"] = out["circuit_key"].astype(str).map(canonicalize_circuit_key)
+    out["Driver"] = out["Driver"].astype(str)
+
+    rename_cs = {c: f"{c}__of1cs" for c in avail_cs}
+    out = out.merge(
+        cs_clean.rename(columns=rename_cs),
+        on=["year", "circuit_key", "Driver"],
+        how="left",
+    )
+    is_openf1_era = out["year"] >= 2023
+    for col in avail_cs:
+        src_col = f"{col}__of1cs"
+        if col not in out.columns:
+            out[col] = np.nan
+        # Fill 2023+ nulls only; never touch 2022 FastF1 values
+        filled = out.loc[is_openf1_era, col].combine_first(out.loc[is_openf1_era, src_col])
+        out.loc[is_openf1_era, col] = filled
+    return out.drop(columns=list(rename_cs.values()))
+
+
+def _attach_causal_circuit_fingerprints(
+    combined: pd.DataFrame,
+    openf1_cache_dir: Path,
+) -> pd.DataFrame:
+    """Chronologically forward-fill 2022 FastF1 fingerprints and fill unseen circuits from cached maps."""
+    out = combined.sort_values(["year", "round_num", "circuit_key", "Driver"]).reset_index(drop=True)
+    for col in _TRACK_FP_COLS:
+        if col in out.columns:
+            out[col] = out.groupby("circuit_key", sort=False)[col].ffill()
+
+    # For circuits never run in 2022 FastF1, fill remaining nulls from cached OpenF1 circuit_map_v1 JSONs
+    cached_fps: dict[str, dict[str, float]] = {}
+    if openf1_cache_dir.exists():
+        for p in sorted(openf1_cache_dir.glob("circuit_map_v1_*.json")):
+            try:
+                payload = json.loads(p.read_text(encoding="utf-8"))
+                fp = payload.get("fingerprint") or {}
+                raw_ck = payload.get("circuitKey") or p.stem.replace("circuit_map_v1_", "")
+                ck = canonicalize_circuit_key(str(raw_ck))
+                if isinstance(fp, dict):
+                    cached_fps[ck] = {k: float(v) for k, v in fp.items() if k in _TRACK_FP_COLS and v is not None}
+            except Exception:
+                continue
+
+    if cached_fps:
+        for col in _TRACK_FP_COLS:
+            fp_map = {ck: vals[col] for ck, vals in cached_fps.items() if col in vals}
+            if fp_map:
+                mapped = out["circuit_key"].map(fp_map)
+                if col in out.columns:
+                    out[col] = out[col].combine_first(mapped)
+                else:
+                    out[col] = mapped
+    return out
+
+
+def merge_and_save_weekend_dataset(
+    openf1_df: pd.DataFrame,
+    *,
+    weekend_out_path: Path,
+    corner_speeds_path: Path,
+    openf1_cache_dir: Path,
+) -> pd.DataFrame:
+    """Merge 2022 FastF1 + 2023-2026 OpenF1 + corner speeds + hierarchical priors."""
+    df_2022 = _load_or_rebuild_2022_fastf1(weekend_out_path)
+    frames = [f for f in (df_2022, openf1_df) if len(f) > 0]
+    if not frames:
+        return pd.DataFrame()
+
+    combined = pd.concat(frames, ignore_index=True, sort=False)
+    combined["circuit_key"] = combined["circuit_key"].astype(str).map(canonicalize_circuit_key)
+    combined = combined.drop_duplicates(subset=["year", "circuit_key", "Driver"], keep="last").reset_index(drop=True)
+
+    # Ensure corner delta columns exist consistently
+    for col in _CORNER_SPEED_COLS:
+        if col not in combined.columns:
+            combined[col] = np.nan
+
+    combined = _merge_cached_corner_speeds(combined, corner_speeds_path)
+    combined = _attach_causal_circuit_fingerprints(combined, openf1_cache_dir)
+    combined = compute_hierarchical_features(combined)
+
+    weekend_out_path.parent.mkdir(parents=True, exist_ok=True)
+    combined.to_parquet(weekend_out_path, index=False)
+    return combined
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build full 2023-2026 OpenF1 Grand Prix dataset")
     parser.add_argument("--years", nargs="+", type=int, default=[2023, 2024, 2025, 2026])
@@ -450,22 +773,39 @@ def main() -> None:
 
     client = OpenF1Client(min_interval=0.55)
     out_path = PATHS.processed_dir / "f1_openf1_2023_2026.parquet"
+    weekend_path = PATHS.processed_dir / "f1_weekend_dataset.parquet"
+    corner_speeds_path = PATHS.processed_dir / "openf1_driver_corner_speeds.parquet"
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     frames: list[pd.DataFrame] = []
     for yr in args.years:
-        logger.info("=== Pulling %d OpenF1 Season ===", yr)
+        logger.info("=== Building %d OpenF1 Season ===", yr)
         sdf = build_openf1_season(client, yr)
         if len(sdf) > 0:
             frames.append(sdf)
-            combined = pd.concat(frames, ignore_index=True)
-            combined.to_parquet(out_path, index=False)
+            combined_of1 = pd.concat(frames, ignore_index=True)
+            combined_of1.to_parquet(out_path, index=False)
             logger.info(
                 "Checkpoint saved: %d rows across %d weekends -> %s",
-                len(combined),
-                combined.groupby(["year", "circuit_key"]).ngroups,
+                len(combined_of1),
+                combined_of1.groupby(["year", "circuit_key"]).ngroups,
                 out_path,
             )
+
+    if frames:
+        full_of1 = pd.concat(frames, ignore_index=True)
+        merged = merge_and_save_weekend_dataset(
+            full_of1,
+            weekend_out_path=weekend_path,
+            corner_speeds_path=corner_speeds_path,
+            openf1_cache_dir=client.cache_dir,
+        )
+        logger.info(
+            "Merged full weekend dataset: %d rows across %d weekends -> %s",
+            len(merged),
+            merged.groupby(["year", "circuit_key"]).ngroups,
+            weekend_path,
+        )
 
 
 if __name__ == "__main__":

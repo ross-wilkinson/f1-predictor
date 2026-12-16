@@ -9,9 +9,11 @@ from f1_predictor.features.dataset import build_multi_weekend_dataset, build_wee
 from f1_predictor.features.hierarchical import (
     CONSTRUCTOR_LINEAGE_ALIASES,
     HIERARCHICAL_COLUMNS,
+    apply_teammate_practice_imputation,
     compute_hierarchical_features,
     compute_weekend_standardized_signals,
     ensure_round_num_column,
+    resolve_constructor_lineage,
 )
 from f1_predictor.features.normalize import (
     aggregate_session_features,
@@ -30,6 +32,8 @@ __all__ = [
     "build_multi_weekend_dataset",
     "CONSTRUCTOR_LINEAGE_ALIASES",
     "HIERARCHICAL_COLUMNS",
+    "resolve_constructor_lineage",
+    "apply_teammate_practice_imputation",
     "ensure_round_num_column",
     "compute_weekend_standardized_signals",
     "compute_hierarchical_features",

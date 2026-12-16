@@ -270,11 +270,25 @@ def _extract_valid_fp_laps(
     return candidates, session_p10
 
 
+def _resolve_quali_start_ts(meeting_sessions: pd.DataFrame) -> pd.Timestamp | None:
+    """Return UTC start timestamp of Main Qualifying in meeting_sessions, if present and valid."""
+    if "session_name" not in meeting_sessions.columns or "date_start" not in meeting_sessions.columns:
+        return None
+    q_hits = meeting_sessions[meeting_sessions["session_name"] == "Qualifying"]
+    if len(q_hits) == 0:
+        return None
+    q_ts = pd.to_datetime(q_hits.iloc[-1].get("date_start"), utc=True, errors="coerce")
+    return q_ts if pd.notna(q_ts) else None
+
+
 def _select_weekend_driver_sessions(
     client: OpenF1Client,
     meeting_sessions: pd.DataFrame,
     target_drivers: set[str] | None,
     session_order: list[tuple[str, str]] | None = None,
+    *,
+    year: int | None = None,
+    enforce_pre_quali: bool = True,
 ) -> dict[str, list[tuple[str, int, list[dict[str, Any]]]]]:
     """Build ordered session fallback chains per driver (default dry FP3 -> FP2 -> FP1; FP1 on Sprint)."""
     fp_order = session_order or [
@@ -282,11 +296,50 @@ def _select_weekend_driver_sessions(
         ("FP2", "Practice 2"),
         ("FP1", "Practice 1"),
     ]
+    eff_year = year
+    if eff_year is None and "year" in meeting_sessions.columns:
+        yr_vals = pd.to_numeric(meeting_sessions["year"], errors="coerce").dropna()
+        if len(yr_vals) > 0:
+            eff_year = int(yr_vals.iloc[0])
+    if eff_year is None and "date_start" in meeting_sessions.columns:
+        ds_vals = pd.to_datetime(meeting_sessions["date_start"], utc=True, errors="coerce").dropna()
+        if len(ds_vals) > 0:
+            eff_year = int(ds_vals.iloc[0].year)
+
+    quali_ts = _resolve_quali_start_ts(meeting_sessions) if enforce_pre_quali else None
+    has_quali_row = (
+        "session_name" in meeting_sessions.columns
+        and len(meeting_sessions[meeting_sessions["session_name"] == "Qualifying"]) > 0
+    )
+
     parsed_sessions: list[tuple[str, int, dict[str, list[dict[str, Any]]], float]] = []
     for scode, sname in fp_order:
+        if enforce_pre_quali and eff_year == 2023 and scode == "SQ":
+            logger.info(
+                "Skipping %s (%s) in 2023: Sprint Shootout/Qualifying occurs after Main Qualifying",
+                scode,
+                sname,
+            )
+            continue
         hit = meeting_sessions[meeting_sessions["session_name"] == sname]
         if len(hit) == 0:
             continue
+        if enforce_pre_quali:
+            if quali_ts is not None:
+                if "date_start" not in hit.columns:
+                    continue
+                sess_ts = pd.to_datetime(hit["date_start"], utc=True, errors="coerce")
+                hit = hit[sess_ts.notna() & (sess_ts < quali_ts)]
+                if len(hit) == 0:
+                    logger.info(
+                        "Skipping %s (%s): session date_start is not strictly before Qualifying (%s)",
+                        scode,
+                        sname,
+                        quali_ts.isoformat(),
+                    )
+                    continue
+            elif has_quali_row and scode == "SQ":
+                continue
         sk = int(hit.iloc[-1]["session_key"])
         try:
             laps_df = client.get_laps(sk)
@@ -791,16 +844,25 @@ def process_weekend(
             }
         return mins, info
 
-    driver_chains = _select_weekend_driver_sessions(client, meeting_sessions, target_drivers)
+    driver_chains = _select_weekend_driver_sessions(
+        client,
+        meeting_sessions,
+        target_drivers,
+        year=year,
+        enforce_pre_quali=True,
+    )
     driver_corner_mins, driver_lap_info = _collect_from_chains(driver_chains) if driver_chains else ({}, {})
 
-    # Last-resort fallback for Sprint weekends whose single FP1 lacks usable OpenF1 telemetry
-    if len(driver_corner_mins) < 3:
+    # Last-resort fallback for 2024+ Sprint weekends whose single FP1 lacks usable OpenF1 telemetry
+    # (never allow SQ fallback in 2023 or whenever session.date_start >= Qualifying.date_start)
+    if len(driver_corner_mins) < 3 and int(year) != 2023:
         sq_chains = _select_weekend_driver_sessions(
             client,
             meeting_sessions,
             target_drivers,
             session_order=[("SQ", "Sprint Qualifying"), ("SQ", "Sprint Shootout")],
+            year=year,
+            enforce_pre_quali=True,
         )
         if sq_chains:
             sq_mins, sq_info = _collect_from_chains(sq_chains)

@@ -8,6 +8,7 @@ from typing import Literal, Sequence
 
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import ElasticNetCV, RidgeCV
 from sklearn.pipeline import Pipeline
@@ -18,9 +19,71 @@ from f1_predictor.config import (
     BASE_RACE_FEATURES,
     POST_QUALI_RACE_FEATURES,
 )
+from f1_predictor.features.hierarchical import apply_teammate_practice_imputation
 
 RegularizerKind = Literal["ridge", "elasticnet"]
 TargetKind = Literal["quali", "race", "race_post_quali"]
+TargetTransform = Literal["raw", "rankit"]
+
+
+def _weekend_group_keys(df: pd.DataFrame) -> pd.Series:
+    """Build per-weekend group keys without relying on caller index uniqueness."""
+    cols = [c for c in ("year", "round_num", "circuit_key") if c in df.columns]
+    if "year" in cols and "round_num" in cols:
+        key_cols = ["year", "round_num"] + (["circuit_key"] if "circuit_key" in cols else [])
+    elif "year" in cols and "circuit_key" in cols:
+        key_cols = ["year", "circuit_key"]
+    elif "circuit_key" in cols:
+        key_cols = ["circuit_key"]
+    else:
+        return pd.Series(0, index=df.index)
+
+    parts = [df[c].astype(str) for c in key_cols]
+    key = parts[0]
+    for p in parts[1:]:
+        key = key + "|" + p
+    return key
+
+
+def compute_rankit_targets(df: pd.DataFrame, target_col: str = "race_position") -> np.ndarray:
+    """Transform within-weekend ranks to Normal-score Rankits `norm.ppf(rank / (N + 1))`.
+
+    Makes 20-car (2022-2025) and 22-car (2026+) race finishing targets scale-invariant.
+    """
+    vals = pd.to_numeric(df[target_col], errors="coerce").to_numpy(dtype=float)
+    out = np.full(len(df), np.nan, dtype=float)
+    if len(df) == 0:
+        return out
+
+    keys = _weekend_group_keys(df).reset_index(drop=True)
+    vals_s = pd.Series(vals)
+    for _, pos_idx in keys.groupby(keys, sort=False).groups.items():
+        idx_arr = np.asarray(list(pos_idx), dtype=int)
+        sub_vals = vals_s.iloc[idx_arr]
+        valid_mask = sub_vals.notna().to_numpy()
+        n_valid = int(valid_mask.sum())
+        if n_valid == 0:
+            continue
+        ranks = sub_vals[valid_mask].rank(method="average").to_numpy(dtype=float)
+        probs = np.clip(ranks / (float(n_valid) + 1.0), 1e-4, 1.0 - 1e-4)
+        out[idx_arr[valid_mask]] = norm.ppf(probs)
+    return out
+
+
+def invert_rankit_predictions(df: pd.DataFrame, z_preds: np.ndarray) -> np.ndarray:
+    """Map predicted Rankit z-scores back to each weekend's `1..N` finishing position scale."""
+    out = np.full(len(df), np.nan, dtype=float)
+    if len(df) == 0:
+        return out
+
+    z_arr = np.asarray(z_preds, dtype=float)
+    keys = _weekend_group_keys(df).reset_index(drop=True)
+    for _, pos_idx in keys.groupby(keys, sort=False).groups.items():
+        idx_arr = np.asarray(list(pos_idx), dtype=int)
+        n_grp = len(idx_arr)
+        scale_n = float(n_grp) if n_grp >= 2 else 20.0
+        out[idx_arr] = (scale_n + 1.0) * norm.cdf(z_arr[idx_arr])
+    return out
 
 
 def _make_pipeline(regularizer: RegularizerKind, random_state: int = 42) -> Pipeline:
@@ -61,6 +124,7 @@ class WithinTrackModel:
         regularizer: RegularizerKind = "ridge",
         feature_cols: Sequence[str] | None = None,
         min_circuit_samples: int = 25,
+        target_transform: TargetTransform = "raw",
         random_state: int = 42,
     ) -> None:
         self.target_kind = target_kind
@@ -75,6 +139,7 @@ class WithinTrackModel:
             self.feature_cols = list(BASE_RACE_FEATURES)
         self.target_col = "quali_time_delta" if target_kind == "quali" else "race_position"
         self.min_circuit_samples = min_circuit_samples
+        self.target_transform = target_transform
         self.random_state = random_state
 
         self.circuit_models_: dict[str, Pipeline] = {}
@@ -88,7 +153,8 @@ class WithinTrackModel:
 
     def fit(self, df: pd.DataFrame) -> "WithinTrackModel":
         """Fit per-circuit models plus a global fallback model."""
-        train = df.dropna(subset=[self.target_col]).copy()
+        work = apply_teammate_practice_imputation(df, self.feature_cols)
+        train = work.dropna(subset=[self.target_col]).copy()
         if len(train) == 0:
             raise ValueError(f"No training rows with non-null target '{self.target_col}'.")
 
@@ -96,10 +162,19 @@ class WithinTrackModel:
         if not self.global_feature_cols_:
             raise ValueError("No valid feature columns present in training data.")
 
+        use_rankit = self.target_transform == "rankit" and self.target_col == "race_position"
+        y_target = (
+            compute_rankit_targets(train, self.target_col)
+            if use_rankit
+            else train[self.target_col].to_numpy(dtype=float)
+        )
+        train["_fit_target"] = y_target
+        train = train.dropna(subset=["_fit_target"]).copy()
+
         self.global_model_ = _make_pipeline(self.regularizer, self.random_state)
         self.global_model_.fit(
             train[self.global_feature_cols_],
-            train[self.target_col].to_numpy(dtype=float),
+            train["_fit_target"].to_numpy(dtype=float),
         )
 
         self.circuit_models_ = {}
@@ -112,7 +187,7 @@ class WithinTrackModel:
                 if not cols:
                     continue
                 pipe = _make_pipeline(self.regularizer, self.random_state)
-                pipe.fit(grp[cols], grp[self.target_col].to_numpy(dtype=float))
+                pipe.fit(grp[cols], grp["_fit_target"].to_numpy(dtype=float))
                 self.circuit_models_[str(ckey)] = pipe
                 self.circuit_feature_cols_[str(ckey)] = cols
 
@@ -123,21 +198,25 @@ class WithinTrackModel:
         if self.global_model_ is None:
             raise RuntimeError("Model must be fitted before calling predict().")
 
-        preds = np.full(len(df), np.nan, dtype=float)
-        if "circuit_key" in df.columns:
-            for ckey, idx in df.groupby("circuit_key").groups.items():
+        work = apply_teammate_practice_imputation(df, self.feature_cols).reset_index(drop=True)
+        preds = np.full(len(work), np.nan, dtype=float)
+        if "circuit_key" in work.columns:
+            for ckey, idx in work.groupby("circuit_key").groups.items():
                 ckey_str = str(ckey)
-                sub = df.loc[idx]
+                sub = work.loc[idx]
                 if ckey_str in self.circuit_models_:
                     cols = self.circuit_feature_cols_[ckey_str]
                     X = sub.reindex(columns=cols)
-                    preds[df.index.get_indexer(idx)] = self.circuit_models_[ckey_str].predict(X)
+                    preds[np.asarray(list(idx), dtype=int)] = self.circuit_models_[ckey_str].predict(X)
                 else:
                     X = sub.reindex(columns=self.global_feature_cols_)
-                    preds[df.index.get_indexer(idx)] = self.global_model_.predict(X)
+                    preds[np.asarray(list(idx), dtype=int)] = self.global_model_.predict(X)
         else:
-            X = df.reindex(columns=self.global_feature_cols_)
+            X = work.reindex(columns=self.global_feature_cols_)
             preds[:] = self.global_model_.predict(X)
+
+        if getattr(self, "target_transform", "raw") == "rankit" and self.target_col == "race_position":
+            preds = invert_rankit_predictions(work, preds)
         return preds
 
     def predict_ranking(self, weekend_df: pd.DataFrame) -> pd.DataFrame:

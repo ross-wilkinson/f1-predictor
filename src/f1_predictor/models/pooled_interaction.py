@@ -18,6 +18,12 @@ from f1_predictor.config import (
     BASE_RACE_FEATURES,
     POST_QUALI_RACE_FEATURES,
 )
+from f1_predictor.features.hierarchical import apply_teammate_practice_imputation
+from f1_predictor.models.within_track import (
+    TargetTransform,
+    compute_rankit_targets,
+    invert_rankit_predictions,
+)
 
 RegularizerKind = Literal["ridge", "elasticnet"]
 TargetKind = Literal["quali", "race", "race_post_quali"]
@@ -45,8 +51,8 @@ INTERACTION_PAIRS_RACE: list[tuple[str, str]] = [
 # Post-Qualifying Sunday Race: starting grid stickiness depends strongly on circuit layout
 # (e.g., Monaco high corners_per_km / slow corners vs. Monza high straight_fraction overtaking).
 INTERACTION_PAIRS_RACE_POST_QUALI: list[tuple[str, str]] = [
-    ("corners_per_km", "quali_position"),
-    ("pct_slow_corners", "quali_position"),
+    ("corners_per_km", "grid_position"),
+    ("pct_slow_corners", "grid_position"),
     ("straight_fraction", "top_speed_delta"),
     ("pct_fast_corners", "tire_deg_slope_delta"),
     ("corners_per_km", "long_run_pace_delta"),
@@ -73,6 +79,7 @@ class PooledInteractionModel:
         regularizer: RegularizerKind = "ridge",
         base_features: Sequence[str] | None = None,
         interaction_pairs: Sequence[tuple[str, str]] | None = None,
+        target_transform: TargetTransform = "raw",
         random_state: int = 42,
     ) -> None:
         self.target_kind = target_kind
@@ -95,25 +102,49 @@ class PooledInteractionModel:
         else:
             self.interaction_pairs = list(INTERACTION_PAIRS_RACE)
         self.target_col = "quali_time_delta" if target_kind == "quali" else "race_position"
+        self.target_transform = target_transform
         self.random_state = random_state
 
         self.pipeline_: Pipeline | None = None
         self.design_cols_: list[str] = []
         self.track_means_: dict[str, float] = {}
 
+    def _resolve_driver_series(
+        self,
+        df: pd.DataFrame,
+        col: str,
+        *,
+        allow_grid_fallback: bool,
+    ) -> pd.Series | None:
+        if col == "grid_position":
+            has_grid = (
+                "grid_position" in df.columns
+                and pd.to_numeric(df["grid_position"], errors="coerce").notna().any()
+            )
+            if has_grid:
+                g = pd.to_numeric(df["grid_position"], errors="coerce")
+                if "quali_position" in df.columns:
+                    return g.combine_first(pd.to_numeric(df["quali_position"], errors="coerce"))
+                return g
+            if allow_grid_fallback and "quali_position" in df.columns:
+                return pd.to_numeric(df["quali_position"], errors="coerce")
+            return None
+
+        if col in df.columns:
+            return pd.to_numeric(df[col], errors="coerce")
+        return None
+
     def _build_design_matrix(self, df: pd.DataFrame, *, fit_mode: bool = False) -> pd.DataFrame:
         mat = pd.DataFrame(index=df.index)
         for col in self.base_features:
-            if col in df.columns:
-                mat[col] = pd.to_numeric(df[col], errors="coerce")
-            else:
-                mat[col] = np.nan
+            s = self._resolve_driver_series(df, col, allow_grid_fallback=not fit_mode)
+            mat[col] = s if s is not None else np.nan
 
         for t_col, d_col in self.interaction_pairs:
             cname = interaction_col_name(t_col, d_col)
-            if t_col in df.columns and d_col in df.columns:
+            d_vals = self._resolve_driver_series(df, d_col, allow_grid_fallback=True)
+            if t_col in df.columns and d_vals is not None:
                 t_vals = pd.to_numeric(df[t_col], errors="coerce")
-                d_vals = pd.to_numeric(df[d_col], errors="coerce")
                 if fit_mode:
                     t_mean = float(t_vals.mean(skipna=True)) if t_vals.notna().any() else 0.0
                     self.track_means_[t_col] = t_mean
@@ -127,9 +158,19 @@ class PooledInteractionModel:
         return mat
 
     def fit(self, df: pd.DataFrame) -> "PooledInteractionModel":
-        train = df.dropna(subset=[self.target_col]).copy()
+        work = apply_teammate_practice_imputation(df, self.base_features)
+        train = work.dropna(subset=[self.target_col]).copy()
         if len(train) == 0:
             raise ValueError(f"No training rows with non-null target '{self.target_col}'.")
+
+        use_rankit = self.target_transform == "rankit" and self.target_col == "race_position"
+        y_target = (
+            compute_rankit_targets(train, self.target_col)
+            if use_rankit
+            else train[self.target_col].to_numpy(dtype=float)
+        )
+        train["_fit_target"] = y_target
+        train = train.dropna(subset=["_fit_target"]).copy()
 
         X = self._build_design_matrix(train, fit_mode=True)
         valid_cols = [c for c in X.columns if X[c].notna().any()]
@@ -158,15 +199,19 @@ class PooledInteractionModel:
                 ("regressor", reg),
             ]
         )
-        self.pipeline_.fit(X[self.design_cols_], train[self.target_col].to_numpy(dtype=float))
+        self.pipeline_.fit(X[self.design_cols_], train["_fit_target"].to_numpy(dtype=float))
         return self
 
     def predict(self, df: pd.DataFrame) -> np.ndarray:
         if self.pipeline_ is None:
             raise RuntimeError("Model must be fitted before calling predict().")
-        X = self._build_design_matrix(df, fit_mode=False)
+        work = apply_teammate_practice_imputation(df, self.base_features)
+        X = self._build_design_matrix(work, fit_mode=False)
         X = X.reindex(columns=self.design_cols_)
-        return self.pipeline_.predict(X)
+        preds = self.pipeline_.predict(X)
+        if getattr(self, "target_transform", "raw") == "rankit" and self.target_col == "race_position":
+            preds = invert_rankit_predictions(work, preds)
+        return preds
 
     def predict_ranking(self, weekend_df: pd.DataFrame) -> pd.DataFrame:
         out = weekend_df[["Driver", "Team"]].copy() if "Team" in weekend_df.columns else weekend_df[["Driver"]].copy()
