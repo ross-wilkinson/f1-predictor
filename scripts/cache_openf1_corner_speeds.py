@@ -66,6 +66,16 @@ OUTPUT_COLUMNS = [
 ]
 
 
+def _safe_pos(val: Any) -> int | None:
+    """Safely parse an OpenF1 integer value (e.g. position), returning None for 'RT'/'DNS'/'DSQ'."""
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return None
+
+
 def _slug_circuit(name: str) -> str:
     """Canonicalize OpenF1 circuit_short_name / location into circuit_key."""
     s = re.sub(r"[^a-z0-9]+", "_", str(name).strip().lower()).strip("_")
@@ -264,9 +274,10 @@ def _select_weekend_driver_sessions(
     client: OpenF1Client,
     meeting_sessions: pd.DataFrame,
     target_drivers: set[str] | None,
+    session_order: list[tuple[str, str]] | None = None,
 ) -> dict[str, list[tuple[str, int, list[dict[str, Any]]]]]:
-    """Build ordered FP session fallback chains per driver (dry FP3 -> FP2 -> FP1; FP1 on Sprint)."""
-    fp_order = [
+    """Build ordered session fallback chains per driver (default dry FP3 -> FP2 -> FP1; FP1 on Sprint)."""
+    fp_order = session_order or [
         ("FP3", "Practice 3"),
         ("FP2", "Practice 2"),
         ("FP1", "Practice 1"),
@@ -546,8 +557,6 @@ def _load_or_fetch_driver_session_lap(
         try:
             cd_rows = _polite_get_raw(client, "car_data", q, max_retries=10)
             stats["api_calls"] += 1
-            loc_rows = _polite_get_raw(client, "location", q, max_retries=10)
-            stats["api_calls"] += 1
         except OpenF1Error as exc:
             logger.warning("OpenF1 error for sk=%d drv=%d lap=%s: %s", session_key, dn, cand["lap_number"], exc)
             continue
@@ -555,6 +564,13 @@ def _load_or_fetch_driver_session_lap(
         parsed = _parse_and_validate_car_data(cd_rows, t0, dur, track_len)
         if parsed is None:
             continue
+
+        try:
+            loc_rows = _polite_get_raw(client, "location", q, max_retries=10)
+            stats["api_calls"] += 1
+        except OpenF1Error as exc:
+            logger.warning("OpenF1 location error for sk=%d drv=%d lap=%s: %s", session_key, dn, cand["lap_number"], exc)
+            loc_rows = []
 
         payload = {
             "session_key": session_key,
@@ -664,8 +680,13 @@ def _cache_quali_top3(
         if pd.notna(r.get("driver_number"))
     }
     top3_rows = sorted(
-        [r for r in q_res if r.get("position") is not None and int(r["position"]) in (1, 2, 3)],
-        key=lambda r: int(r["position"]),
+        [
+            r
+            for r in q_res
+            if _safe_pos(r.get("position")) in (1, 2, 3)
+            and _safe_pos(r.get("driver_number")) is not None
+        ],
+        key=lambda r: _safe_pos(r.get("position")) or 999,
     )
     if not top3_rows:
         return
@@ -681,8 +702,10 @@ def _cache_quali_top3(
 
     fmt = "%Y-%m-%dT%H:%M:%S.%fZ"
     for r in top3_rows:
-        dn = int(r["driver_number"])
-        pos = int(r["position"])
+        dn = _safe_pos(r.get("driver_number"))
+        pos = _safe_pos(r.get("position"))
+        if dn is None or pos is None:
+            continue
         code = dmap.get(dn, str(dn))
         cache_path = QUALI_LAPS_DIR / f"sk{q_sk}_drv{dn}.json"
         if cache_path.exists():
@@ -747,26 +770,49 @@ def process_weekend(
     if not corners or track_len <= 0:
         return pd.DataFrame()
 
-    driver_chains = _select_weekend_driver_sessions(client, meeting_sessions, target_drivers)
-    if not driver_chains:
-        return pd.DataFrame()
-
     corner_regime = {str(c["id"]): str(c.get("regime", "")).lower() for c in corners}
-    driver_corner_mins: dict[str, dict[str, float]] = {}
-    driver_lap_info: dict[str, dict[str, Any]] = {}
 
-    for drv_code in sorted(driver_chains):
-        picked = _load_best_clean_driver_lap(client, driver_chains[drv_code], track_len, stats)
-        if picked is None:
-            continue
-        scode, payload, used_meta, parsed = picked
-        cmins, lstats = _extract_driver_corner_mins(payload, used_meta, parsed, geom)
-        driver_corner_mins[drv_code] = cmins
-        driver_lap_info[drv_code] = {
-            **lstats,
-            "fp_source_session": scode,
-            "fp_lap_duration": round(float(used_meta["lap_duration"]), 3),
-        }
+    def _collect_from_chains(
+        chains: dict[str, list[tuple[str, int, list[dict[str, Any]]]]],
+    ) -> tuple[dict[str, dict[str, float]], dict[str, dict[str, Any]]]:
+        mins: dict[str, dict[str, float]] = {}
+        info: dict[str, dict[str, Any]] = {}
+        for drv_code in sorted(chains):
+            picked = _load_best_clean_driver_lap(client, chains[drv_code], track_len, stats)
+            if picked is None:
+                continue
+            scode, payload, used_meta, parsed = picked
+            cmins, lstats = _extract_driver_corner_mins(payload, used_meta, parsed, geom)
+            mins[drv_code] = cmins
+            info[drv_code] = {
+                **lstats,
+                "fp_source_session": scode,
+                "fp_lap_duration": round(float(used_meta["lap_duration"]), 3),
+            }
+        return mins, info
+
+    driver_chains = _select_weekend_driver_sessions(client, meeting_sessions, target_drivers)
+    driver_corner_mins, driver_lap_info = _collect_from_chains(driver_chains) if driver_chains else ({}, {})
+
+    # Last-resort fallback for Sprint weekends whose single FP1 lacks usable OpenF1 telemetry
+    if len(driver_corner_mins) < 3:
+        sq_chains = _select_weekend_driver_sessions(
+            client,
+            meeting_sessions,
+            target_drivers,
+            session_order=[("SQ", "Sprint Qualifying"), ("SQ", "Sprint Shootout")],
+        )
+        if sq_chains:
+            sq_mins, sq_info = _collect_from_chains(sq_chains)
+            if len(sq_mins) > len(driver_corner_mins):
+                logger.info(
+                    "%d %s: FP sessions yielded %d usable driver(s); falling back to Sprint Qualifying (%d driver(s))",
+                    year,
+                    circuit_key,
+                    len(driver_corner_mins),
+                    len(sq_mins),
+                )
+                driver_corner_mins, driver_lap_info = sq_mins, sq_info
 
     if not driver_corner_mins:
         return pd.DataFrame()
