@@ -204,7 +204,10 @@ export function CircuitLabPage() {
                       borderColor: 'var(--color-hairline)',
                       borderRadius: '12px',
                       fontSize: '12px',
+                      color: 'var(--color-ink-primary)',
                     }}
+                    itemStyle={{ color: 'var(--color-ink-primary)' }}
+                    labelStyle={{ color: 'var(--color-ink-primary)', fontWeight: 700 }}
                   />
                   <ReferenceLine
                     y={130}

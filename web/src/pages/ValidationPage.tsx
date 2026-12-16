@@ -362,7 +362,10 @@ export function ValidationPage() {
                     borderColor: 'var(--color-hairline)',
                     borderRadius: '12px',
                     fontSize: '12px',
+                    color: 'var(--color-ink-primary)',
                   }}
+                  itemStyle={{ color: 'var(--color-ink-primary)' }}
+                  labelStyle={{ color: 'var(--color-ink-primary)', fontWeight: 700 }}
                 />
                 <Bar dataKey="rho" radius={[0, 6, 6, 0]}>
                   {ladderChartData.map((entry) => (
@@ -558,7 +561,10 @@ export function ValidationPage() {
                     borderColor: 'var(--color-hairline)',
                     borderRadius: '12px',
                     fontSize: '12px',
+                    color: 'var(--color-ink-primary)',
                   }}
+                  itemStyle={{ color: 'var(--color-ink-primary)' }}
+                  labelStyle={{ color: 'var(--color-ink-primary)', fontWeight: 700 }}
                 />
                 <Scatter data={scatterPoints}>
                   {scatterPoints.map((pt, i) => (

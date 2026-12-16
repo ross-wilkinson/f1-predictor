@@ -15,7 +15,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -97,9 +96,190 @@ function computeCustomScore(
 interface ContributionBar {
   feature: string;
   rawLabel: string;
+  hasData: boolean;
   /** Positive = helps driver move forward (faster / better rank); Negative = hurts driver */
   gain: number;
   weightLabel: string;
+  unusedByModel?: boolean;
+}
+
+interface FactorGroupSpec {
+  label: string;
+  keys: string[];
+  getRaw: (d: DriverWeekendRow) => string;
+  hasAnyData: (d: DriverWeekendRow) => boolean;
+}
+
+const FEATURE_ACCESSORS: Record<string, (d: DriverWeekendRow) => number | null> = {
+  quali_position: (d) => d.actualQualiPos,
+  quali_time_delta: (d) => d.actualQualiTimeDelta,
+  quali_pace_delta: (d) => d.qualiPaceDelta,
+  best_lap_delta: (d) => d.bestLapDelta,
+  theoretical_best_delta: (d) => d.theoreticalBestDelta,
+  s1_delta: (d) => d.s1Delta,
+  s2_delta: (d) => d.s2Delta,
+  s3_delta: (d) => d.s3Delta,
+  slow_corner_delta: (d) => d.slowCornerDelta,
+  medium_corner_delta: (d) => d.mediumCornerDelta,
+  fast_corner_delta: (d) => d.fastCornerDelta,
+  top_speed_delta: (d) => d.topSpeedDelta,
+  speed_trap_delta: (d) => d.speedTrapDelta,
+  full_throttle_pct_delta: (d) => d.fullThrottleDelta,
+  long_run_pace_delta: (d) => d.longRunPaceDelta,
+  tire_deg_slope_delta: (d) => d.tireDegSlopeDelta,
+  long_run_consistency_delta: (d) => d.longRunConsistencyDelta,
+};
+
+function getCanonicalFactorGroups(target: TargetMode): FactorGroupSpec[] {
+  const fmtSectors = (d: DriverWeekendRow) => {
+    const parts: string[] = [];
+    if (d.s1Delta !== null) parts.push(`S1 ${d.s1Delta >= 0 ? '+' : ''}${d.s1Delta.toFixed(2)}`);
+    if (d.s2Delta !== null) parts.push(`S2 ${d.s2Delta >= 0 ? '+' : ''}${d.s2Delta.toFixed(2)}`);
+    if (d.s3Delta !== null) parts.push(`S3 ${d.s3Delta >= 0 ? '+' : ''}${d.s3Delta.toFixed(2)}`);
+    return parts.length ? parts.join(' · ') : 'No data';
+  };
+
+  const baseGroups: FactorGroupSpec[] = [
+    ...(target === 'race_post_quali'
+      ? [
+          {
+            label: 'Starting Grid (Q)',
+            keys: ['quali_position', 'quali_time_delta'],
+            getRaw: (d: DriverWeekendRow) =>
+              d.actualQualiPos !== null
+                ? `P${Math.round(d.actualQualiPos)}${d.actualQualiTimeDelta !== null ? ` (${fmtDeltaSeconds(d.actualQualiTimeDelta)})` : ''}`
+                : 'No data',
+            hasAnyData: (d: DriverWeekendRow) =>
+              d.actualQualiPos !== null || d.actualQualiTimeDelta !== null,
+          },
+        ]
+      : []),
+    ...(target !== 'quali'
+      ? [
+          {
+            label: 'Long-Run Race Pace',
+            keys: ['long_run_pace_delta'],
+            getRaw: (d: DriverWeekendRow) =>
+              d.longRunPaceDelta !== null ? fmtDeltaSeconds(d.longRunPaceDelta) : 'No data',
+            hasAnyData: (d: DriverWeekendRow) => d.longRunPaceDelta !== null,
+          },
+          {
+            label: 'Tyre Deg & Consistency',
+            keys: ['tire_deg_slope_delta', 'long_run_consistency_delta'],
+            getRaw: (d: DriverWeekendRow) =>
+              d.tireDegSlopeDelta !== null
+                ? `${d.tireDegSlopeDelta >= 0 ? '+' : ''}${d.tireDegSlopeDelta.toFixed(3)}s/lap`
+                : d.longRunConsistencyDelta !== null
+                  ? `σ ${d.longRunConsistencyDelta >= 0 ? '+' : ''}${d.longRunConsistencyDelta.toFixed(2)}s`
+                  : 'No data',
+            hasAnyData: (d: DriverWeekendRow) =>
+              d.tireDegSlopeDelta !== null || d.longRunConsistencyDelta !== null,
+          },
+        ]
+      : []),
+    {
+      label: 'FP Pace (Best & Quali Sim)',
+      keys: ['quali_pace_delta', 'best_lap_delta', 'theoretical_best_delta'],
+      getRaw: (d) => {
+        const v = d.qualiPaceDelta ?? d.bestLapDelta ?? d.theoreticalBestDelta;
+        return v !== null ? fmtDeltaSeconds(v) : 'No data';
+      },
+      hasAnyData: (d) =>
+        d.qualiPaceDelta !== null || d.bestLapDelta !== null || d.theoreticalBestDelta !== null,
+    },
+    {
+      label: 'Sector Splits (S1 · S2 · S3)',
+      keys: ['s1_delta', 's2_delta', 's3_delta'],
+      getRaw: fmtSectors,
+      hasAnyData: (d) => d.s1Delta !== null || d.s2Delta !== null || d.s3Delta !== null,
+    },
+    {
+      label: 'Slow Corners (<130 km/h)',
+      keys: ['slow_corner_delta'],
+      getRaw: (d) => (d.slowCornerDelta !== null ? fmtDeltaSpeed(d.slowCornerDelta) : 'No data'),
+      hasAnyData: (d) => d.slowCornerDelta !== null,
+    },
+    {
+      label: 'Med Corners (130–210)',
+      keys: ['medium_corner_delta'],
+      getRaw: (d) => (d.mediumCornerDelta !== null ? fmtDeltaSpeed(d.mediumCornerDelta) : 'No data'),
+      hasAnyData: (d) => d.mediumCornerDelta !== null,
+    },
+    {
+      label: 'Fast Corners (>210 km/h)',
+      keys: ['fast_corner_delta'],
+      getRaw: (d) => (d.fastCornerDelta !== null ? fmtDeltaSpeed(d.fastCornerDelta) : 'No data'),
+      hasAnyData: (d) => d.fastCornerDelta !== null,
+    },
+    {
+      label: 'Straight / Top Speed',
+      keys: ['top_speed_delta', 'speed_trap_delta', 'full_throttle_pct_delta'],
+      getRaw: (d) => {
+        const v = d.topSpeedDelta ?? d.speedTrapDelta;
+        if (v !== null) return fmtDeltaSpeed(v);
+        if (d.fullThrottleDelta !== null) {
+          return `${d.fullThrottleDelta >= 0 ? '+' : ''}${d.fullThrottleDelta.toFixed(1)}% FT`;
+        }
+        return 'No data';
+      },
+      hasAnyData: (d) =>
+        d.topSpeedDelta !== null || d.speedTrapDelta !== null || d.fullThrottleDelta !== null,
+    },
+  ];
+  return baseGroups;
+}
+
+function resolveModelWeights(
+  target: TargetMode,
+  modelKey: ModelKey,
+  circuitKey: string
+): Map<string, number> {
+  const map = new Map<string, number>();
+
+  if (modelKey === 'quali_grid_baseline') {
+    map.set('quali_position', 1.0);
+    return map;
+  }
+  if (modelKey === 'fp_pace_baseline') {
+    map.set(target === 'quali' ? 'quali_pace_delta' : 'long_run_pace_delta', 1.0);
+    return map;
+  }
+
+  const useGlobalOnly =
+    modelKey === 'global_all_ridge' ||
+    modelKey === 'global_pace_ridge' ||
+    modelKey === 'global_gbr' ||
+    modelKey === 'team_prior_baseline';
+
+  const weightTable =
+    target === 'quali'
+      ? modelKey === 'within_track_elasticnet'
+        ? f1Data.weights.withinTrackQualiElasticNet
+        : f1Data.weights.withinTrackQualiRidge
+      : target === 'race_post_quali'
+        ? f1Data.weights.withinTrackRacePostQualiRidge
+        : f1Data.weights.withinTrackRaceRidge;
+
+  const paceOnlyKeys = new Set([
+    'quali_position',
+    'quali_time_delta',
+    'quali_pace_delta',
+    'best_lap_delta',
+    'theoretical_best_delta',
+    'long_run_pace_delta',
+    'tire_deg_slope_delta',
+  ]);
+
+  for (const row of weightTable) {
+    if (modelKey === 'global_pace_ridge' && !paceOnlyKeys.has(row.feature)) continue;
+    const rawW = useGlobalOnly
+      ? row.global_fallback
+      : (row[circuitKey] ?? row.global_fallback);
+    if (typeof rawW === 'number' && Number.isFinite(rawW)) {
+      map.set(row.feature, rawW);
+    }
+  }
+  return map;
 }
 
 function computeDriverWaterfall(
@@ -107,167 +287,108 @@ function computeDriverWaterfall(
   allDrivers: DriverWeekendRow[],
   circuitKey: string,
   target: TargetMode,
+  modelKey: ModelKey,
   sandboxEnabled: boolean,
   w: SandboxWeights
 ): ContributionBar[] {
+  const groups = getCanonicalFactorGroups(target);
+
   if (sandboxEnabled) {
-    const paceBase =
-      target === 'quali'
-        ? (driver.qualiPaceDelta ?? driver.bestLapDelta ?? 0)
-        : (driver.longRunPaceDelta ?? driver.qualiPaceDelta ?? 0);
-    const items: ContributionBar[] = [];
-    if (target === 'race_post_quali' && driver.actualQualiPos !== null) {
-      items.push({
-        feature: 'Starting Grid (Q)',
-        rawLabel: `P${Math.round(driver.actualQualiPos)}`,
-        gain: Number((-w.grid * ((driver.actualQualiPos - 10.5) * 0.14)).toFixed(3)),
-        weightLabel: `${w.grid.toFixed(2)}×`,
-      });
-    }
-    items.push({
-      feature: target === 'quali' ? 'FP Quali Pace' : 'Long-Run Pace',
-      rawLabel: fmtDeltaSeconds(paceBase),
-      gain: Number((-w.pace * paceBase).toFixed(3)),
-      weightLabel: `${w.pace.toFixed(2)}×`,
-    });
-    if (target !== 'quali' && driver.longRunPaceDelta !== null) {
-      items.push({
-        feature: 'Race Stint Pace',
-        rawLabel: fmtDeltaSeconds(driver.longRunPaceDelta),
-        gain: Number((-w.longRun * driver.longRunPaceDelta).toFixed(3)),
-        weightLabel: `${w.longRun.toFixed(2)}×`,
-      });
-    }
-    items.push(
-      {
-        feature: 'Slow Corners',
-        rawLabel: fmtDeltaSpeed(driver.slowCornerDelta),
-        gain: Number((w.slow * (driver.slowCornerDelta ?? 0) * 0.035).toFixed(3)),
-        weightLabel: `${w.slow.toFixed(2)}×`,
-      },
-      {
-        feature: 'Med Corners',
-        rawLabel: fmtDeltaSpeed(driver.mediumCornerDelta),
-        gain: Number((w.medium * (driver.mediumCornerDelta ?? 0) * 0.035).toFixed(3)),
-        weightLabel: `${w.medium.toFixed(2)}×`,
-      },
-      {
-        feature: 'Fast Corners',
-        rawLabel: fmtDeltaSpeed(driver.fastCornerDelta),
-        gain: Number((w.fast * (driver.fastCornerDelta ?? 0) * 0.035).toFixed(3)),
-        weightLabel: `${w.fast.toFixed(2)}×`,
-      },
-      {
-        feature: 'Top Speed',
-        rawLabel: fmtDeltaSpeed(driver.topSpeedDelta ?? driver.speedTrapDelta),
-        gain: Number((w.straight * (((driver.topSpeedDelta ?? driver.speedTrapDelta ?? 0) / 1.5) * 0.035)).toFixed(3)),
-        weightLabel: `${w.straight.toFixed(2)}×`,
+    return groups.map((g) => {
+      const hasData = g.hasAnyData(driver);
+      const rawLabel = g.getRaw(driver);
+      if (!hasData) {
+        return { feature: g.label, rawLabel: 'No data', hasData: false, gain: 0, weightLabel: '—' };
       }
-    );
-    return items.sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain));
+      if (g.label === 'Starting Grid (Q)') {
+        const gain =
+          driver.actualQualiPos !== null ? -w.grid * ((driver.actualQualiPos - 10.5) * 0.14) : 0;
+        return { feature: g.label, rawLabel, hasData: true, gain: Number(gain.toFixed(3)), weightLabel: `${w.grid.toFixed(2)}×` };
+      }
+      if (g.label === 'Long-Run Race Pace') {
+        const gain = -(w.longRun * (driver.longRunPaceDelta ?? 0));
+        return { feature: g.label, rawLabel, hasData: true, gain: Number(gain.toFixed(3)), weightLabel: `${w.longRun.toFixed(2)}×` };
+      }
+      if (g.label === 'FP Pace (Best & Quali Sim)') {
+        const paceVal =
+          target === 'quali'
+            ? (driver.qualiPaceDelta ?? driver.bestLapDelta ?? 0)
+            : (driver.longRunPaceDelta ?? driver.qualiPaceDelta ?? 0);
+        const gain = -(w.pace * paceVal);
+        return { feature: g.label, rawLabel, hasData: true, gain: Number(gain.toFixed(3)), weightLabel: `${w.pace.toFixed(2)}×` };
+      }
+      if (g.label === 'Slow Corners (<130 km/h)') {
+        const gain = w.slow * (driver.slowCornerDelta ?? 0) * 0.035;
+        return { feature: g.label, rawLabel, hasData: true, gain: Number(gain.toFixed(3)), weightLabel: `${w.slow.toFixed(2)}×` };
+      }
+      if (g.label === 'Med Corners (130–210)') {
+        const gain = w.medium * (driver.mediumCornerDelta ?? 0) * 0.035;
+        return { feature: g.label, rawLabel, hasData: true, gain: Number(gain.toFixed(3)), weightLabel: `${w.medium.toFixed(2)}×` };
+      }
+      if (g.label === 'Fast Corners (>210 km/h)') {
+        const gain = w.fast * (driver.fastCornerDelta ?? 0) * 0.035;
+        return { feature: g.label, rawLabel, hasData: true, gain: Number(gain.toFixed(3)), weightLabel: `${w.fast.toFixed(2)}×` };
+      }
+      if (g.label === 'Straight / Top Speed') {
+        const spd = driver.topSpeedDelta ?? driver.speedTrapDelta ?? 0;
+        const gain = w.straight * ((spd / 1.5) * 0.035);
+        return { feature: g.label, rawLabel, hasData: true, gain: Number(gain.toFixed(3)), weightLabel: `${w.straight.toFixed(2)}×` };
+      }
+      return {
+        feature: g.label,
+        rawLabel,
+        hasData: true,
+        gain: 0,
+        weightLabel: '0.00×',
+        unusedByModel: true,
+      };
+    });
   }
 
-  // Model-based standardized contribution: -coef * z_feature (so +gain = faster / better projected position)
-  const weightTable =
-    target === 'quali'
-      ? f1Data.weights.withinTrackQualiRidge
-      : target === 'race_post_quali'
-        ? f1Data.weights.withinTrackRacePostQualiRidge
-        : f1Data.weights.withinTrackRaceRidge;
-
-  const weightByFeat = new Map<string, number>();
-  for (const row of weightTable) {
-    const rawW = row[circuitKey] ?? row.global_fallback;
-    if (typeof rawW === 'number' && Number.isFinite(rawW)) {
-      weightByFeat.set(row.feature, rawW);
+  // Precompute per-feature mean & SD across all drivers in this weekend for exact z-scoring
+  const stats = new Map<string, { mean: number; sd: number }>();
+  for (const [key, getter] of Object.entries(FEATURE_ACCESSORS)) {
+    const vals = allDrivers.map(getter).filter((x): x is number => x !== null && Number.isFinite(x));
+    if (vals.length >= 3) {
+      const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+      const variance = vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length;
+      stats.set(key, { mean, sd: Math.sqrt(variance) || 1 });
     }
   }
 
-  const featureDefs: Array<{
-    key: string;
-    label: string;
-    get: (d: DriverWeekendRow) => number | null;
-    fmt: (v: number | null) => string;
-  }> = [
-    ...(target === 'race_post_quali'
-      ? [
-          {
-            key: 'quali_position',
-            label: 'Starting Grid (Q)',
-            get: (d: DriverWeekendRow) => d.actualQualiPos,
-            fmt: (v: number | null) => (v !== null ? `P${Math.round(v)}` : '—'),
-          },
-        ]
-      : []),
-    {
-      key: 'quali_pace_delta',
-      label: 'FP Quali Pace',
-      get: (d) => d.qualiPaceDelta ?? d.bestLapDelta,
-      fmt: fmtDeltaSeconds,
-    },
-    ...(target !== 'quali'
-      ? [
-          {
-            key: 'long_run_pace_delta',
-            label: 'Long-Run Pace',
-            get: (d: DriverWeekendRow) => d.longRunPaceDelta,
-            fmt: fmtDeltaSeconds,
-          },
-          {
-            key: 'tire_deg_slope_delta',
-            label: 'Tyre Deg Slope',
-            get: (d: DriverWeekendRow) => d.tireDegSlopeDelta,
-            fmt: (v: number | null) =>
-              v !== null ? `${v >= 0 ? '+' : ''}${v.toFixed(3)}s/lap` : '—',
-          },
-        ]
-      : []),
-    {
-      key: 'slow_corner_delta',
-      label: 'Slow Corners',
-      get: (d) => d.slowCornerDelta,
-      fmt: fmtDeltaSpeed,
-    },
-    {
-      key: 'medium_corner_delta',
-      label: 'Med Corners',
-      get: (d) => d.mediumCornerDelta,
-      fmt: fmtDeltaSpeed,
-    },
-    {
-      key: 'fast_corner_delta',
-      label: 'Fast Corners',
-      get: (d) => d.fastCornerDelta,
-      fmt: fmtDeltaSpeed,
-    },
-    {
-      key: 'top_speed_delta',
-      label: 'Straight Top Speed',
-      get: (d) => d.topSpeedDelta ?? d.speedTrapDelta,
-      fmt: fmtDeltaSpeed,
-    },
-  ];
+  const weightByFeat = resolveModelWeights(target, modelKey, circuitKey);
 
-  const bars: ContributionBar[] = [];
-  for (const f of featureDefs) {
-    const val = f.get(driver);
-    const coef = weightByFeat.get(f.key);
-    if (val === null || coef === undefined || Math.abs(coef) < 1e-4) continue;
-    const vals = allDrivers.map(f.get).filter((x): x is number => x !== null && Number.isFinite(x));
-    if (vals.length < 3) continue;
-    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
-    const sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length) || 1;
-    const z = (val - mean) / sd;
-    // Target is lower-is-better (delta s or finish position), so -(coef * z) > 0 means pulls driver FORWARD
-    const gain = -(coef * z);
-    bars.push({
-      feature: f.label,
-      rawLabel: f.fmt(val),
-      gain: Number(gain.toFixed(3)),
-      weightLabel: `β=${coef >= 0 ? '+' : ''}${coef.toFixed(2)}`,
-    });
-  }
-  return bars.sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain));
+  return groups.map((g) => {
+    const hasData = g.hasAnyData(driver);
+    const rawLabel = g.getRaw(driver);
+    if (!hasData) {
+      return { feature: g.label, rawLabel: 'No data', hasData: false, gain: 0, weightLabel: '—' };
+    }
+
+    let gainSum = 0;
+    let absWeightSum = 0;
+    for (const key of g.keys) {
+      const coef = weightByFeat.get(key);
+      const st = stats.get(key);
+      const val = FEATURE_ACCESSORS[key]?.(driver) ?? null;
+      if (coef === undefined || Math.abs(coef) < 1e-4) continue;
+      absWeightSum += Math.abs(coef);
+      if (val !== null && st) {
+        const z = (val - st.mean) / st.sd;
+        // Target is lower-is-better (delta s or finish pos), so -(coef * z) > 0 means pushes driver FORWARD
+        gainSum += -(coef * z);
+      }
+    }
+
+    return {
+      feature: g.label,
+      rawLabel,
+      hasData: true,
+      gain: Number(gainSum.toFixed(3)),
+      weightLabel: absWeightSum > 1e-4 ? `|β|=${absWeightSum.toFixed(2)}` : 'Unused',
+      unusedByModel: absWeightSum <= 1e-4,
+    };
+  });
 }
 
 export function RacePredictorPage() {
@@ -412,17 +533,33 @@ export function RacePredictorPage() {
     ];
   }, [rowA, rowB]);
 
-  const waterfallData = useMemo(() => {
-    if (!rowA) return [];
-    return computeDriverWaterfall(
-      rowA,
-      weekend.drivers,
-      weekend.circuitKey,
-      targetMode,
-      sandboxEnabled,
-      weights
-    );
-  }, [rowA, weekend.drivers, weekend.circuitKey, targetMode, sandboxEnabled, weights]);
+  // Compute field-wide waterfall scale across ALL drivers in the active weekend so bars are strictly comparable across drivers!
+  const { waterfallData, waterfallFieldMax } = useMemo(() => {
+    if (!rowA) return { waterfallData: [] as ContributionBar[], waterfallFieldMax: 1.0 };
+    let maxAbs = 0.25;
+    let activeBars: ContributionBar[] = [];
+    for (const drv of weekend.drivers) {
+      const bars = computeDriverWaterfall(
+        drv,
+        weekend.drivers,
+        weekend.circuitKey,
+        targetMode,
+        effectiveModelKey,
+        sandboxEnabled,
+        weights
+      );
+      for (const b of bars) {
+        if (b.hasData && Math.abs(b.gain) > maxAbs) {
+          maxAbs = Math.abs(b.gain);
+        }
+      }
+      if (drv.driver === rowA.driver) {
+        activeBars = bars;
+      }
+    }
+    const roundedMax = Math.max(0.3, Math.ceil(maxAbs * 10) / 10);
+    return { waterfallData: activeBars, waterfallFieldMax: roundedMax };
+  }, [rowA, weekend.drivers, weekend.circuitKey, targetMode, effectiveModelKey, sandboxEnabled, weights]);
 
   const handleRowClick = (driverCode: string) => {
     if (evidenceTab === 'waterfall') {
@@ -879,48 +1016,108 @@ export function RacePredictorPage() {
 
               {evidenceTab === 'waterfall' ? (
                 <div className="space-y-3">
-                  <div className="h-56 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={waterfallData}
-                        layout="vertical"
-                        margin={{ top: 4, right: 24, left: 16, bottom: 4 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-hairline)" opacity={0.45} horizontal={false} />
-                        <XAxis
-                          type="number"
-                          tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
-                          tickFormatter={(v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`}
-                        />
-                        <YAxis
-                          type="category"
-                          dataKey="feature"
-                          width={126}
-                          tick={{ fontSize: 11.5, fill: 'var(--color-ink-primary)', fontWeight: 600 }}
-                        />
-                        <ReferenceLine x={0} stroke="var(--color-ink-tertiary)" />
-                        <Tooltip
-                          formatter={(val: number, _name: string, props: { payload?: ContributionBar }) => [
-                            `${val >= 0 ? '+' : ''}${Number(val).toFixed(3)} (${props.payload?.rawLabel ?? ''}, ${props.payload?.weightLabel ?? ''})`,
-                            val >= 0 ? 'Gain vs Field' : 'Loss vs Field',
-                          ]}
-                          contentStyle={{
-                            backgroundColor: 'var(--color-surface)',
-                            borderColor: 'var(--color-hairline)',
-                            borderRadius: '12px',
-                            fontSize: '12px',
-                          }}
-                        />
-                        <Bar dataKey="gain" radius={[4, 4, 4, 4]}>
-                          {waterfallData.map((entry) => (
-                            <Cell
-                              key={entry.feature}
-                              fill={entry.gain >= 0 ? '#059669' : '#E11D48'}
-                            />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
+                  {/* Fixed-scale field-relative diverging waterfall — always shows ALL canonical factors + explicit "No data" */}
+                  <div className="space-y-2 pt-1 tabular-nums">
+                    {waterfallData.map((entry) => {
+                      const pct = Math.min(100, (Math.abs(entry.gain) / waterfallFieldMax) * 100);
+                      const isPos = entry.gain > 0.0005;
+                      const isNeg = entry.gain < -0.0005;
+                      return (
+                        <div
+                          key={entry.feature}
+                          className={`grid grid-cols-12 items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-subtle/70 ${
+                            !entry.hasData ? 'opacity-65' : ''
+                          }`}
+                        >
+                          {/* Factor name + raw telemetry value */}
+                          <div className="col-span-5 min-w-0 sm:col-span-4">
+                            <div className="truncate text-[12px] font-semibold text-ink-primary">
+                              {entry.feature}
+                            </div>
+                            <div className="truncate text-[11px] text-ink-tertiary">
+                              {entry.hasData ? (
+                                <>
+                                  {entry.rawLabel}
+                                  <span className="ml-1.5 text-[10px] opacity-75">
+                                    ({entry.weightLabel})
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="italic">No data</span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Centered 0 diverging bar scaled to strongest factor across the field */}
+                          <div className="col-span-5 sm:col-span-6">
+                            {!entry.hasData ? (
+                              <div className="flex h-5 items-center justify-center rounded-md border border-dashed border-hairline/70 bg-surface-subtle/30 text-[10.5px] font-medium text-ink-tertiary">
+                                No telemetry data for this session
+                              </div>
+                            ) : (
+                              <div className="relative grid h-5 grid-cols-2 items-center rounded-md bg-surface-subtle/50">
+                                {/* Left half: negative (slower / costs rank) */}
+                                <div className="flex h-full items-center justify-end pr-0.5">
+                                  {isNeg && (
+                                    <div
+                                      style={{ width: `${pct.toFixed(1)}%` }}
+                                      className="h-3.5 rounded-l-sm bg-[#E11D48] transition-all"
+                                    />
+                                  )}
+                                </div>
+                                {/* Center zero axis */}
+                                <div
+                                  className="pointer-events-none absolute top-0 bottom-0 left-1/2 w-px -translate-x-1/2 bg-ink-tertiary/60"
+                                  aria-hidden="true"
+                                />
+                                {/* Right half: positive (faster / helps rank) */}
+                                <div className="flex h-full items-center justify-start pl-0.5">
+                                  {isPos && (
+                                    <div
+                                      style={{ width: `${pct.toFixed(1)}%` }}
+                                      className="h-3.5 rounded-r-sm bg-[#059669] transition-all"
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Exact numeric contribution readout */}
+                          <div className="col-span-2 text-right text-[12px] font-bold">
+                            {!entry.hasData ? (
+                              <span className="font-medium text-ink-tertiary">No data</span>
+                            ) : entry.unusedByModel ? (
+                              <span className="font-medium text-ink-tertiary">0.00</span>
+                            ) : (
+                              <span
+                                className={
+                                  isPos
+                                    ? 'text-regime-fast'
+                                    : isNeg
+                                      ? 'text-regime-slow'
+                                      : 'text-ink-secondary'
+                                }
+                              >
+                                {entry.gain > 0 ? '+' : ''}
+                                {entry.gain.toFixed(2)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Field-wide axis scale footer */}
+                  <div className="grid grid-cols-12 items-center gap-2 px-2 text-[10.5px] font-medium tabular-nums text-ink-tertiary">
+                    <div className="col-span-5 sm:col-span-4">Field-wide scale</div>
+                    <div className="col-span-5 flex items-center justify-between sm:col-span-6">
+                      <span>−{waterfallFieldMax.toFixed(1)}</span>
+                      <span>0 (Median)</span>
+                      <span>+{waterfallFieldMax.toFixed(1)}</span>
+                    </div>
+                    <div className="col-span-2 text-right">Impact</div>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2.5 text-[11.5px] tabular-nums text-ink-secondary">
@@ -960,7 +1157,10 @@ export function RacePredictorPage() {
                           borderColor: 'var(--color-hairline)',
                           borderRadius: '12px',
                           fontSize: '12px',
+                          color: 'var(--color-ink-primary)',
                         }}
+                        itemStyle={{ color: 'var(--color-ink-primary)' }}
+                        labelStyle={{ color: 'var(--color-ink-primary)', fontWeight: 700 }}
                       />
                       <Bar dataKey={rowA.driver} fill="#0071E3" radius={[6, 6, 0, 0]} />
                       <Bar dataKey={rowB.driver} fill="#D97706" radius={[6, 6, 0, 0]} />
