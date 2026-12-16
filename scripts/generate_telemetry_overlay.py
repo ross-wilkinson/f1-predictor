@@ -315,7 +315,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       height: 0;
       border-top: 2px dashed #64d2ff;
     }}
-    @media (max-width: 1060px) {{
+    @media (max-width: 1023px) {{
       .app-shell {{
         width: calc(100% - 16px);
         height: auto;
@@ -636,7 +636,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       height: 0;
       border-top: 2px dashed #64d2ff;
     }}
-    @media (max-width: 1060px) {{
+    @media (max-width: 1023px) {{
       .workspace {{ grid-template-columns: 1fr; }}
     }}
 
@@ -753,7 +753,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       height: 0;
       border-top: 2px dashed #64d2ff;
     }}
-    @media (max-width: 1060px) {{
+    @media (max-width: 1023px) {{
       .side-panel {{ border-right: 0; border-top: 1px solid var(--hairline); order: 2; height: auto; }}
     }}
 
@@ -840,8 +840,9 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     /* 2-D 360° G-Force Radar Cluster (Fills Panel Cleanly) */
     .g-head {{
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
+      gap: 6px;
       margin-bottom: 0;
       padding: 0 2px;
       flex-shrink: 0;
@@ -855,11 +856,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     }}
     .g-vec-summary {{
       display: flex;
-      align-items: baseline;
-      gap: 8px;
+      align-items: center;
+      gap: 7px;
     }}
     .g-mag-val {{
-      font-size: 22px;
+      font-size: 20px;
       font-weight: 800;
       letter-spacing: -0.03em;
       line-height: 1;
@@ -1238,7 +1239,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <label class="sel-field">
               <span class="sel-lbl-row">
                 <span class="sel-lbl">Compare Ghost (Same Circuit)</span>
-                <span class="sel-lbl tabular" id="ghost-lap-diff" style="color:#8e8e93"></span>
+                <span class="sel-lbl tabular" id="ghost-lap-diff" style="color:#8e8e93;text-transform:none"></span>
               </span>
               <span class="sel-wrap has-bar">
                 <span class="sel-lead-bar" id="ghost-lead-bar" style="background:#3671c6"></span>
@@ -2078,14 +2079,14 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     let ghostAligned = [];      // aligned to Driver A samples: {{ t, dt, spdB }}
     let DELTA_MAX = 0.5;
 
-    const TW = 960, TP = {{ l: 74, r: 14 }};
+    const TW = 960, TP = {{ l: 80, r: 14 }};
     let SPD_MAX = 340;
     const tx = (t) => TP.l + (t / Math.max(LAP_DUR, 1)) * (TW - TP.l - TP.r);
     const sy = (v) => 76 - (Math.max(0, Math.min(SPD_MAX, v)) / SPD_MAX) * 60;
     const py = (v) => 132 - (Math.max(0, Math.min(100, v)) / 100) * 40;
     const gy = (v) => 204 - (Math.max(0, Math.min(G_LIMIT, v)) / G_LIMIT) * 56; // 148 (5.5g) .. 204 (0g)
-    // Delta panel (only rendered when Compare is ON): y=218 (+DELTA_MAX slower) .. 241 (0.00s) .. 264 (-DELTA_MAX faster)
-    const dy = (dtVal) => 241 - (Math.max(-DELTA_MAX, Math.min(DELTA_MAX, dtVal)) / DELTA_MAX) * 22;
+    // Delta panel (only rendered when Compare is ON): y=225 (+DELTA_MAX slower) .. 247 (0.00s) .. 269 (-DELTA_MAX faster)
+    const dy = (dtVal) => 247 - (Math.max(-DELTA_MAX, Math.min(DELTA_MAX, dtVal)) / DELTA_MAX) * 22;
 
     function resolveGhostColor(metaA, metaB) {{
       const colA = (metaA.teamColor || "#e8002d").toLowerCase();
@@ -2508,14 +2509,14 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         }};
       }});
 
-      // 4. Rebuild Full-Width Time-Series Traces (expands cleanly from 222 -> 278 when H2H Delta panel is active)
+      // 4. Rebuild Full-Width Time-Series Traces (expands cleanly from 222 -> 286 when H2H Delta panel is active)
       traceSvg.innerHTML = "";
       phDotSpdGhost = null;
       phDotDelta = null;
       const showDeltaPanel = hasGhost && ghostAligned.length > 1;
-      const traceBottomY = showDeltaPanel ? 266 : 206;
-      const timeLblY = showDeltaPanel ? 276 : 219;
-      traceSvg.setAttribute("viewBox", showDeltaPanel ? "0 0 960 279" : "0 0 960 222");
+      const traceBottomY = showDeltaPanel ? 272 : 206;
+      const timeLblY = showDeltaPanel ? 283 : 219;
+      traceSvg.setAttribute("viewBox", showDeltaPanel ? "0 0 960 286" : "0 0 960 222");
 
       if (samples.length > 0) {{
         const peakSpdA = Math.max(...samples.map((s) => s.spd || 0));
@@ -2644,15 +2645,15 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         const gmagPts = gDecomp.map((p) => `${{p.x.toFixed(1)}},${{p.yTot.toFixed(1)}}`).join(" ");
         el("polyline", {{ points: gmagPts, fill: "none", stroke: "#f5f5f7", "stroke-width": 1.65, "stroke-linejoin": "round" }}, traceSvg);
 
-        // PANEL 4 (Compare Mode Only): Distance-Aligned ±Delta (s) Curve (y: 218..264, 0.00s centered at y=241)
+        // PANEL 4 (Compare Mode Only): Distance-Aligned ±Delta (s) Curve (y: 225..269, 0.00s centered at y=247)
         if (showDeltaPanel) {{
-          el("text", {{ x: 4, y: 244, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "DELTA";
-          el("line", {{ x1: TP.l, y1: 219, x2: TW - TP.r, y2: 219, stroke: "rgba(255,255,255,0.05)", "stroke-dasharray": "3 4" }}, traceSvg);
-          el("line", {{ x1: TP.l, y1: 241, x2: TW - TP.r, y2: 241, stroke: "rgba(245,245,247,0.32)", "stroke-width": 1 }}, traceSvg);
-          el("line", {{ x1: TP.l, y1: 263, x2: TW - TP.r, y2: 263, stroke: "rgba(255,255,255,0.05)", "stroke-dasharray": "3 4" }}, traceSvg);
-          el("text", {{ x: TP.l - 8, y: 222, "text-anchor": "end", "font-size": 8, fill: "#ff453a" }}, traceSvg).textContent = `+${{DELTA_MAX.toFixed(2)}}s`;
-          el("text", {{ x: TP.l - 8, y: 244, "text-anchor": "end", "font-size": 8, fill: "#8e8e93" }}, traceSvg).textContent = "0.0s";
-          el("text", {{ x: TP.l - 8, y: 265, "text-anchor": "end", "font-size": 8, fill: "#30d158" }}, traceSvg).textContent = `-${{DELTA_MAX.toFixed(2)}}s`;
+          el("text", {{ x: 4, y: 250, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "DELTA";
+          el("line", {{ x1: TP.l, y1: 225, x2: TW - TP.r, y2: 225, stroke: "rgba(255,255,255,0.05)", "stroke-dasharray": "3 4" }}, traceSvg);
+          el("line", {{ x1: TP.l, y1: 247, x2: TW - TP.r, y2: 247, stroke: "rgba(245,245,247,0.32)", "stroke-width": 1 }}, traceSvg);
+          el("line", {{ x1: TP.l, y1: 269, x2: TW - TP.r, y2: 269, stroke: "rgba(255,255,255,0.05)", "stroke-dasharray": "3 4" }}, traceSvg);
+          el("text", {{ x: TP.l - 8, y: 228, "text-anchor": "end", "font-size": 8, fill: "#ff453a" }}, traceSvg).textContent = `+${{DELTA_MAX.toFixed(2)}}s`;
+          el("text", {{ x: TP.l - 8, y: 250, "text-anchor": "end", "font-size": 8, fill: "#8e8e93" }}, traceSvg).textContent = "0.0s";
+          el("text", {{ x: TP.l - 8, y: 271, "text-anchor": "end", "font-size": 8, fill: "#30d158" }}, traceSvg).textContent = `-${{DELTA_MAX.toFixed(2)}}s`;
 
           // Green area below 0 (Driver A faster / dt < 0), Red area above 0 (Ghost B faster / dt > 0)
           let dStart = 0;
@@ -2663,7 +2664,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
               const seg = ghostAligned.slice(dStart, Math.min(ghostAligned.length, i + 1));
               if (seg.length >= 2) {{
                 const pts = seg.map((p) => `${{tx(p.t).toFixed(1)}},${{dy(p.dt).toFixed(1)}}`).join(" ");
-                const poly = `${{tx(seg[0].t).toFixed(1)}},241 ${{pts}} ${{tx(seg[seg.length - 1].t).toFixed(1)}},241`;
+                const poly = `${{tx(seg[0].t).toFixed(1)}},247 ${{pts}} ${{tx(seg[seg.length - 1].t).toFixed(1)}},247`;
                 el("polygon", {{ points: poly, fill: prevAhead ? "rgba(48,209,88,0.30)" : "rgba(255,69,58,0.32)" }}, traceSvg);
               }}
               dStart = i;
@@ -2697,7 +2698,23 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
       if (window.parent && window.parent !== window) {{
         window.parent.postMessage({{ type: "f1-lap-changed", lapId: m.lapId || "", meta: m }}, "*");
+        requestAnimationFrame(reportEmbeddedHeight);
       }}
+    }}
+
+    function reportEmbeddedHeight() {{
+      if (window.parent && window.parent !== window) {{
+        const shell = document.querySelector(".app-shell");
+        const h = shell ? Math.ceil(shell.scrollHeight) : document.documentElement.scrollHeight;
+        window.parent.postMessage({{ type: "f1-telemetry-height", height: h }}, "*");
+      }}
+    }}
+    if (window.parent && window.parent !== window) {{
+      const shellEl = document.querySelector(".app-shell");
+      if (shellEl && typeof ResizeObserver !== "undefined") {{
+        new ResizeObserver(reportEmbeddedHeight).observe(shellEl);
+      }}
+      window.addEventListener("resize", reportEmbeddedHeight);
     }}
 
     // =========================================================================

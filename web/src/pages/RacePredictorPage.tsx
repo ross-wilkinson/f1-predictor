@@ -16,6 +16,7 @@ import { TrackMapSvg } from '../components/circuit/TrackMapSvg';
 import { f1Data } from '../data/loadData';
 import {
   MODEL_LABELS,
+  TELEMETRY_THEATRE_TRACKS,
   computeSpearmanRankMetrics,
   fmtDeltaSeconds,
   fmtDeltaSpeed,
@@ -121,9 +122,12 @@ const FEATURE_ACCESSORS: Record<string, (d: DriverWeekendRow) => number | null> 
   long_run_pace_delta: (d) => d.longRunPaceDelta,
   tire_deg_slope_delta: (d) => d.tireDegSlopeDelta,
   long_run_consistency_delta: (d) => d.longRunConsistencyDelta,
+  sprint_race_pos: (d) => d.sprintRacePos ?? null,
+  sprint_quali_pos: (d) => d.sprintQualiPos ?? null,
+  sprint_quali_pace_delta: (d) => d.sprintQualiPaceDelta ?? null,
 };
 
-function getCanonicalFactorGroups(target: TargetMode): FactorGroupSpec[] {
+function getCanonicalFactorGroups(target: TargetMode, isSprint: boolean = false): FactorGroupSpec[] {
   const baseGroups: FactorGroupSpec[] = [
     ...(target === 'race_post_quali'
       ? [
@@ -139,6 +143,39 @@ function getCanonicalFactorGroups(target: TargetMode): FactorGroupSpec[] {
                 : 'No data',
             hasAnyData: (d: DriverWeekendRow) =>
               d.actualQualiPos !== null || d.actualQualiTimeDelta !== null,
+          },
+        ]
+      : []),
+    ...(target !== 'quali' && isSprint
+      ? [
+          {
+            label: 'Sprint Race Finish',
+            keys: ['sprint_race_pos'],
+            lowerIsBetter: true,
+            unit: 'pos' as const,
+            getNumeric: (d: DriverWeekendRow) => d.sprintRacePos ?? null,
+            getRaw: (d: DriverWeekendRow) =>
+              d.sprintRacePos !== null && d.sprintRacePos !== undefined
+                ? `P${Math.round(d.sprintRacePos)}`
+                : 'No data',
+            hasAnyData: (d: DriverWeekendRow) =>
+              d.sprintRacePos !== null && d.sprintRacePos !== undefined,
+          },
+          {
+            label: 'Sprint Qualifying',
+            keys: ['sprint_quali_pos', 'sprint_quali_pace_delta'],
+            lowerIsBetter: true,
+            unit: 'pos' as const,
+            getNumeric: (d: DriverWeekendRow) => d.sprintQualiPos ?? null,
+            getRaw: (d: DriverWeekendRow) =>
+              d.sprintQualiPos !== null && d.sprintQualiPos !== undefined
+                ? `P${Math.round(d.sprintQualiPos)}`
+                : d.sprintQualiPaceDelta !== null && d.sprintQualiPaceDelta !== undefined
+                  ? fmtDeltaSeconds(d.sprintQualiPaceDelta)
+                  : 'No data',
+            hasAnyData: (d: DriverWeekendRow) =>
+              (d.sprintQualiPos !== null && d.sprintQualiPos !== undefined) ||
+              (d.sprintQualiPaceDelta !== null && d.sprintQualiPaceDelta !== undefined),
           },
         ]
       : []),
@@ -319,9 +356,10 @@ function computeDriverWaterfall(
   target: TargetMode,
   modelKey: ModelKey,
   sandboxEnabled: boolean,
-  w: SandboxWeights
+  w: SandboxWeights,
+  isSprint: boolean = false
 ): ContributionBar[] {
-  const groups = getCanonicalFactorGroups(target);
+  const groups = getCanonicalFactorGroups(target, isSprint);
 
   if (sandboxEnabled) {
     return groups.map((g) => {
@@ -422,11 +460,24 @@ function computeDriverWaterfall(
 }
 
 export function RacePredictorPage() {
-  // Default to newest weekend with full corner telemetry (2023 Monaco or 2022 Monza)
+  // Sort newest year first, then cleanly by eventName; also pre-group by year for the dropdown
   const sortedWeekends = useMemo(
-    () => [...f1Data.weekends].sort((a, b) => b.year - a.year || a.circuitKey.localeCompare(b.circuitKey)),
+    () =>
+      [...f1Data.weekends].sort(
+        (a, b) => b.year - a.year || a.eventName.localeCompare(b.eventName)
+      ),
     []
   );
+
+  const weekendsByYear = useMemo(() => {
+    const groups = new Map<number, typeof sortedWeekends>();
+    for (const w of sortedWeekends) {
+      const list = groups.get(w.year) ?? [];
+      list.push(w);
+      groups.set(w.year, list);
+    }
+    return Array.from(groups.entries()).sort((a, b) => b[0] - a[0]);
+  }, [sortedWeekends]);
 
   const [selectedWeekendId, setSelectedWeekendId] = useState<string>(() => {
     const monaco23 = sortedWeekends.find((w) => w.id === '2023-monaco');
@@ -567,7 +618,7 @@ export function RacePredictorPage() {
 
   const h2hSpreadRows = useMemo(() => {
     if (!rowA || !rowB) return [];
-    const groups = getCanonicalFactorGroups(targetMode);
+    const groups = getCanonicalFactorGroups(targetMode, weekend.weekendFormat === 'sprint');
     return groups.map((g) => {
       const valA = g.getNumeric(rowA);
       const valB = g.getNumeric(rowB);
@@ -587,7 +638,9 @@ export function RacePredictorPage() {
         if (Math.abs(advA) < 1e-4) return 'Even';
         const winner = advA > 0 ? rowA.driver : rowB.driver;
         const mag = Math.abs(advA);
-        if (g.unit === 'pos') return `${winner} +${Math.round(mag)} grid`;
+        if (g.unit === 'pos') {
+          return `${winner} +${Math.round(mag)} ${g.label.includes('Grid') ? 'grid' : 'pos'}`;
+        }
         if (g.unit === 's') return `${winner} −${mag.toFixed(3)}s`;
         if (g.unit === 's/lap') return `${winner} −${mag.toFixed(3)}s/l`;
         return `${winner} +${mag.toFixed(1)} km/h`;
@@ -604,7 +657,7 @@ export function RacePredictorPage() {
         spreadText: fmtSpread(),
       };
     });
-  }, [rowA, rowB, targetMode, weekend.drivers]);
+  }, [rowA, rowB, targetMode, weekend.drivers, weekend.weekendFormat]);
 
   // Compute field-wide waterfall scale across ALL drivers in the active weekend so bars are strictly comparable across drivers!
   const { waterfallData, waterfallFieldMax } = useMemo(() => {
@@ -619,7 +672,8 @@ export function RacePredictorPage() {
         targetMode,
         effectiveModelKey,
         sandboxEnabled,
-        weights
+        weights,
+        weekend.weekendFormat === 'sprint'
       );
       for (const b of bars) {
         if (b.hasData && Math.abs(b.gain) > maxAbs) {
@@ -632,7 +686,16 @@ export function RacePredictorPage() {
     }
     const roundedMax = Math.max(0.3, Math.ceil(maxAbs * 10) / 10);
     return { waterfallData: activeBars, waterfallFieldMax: roundedMax };
-  }, [rowA, weekend.drivers, weekend.circuitKey, targetMode, effectiveModelKey, sandboxEnabled, weights]);
+  }, [
+    rowA,
+    weekend.drivers,
+    weekend.circuitKey,
+    weekend.weekendFormat,
+    targetMode,
+    effectiveModelKey,
+    sandboxEnabled,
+    weights,
+  ]);
 
   const handleRowClick = (driverCode: string) => {
     if (evidenceTab === 'waterfall') {
@@ -650,7 +713,8 @@ export function RacePredictorPage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1.5">
             <p className="text-[11px] font-bold tracking-[0.14em] text-accent uppercase">
-              Within-Track Telemetry Engine · {f1Data.meta.totalWeekends} Real GPs (2022–2024)
+              Within-Track Telemetry Engine · {f1Data.meta.totalWeekends} Real GPs (
+              {f1Data.meta.years[0]}–{f1Data.meta.years[f1Data.meta.years.length - 1]})
             </p>
             <h1 className="text-[28px] leading-[1.12] font-bold tracking-[-0.025em] text-ink-primary sm:text-[36px]">
               Qualifying &amp; Race Outcome Predictor
@@ -696,8 +760,8 @@ export function RacePredictorPage() {
 
         {/* Control Strip: Weekend selector + Model selector */}
         <div className="flex flex-col gap-3 rounded-2xl border border-hairline bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="flex flex-col gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <label className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
               <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
                 Grand Prix Weekend
               </span>
@@ -712,17 +776,21 @@ export function RacePredictorPage() {
                     setWeights(PRESET_PROFILES[nextW.circuitKey].weights);
                   }
                 }}
-                className="rounded-xl border border-hairline bg-surface-subtle px-3 py-2 text-[14px] font-semibold text-ink-primary"
+                className="w-full max-w-full min-w-0 rounded-xl border border-hairline bg-surface-subtle px-3 py-2 text-[14px] font-semibold text-ink-primary sm:w-auto"
               >
-                {sortedWeekends.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.year} {w.eventName} {w.weekendFormat === 'sprint' ? '(Sprint)' : ''}
-                  </option>
+                {weekendsByYear.map(([yr, list]) => (
+                  <optgroup key={yr} label={`${yr} Season (${list.length} GPs)`}>
+                    {list.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.year} {w.eventName} {w.weekendFormat === 'sprint' ? '(Sprint)' : ''}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </label>
 
-            <label className="flex flex-col gap-1">
+            <label className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
               <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
                 Prediction Model (Out-of-Sample LOYO)
               </span>
@@ -731,7 +799,7 @@ export function RacePredictorPage() {
                 value={effectiveModelKey}
                 disabled={sandboxEnabled}
                 onChange={(e) => setModelKey(e.target.value as ModelKey)}
-                className="rounded-xl border border-hairline bg-surface-subtle px-3 py-2 text-[14px] font-semibold text-ink-primary disabled:opacity-50"
+                className="w-full max-w-full min-w-0 rounded-xl border border-hairline bg-surface-subtle px-3 py-2 text-[14px] font-semibold text-ink-primary disabled:opacity-50 sm:w-auto"
               >
                 {availableModels.map((mk) => (
                   <option key={mk} value={mk}>
@@ -879,7 +947,7 @@ export function RacePredictorPage() {
       {/* Main 2-Column Workbench */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left 8 Cols: Projected Grid Table + Head-to-Head Duel */}
-        <div className="space-y-6 lg:col-span-8">
+        <div className="min-w-0 space-y-6 lg:col-span-8">
           <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
               <div>
@@ -959,7 +1027,7 @@ export function RacePredictorPage() {
                               </span>
                             )}
                             {row.driver === drvB && (
-                              <span className="rounded bg-ink-secondary px-1.5 py-0.2 text-[10px] font-bold text-white">
+                              <span className="rounded bg-[#B45309] px-1.5 py-0.2 text-[10px] font-bold text-white">
                                 B
                               </span>
                             )}
@@ -1091,7 +1159,16 @@ export function RacePredictorPage() {
                       ))}
                     </select>
                     <Link
-                      to={`/telemetry?track=${encodeURIComponent(circuit?.shortName ?? weekend.circuitKey)}`}
+                      to={
+                        TELEMETRY_THEATRE_TRACKS.has(weekend.circuitKey)
+                          ? `/telemetry?track=${encodeURIComponent(circuit?.shortName ?? weekend.circuitKey)}`
+                          : '/telemetry'
+                      }
+                      title={
+                        TELEMETRY_THEATRE_TRACKS.has(weekend.circuitKey)
+                          ? `Open ${circuit?.shortName ?? weekend.circuitKey} replay in Telemetry Theatre`
+                          : 'Open Telemetry Theatre (5 core replay circuits available)'
+                      }
                       className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 font-semibold text-accent hover:border-accent"
                     >
                       <Activity size={13} aria-hidden="true" />
@@ -1141,7 +1218,7 @@ export function RacePredictorPage() {
                         <div
                           key={entry.feature}
                           className={`grid grid-cols-12 items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-subtle/70 ${
-                            !entry.hasData ? 'opacity-65' : ''
+                            !entry.hasData ? 'opacity-85' : ''
                           }`}
                         >
                           {/* Factor name + raw telemetry value */}
@@ -1337,7 +1414,7 @@ export function RacePredictorPage() {
         </div>
 
         {/* Right 4 Cols: Circuit Card + Live What-If Sandbox */}
-        <aside className="space-y-6 lg:col-span-4">
+        <aside className="min-w-0 space-y-6 lg:col-span-4">
           {circuit && (
             <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-4">
               <div className="flex items-start justify-between gap-2">
@@ -1427,7 +1504,7 @@ export function RacePredictorPage() {
                 return (
                   <label
                     key={field}
-                    className={`block space-y-1 ${!avail ? 'opacity-45' : ''}`}
+                    className={`block space-y-1 ${!avail ? 'opacity-65' : ''}`}
                   >
                     <div className="flex items-center justify-between text-[12px]">
                       <span className={`font-semibold ${avail ? tone : 'text-ink-tertiary'}`}>

@@ -60,7 +60,9 @@ export interface CircuitData {
   circuitKey: string;
   name: string;
   shortName: string;
+  gpName?: string;
   location: string;
+  country?: string;
   trackLengthM: number;
   fastestLapDriver: string;
   fingerprint: TrackFingerprint;
@@ -87,6 +89,9 @@ export interface DriverWeekendRow {
   longRunPaceDelta: number | null;
   tireDegSlopeDelta: number | null;
   longRunConsistencyDelta: number | null;
+  sprintQualiPos?: number | null;
+  sprintRacePos?: number | null;
+  sprintQualiPaceDelta?: number | null;
   totalFpLaps: number | null;
   totalLongRunLaps: number | null;
   actualQualiTimeDelta: number | null;
@@ -215,7 +220,29 @@ export const FEATURE_LABELS: Record<string, string> = {
   long_run_pace_delta: 'Long-Run Pace Δ (s)',
   tire_deg_slope_delta: 'Tire Deg Slope Δ (s/lap)',
   long_run_consistency_delta: 'Long-Run Consistency Δ',
+  sprint_race_pos: 'Sprint Race Finish',
+  sprint_quali_pos: 'Sprint Quali Pos',
+  sprint_quali_pace_delta: 'Sprint Quali Pace Δ (s)',
 };
+
+export const TELEMETRY_THEATRE_TRACKS = new Set([
+  'bahrain',
+  'monaco',
+  'monza',
+  'austria',
+  'silverstone',
+]);
+
+export function formatCircuitLabel(
+  circuitKey: string,
+  circuits?: Record<string, CircuitData>
+): string {
+  const short = circuits?.[circuitKey]?.shortName;
+  if (short) return short;
+  return circuitKey
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
 
 export function getTeamColor(team: string): string {
   const t = (team || '').toLowerCase();
@@ -227,8 +254,12 @@ export function getTeamColor(team: string): string {
   if (t.includes('alpine')) return '#0093CC';
   if (t.includes('williams')) return '#64C4FF';
   if (t.includes('haas')) return '#B6BABD';
+  if (t.includes('audi')) return '#F50537';
+  if (t.includes('cadillac')) return '#C4A747';
   if (t.includes('alfa') || t.includes('sauber') || t.includes('kick')) return '#52E252';
-  if (t.includes('alphatauri') || t.includes('rb')) return '#6692FF';
+  if (t.includes('alphatauri') || t.includes('racing bulls') || t.includes('vcarb') || t.includes('rb')) {
+    return '#6692FF';
+  }
   return '#86868B';
 }
 

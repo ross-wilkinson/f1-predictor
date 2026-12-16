@@ -279,7 +279,7 @@ export function BacktestPage() {
                     fontSize: '12px',
                   }}
                 />
-                <Bar dataKey="rho" name="Spearman ρ" radius={[0, 6, 6, 0]}>
+                <Bar dataKey="rho" name="Spearman ρ" radius={[0, 6, 6, 0]} isAnimationActive={false}>
                   {barData.map((entry) => (
                     <Cell
                       key={entry.modelKey}
@@ -310,7 +310,7 @@ export function BacktestPage() {
               onChange={(e) => setCircuitFilter(e.target.value)}
               className="rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 text-[12px] font-semibold text-ink-primary"
             >
-              <option value="all">All 5 Circuits</option>
+              <option value="all">All Circuits</option>
               {f1Data.meta.circuits.map((ck) => (
                 <option key={ck} value={ck}>
                   {ck.charAt(0).toUpperCase() + ck.slice(1)}

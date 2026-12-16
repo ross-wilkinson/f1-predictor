@@ -15,9 +15,15 @@ import {
 import { CircuitFingerprintBar } from '../components/circuit/CircuitFingerprintBar';
 import { TrackMapSvg } from '../components/circuit/TrackMapSvg';
 import { f1Data } from '../data/loadData';
-import { FEATURE_LABELS, type CornerMarker, type CornerRegime } from '../types/f1';
+import {
+  FEATURE_LABELS,
+  TELEMETRY_THEATRE_TRACKS,
+  formatCircuitLabel,
+  type CornerMarker,
+  type CornerRegime,
+} from '../types/f1';
 
-const CIRCUIT_ORDER = ['monaco', 'bahrain', 'monza', 'austria', 'silverstone'];
+const FEATURED_CIRCUITS = ['monaco', 'bahrain', 'monza', 'austria', 'silverstone'];
 
 const REGIME_BADGE: Record<CornerRegime, string> = {
   slow: 'bg-regime-slow-bg text-regime-slow',
@@ -36,7 +42,16 @@ export function CircuitLabPage() {
   const [selectedCorner, setSelectedCorner] = useState<CornerMarker | null>(null);
   const [weightView, setWeightView] = useState<WeightView>('withinTrackQualiRidge');
 
-  const circuit = f1Data.circuits[circuitKey] ?? f1Data.circuits.monaco;
+  const allCircuitKeys = useMemo(() => {
+    const keys = Object.keys(f1Data.circuits);
+    const featured = FEATURED_CIRCUITS.filter((k) => keys.includes(k));
+    const rest = keys
+      .filter((k) => !FEATURED_CIRCUITS.includes(k))
+      .sort((a, b) => (f1Data.circuits[a]?.shortName ?? a).localeCompare(f1Data.circuits[b]?.shortName ?? b));
+    return [...featured, ...rest];
+  }, []);
+
+  const circuit = f1Data.circuits[circuitKey] ?? f1Data.circuits[allCircuitKeys[0]];
 
   const activeCorner = useMemo(() => {
     if (selectedCorner && circuit.corners.some((c) => c.id === selectedCorner.id)) {
@@ -46,21 +61,32 @@ export function CircuitLabPage() {
   }, [selectedCorner, circuit]);
 
   const weightRows = f1Data.weights[weightView];
-  const weightCircuits = useMemo(() => {
+  const weightColumns = useMemo(() => {
     if (!weightRows.length) return [];
-    return Object.keys(weightRows[0]).filter((k) => k !== 'feature' && k !== 'global_fallback');
+    const keys = Object.keys(weightRows[0]).filter((k) => k !== 'feature');
+    const featured = FEATURED_CIRCUITS.filter((k) => keys.includes(k));
+    const rest = keys
+      .filter((k) => k !== 'global_fallback' && !FEATURED_CIRCUITS.includes(k))
+      .sort((a, b) =>
+        formatCircuitLabel(a, f1Data.circuits).localeCompare(
+          formatCircuitLabel(b, f1Data.circuits)
+        )
+      );
+    const ordered = [...featured, ...rest];
+    if (keys.includes('global_fallback')) ordered.push('global_fallback');
+    return ordered;
   }, [weightRows]);
 
   const maxAbsWeight = useMemo(() => {
     let m = 0.05;
     for (const row of weightRows) {
-      for (const ck of weightCircuits) {
+      for (const ck of weightColumns) {
         const v = row[ck];
         if (typeof v === 'number' && Math.abs(v) > m) m = Math.abs(v);
       }
     }
     return m;
-  }, [weightRows, weightCircuits]);
+  }, [weightRows, weightColumns]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
@@ -81,9 +107,9 @@ export function CircuitLabPage() {
           </p>
         </div>
 
-        {/* Circuit Selector Pills */}
+        {/* Circuit Selector: Quick Featured Pills + Full Calendar Dropdown (scales cleanly to 24+ circuits) */}
         <div className="flex flex-wrap items-center gap-2">
-          {CIRCUIT_ORDER.filter((k) => f1Data.circuits[k]).map((k) => {
+          {FEATURED_CIRCUITS.filter((k) => f1Data.circuits[k]).map((k) => {
             const c = f1Data.circuits[k];
             const active = k === circuitKey;
             return (
@@ -94,7 +120,7 @@ export function CircuitLabPage() {
                   setCircuitKey(k);
                   setSelectedCorner(null);
                 }}
-                className={`rounded-full border px-4 py-1.5 text-[13px] font-semibold transition-colors ${
+                className={`rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
                   active
                     ? 'border-accent bg-accent-fill text-white'
                     : 'border-hairline bg-surface text-ink-primary hover:border-accent'
@@ -107,19 +133,54 @@ export function CircuitLabPage() {
               </button>
             );
           })}
-          <Link
-            to={`/telemetry?track=${encodeURIComponent(circuit.shortName)}`}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface-subtle px-3.5 py-1.5 text-[13px] font-semibold text-ink-primary transition-colors hover:border-accent hover:text-accent"
-          >
-            <Activity size={14} aria-hidden="true" />
-            Launch {circuit.shortName} Telemetry →
-          </Link>
+          {allCircuitKeys.length > FEATURED_CIRCUITS.length && (
+            <select
+              aria-label="All F1 Circuits"
+              value={circuitKey}
+              onChange={(e) => {
+                setCircuitKey(e.target.value);
+                setSelectedCorner(null);
+              }}
+              className="max-w-full min-w-0 rounded-full border border-hairline bg-surface px-3.5 py-1.5 text-[13px] font-semibold text-ink-primary hover:border-accent"
+            >
+              {allCircuitKeys.map((k) => {
+                const c = f1Data.circuits[k];
+                return (
+                  <option key={k} value={k}>
+                    {c.shortName} ({c.corners.length}T · {(c.trackLengthM / 1000).toFixed(2)} km)
+                  </option>
+                );
+              })}
+            </select>
+          )}
+          {TELEMETRY_THEATRE_TRACKS.has(circuit.circuitKey) ? (
+            <Link
+              to={`/telemetry?track=${encodeURIComponent(circuit.shortName)}`}
+              className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface-subtle px-3.5 py-1.5 text-[13px] font-semibold text-ink-primary transition-colors hover:border-accent hover:text-accent sm:ml-auto"
+            >
+              <Activity size={14} aria-hidden="true" />
+              Launch {circuit.shortName} Telemetry →
+            </Link>
+          ) : (
+            <Link
+              to="/telemetry"
+              title="Audio-telemetry replay laps are available for Bahrain, Monaco, Monza, Austria & Silverstone"
+              className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface-subtle px-3.5 py-1.5 text-[13px] font-semibold text-ink-secondary transition-colors hover:border-accent hover:text-accent sm:ml-auto"
+            >
+              <Activity size={14} aria-hidden="true" />
+              Open Telemetry Theatre
+              <span className="hidden text-[11px] font-normal text-ink-tertiary md:inline">
+                (5 core tracks)
+              </span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          )}
         </div>
       </section>
 
       {/* Main Split: Track Map SVG + Synchronized Speed Trace */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-6">
+        <section className="min-w-0 space-y-4 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-6">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="text-[18px] font-bold tracking-tight text-ink-primary">
@@ -158,7 +219,7 @@ export function CircuitLabPage() {
         </section>
 
         {/* Distance vs Speed Trace + Corner Catalog */}
-        <section className="flex flex-col justify-between gap-4 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-6">
+        <section className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-6">
           <div>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -195,6 +256,7 @@ export function CircuitLabPage() {
                   <YAxis
                     domain={[0, 355]}
                     unit=" km/h"
+                    width={68}
                     tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
                   />
                   <Tooltip
@@ -277,19 +339,20 @@ export function CircuitLabPage() {
       </div>
 
       {/* All-Circuits Fingerprint Matrix + Within-Track Learned Weights Heatmap */}
-      <section className="rounded-2xl border border-hairline bg-surface p-5">
+      <section className="min-w-0 rounded-2xl border border-hairline bg-surface p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[18px] font-bold tracking-tight text-ink-primary">
               Learned Within-Track Feature Weights Across Circuits
             </h2>
             <p className="text-[13px] text-ink-secondary">
-              Standardized coefficients learned independently per circuit. Negative values (blue)
-              reduce qualifying lap-time delta or race finish rank (i.e., faster / better).
+              Standardized coefficients learned independently per circuit ({weightColumns.length}{' '}
+              columns; scroll horizontally to inspect all tracks). Negative values (blue) reduce
+              qualifying lap-time delta or race finish rank.
             </p>
           </div>
 
-          <div className="inline-flex flex-wrap rounded-2xl border border-hairline bg-surface-subtle p-0.5 text-[12px] sm:rounded-full">
+          <div className="inline-flex max-w-full flex-wrap rounded-2xl border border-hairline bg-surface-subtle p-0.5 text-[12px] sm:rounded-full">
             {(
               [
                 ['withinTrackQualiRidge', 'Quali Ridge'],
@@ -314,14 +377,21 @@ export function CircuitLabPage() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="w-full max-w-full overflow-x-auto rounded-xl border border-hairline/60">
           <table className="w-full border-collapse text-left text-[13px]">
             <thead>
-              <tr className="border-b border-hairline text-[11px] font-bold tracking-wider text-ink-tertiary uppercase">
-                <th className="px-3 py-2.5">Feature</th>
-                {weightCircuits.map((ck) => (
-                  <th key={ck} className="px-3 py-2.5 text-center">
-                    {ck.charAt(0).toUpperCase() + ck.slice(1)}
+              <tr className="border-b border-hairline text-[11px] font-bold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
+                <th className="sticky left-0 z-10 min-w-[170px] border-r border-hairline bg-surface px-3 py-2.5">
+                  Feature
+                </th>
+                {weightColumns.map((ck) => (
+                  <th
+                    key={ck}
+                    className={`px-3 py-2.5 text-center ${
+                      ck === 'global_fallback' ? 'border-l border-hairline bg-surface-subtle/60' : ''
+                    }`}
+                  >
+                    {ck === 'global_fallback' ? 'Global' : formatCircuitLabel(ck, f1Data.circuits)}
                   </th>
                 ))}
               </tr>
@@ -329,14 +399,19 @@ export function CircuitLabPage() {
             <tbody className="divide-y divide-hairline/50 tabular-nums">
               {weightRows.map((row) => (
                 <tr key={row.feature}>
-                  <td className="px-3 py-2 font-medium text-ink-primary">
+                  <td className="sticky left-0 z-10 min-w-[170px] border-r border-hairline bg-surface px-3 py-2 font-medium whitespace-nowrap text-ink-primary">
                     {FEATURE_LABELS[row.feature] ?? row.feature}
                   </td>
-                  {weightCircuits.map((ck) => {
-                    const val = typeof row[ck] === 'number' ? (row[ck] as number) : 0;
-                    const intensity = Math.min(0.42, (Math.abs(val) / maxAbsWeight) * 0.42);
-                    const bg =
-                      val < -0.001
+                  {weightColumns.map((ck) => {
+                    const raw = row[ck];
+                    const hasVal = typeof raw === 'number' && Number.isFinite(raw);
+                    const val = hasVal ? raw : 0;
+                    const intensity = hasVal
+                      ? Math.min(0.42, (Math.abs(val) / maxAbsWeight) * 0.42)
+                      : 0;
+                    const bg = !hasVal
+                      ? 'transparent'
+                      : val < -0.001
                         ? `rgba(0, 113, 227, ${intensity})`
                         : val > 0.001
                           ? `rgba(225, 29, 72, ${intensity})`
@@ -345,9 +420,15 @@ export function CircuitLabPage() {
                       <td
                         key={ck}
                         style={{ backgroundColor: bg }}
-                        className="px-3 py-2 text-center font-mono text-[12px] font-semibold text-ink-primary"
+                        className={`px-3 py-2 text-center font-mono text-[12px] whitespace-nowrap ${
+                          hasVal ? 'font-semibold text-ink-primary' : 'text-ink-tertiary'
+                        } ${ck === 'global_fallback' ? 'border-l border-hairline' : ''}`}
                       >
-                        {val === 0 ? '0.000' : `${val > 0 ? '+' : ''}${val.toFixed(3)}`}
+                        {!hasVal
+                          ? '—'
+                          : Math.abs(val) < 0.0005
+                            ? '0.000'
+                            : `${val > 0 ? '+' : ''}${val.toFixed(3)}`}
                       </td>
                     );
                   })}

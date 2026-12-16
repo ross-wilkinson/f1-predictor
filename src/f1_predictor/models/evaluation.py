@@ -351,7 +351,7 @@ def evaluate_models_loyo(
                     n_sub = len(sub)
                     mc = [
                         compute_weekend_ranking_metrics(y_true, rng.permutation(n_sub).astype(float), act_pos)
-                        for _ in range(200)
+                        for _ in range(50)
                     ]
                     mc_df = pd.DataFrame(mc)
                     m = {col: float(mc_df[col].mean()) for col in mc_df.columns}

@@ -127,6 +127,9 @@ BASE_RACE_FEATURES = [
     "speed_trap_delta",
     "top_speed_delta",
     "long_run_consistency_delta",
+    "sprint_race_pos",
+    "sprint_quali_pos",
+    "sprint_quali_pace_delta",
 ]
 
 # Post-Qualifying Sunday Race features (available ~24h before Race once Q completes)
