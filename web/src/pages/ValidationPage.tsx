@@ -14,6 +14,9 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
+  Line,
+  LineChart,
   ReferenceLine,
   ResponsiveContainer,
   Scatter,
@@ -28,8 +31,10 @@ import {
   MODEL_LABELS,
   MODEL_SHORT_LABELS,
   formatCircuitLabel,
+  getTeamColor,
   type ModelKey,
   type ModelMetricRow,
+  type OrderEffectModelKey,
   type TargetMode,
 } from '../types/f1';
 
@@ -75,9 +80,44 @@ function tierBarColor(row: ModelMetricRow): string {
   return '#059669';
 }
 
+const ORDER_SERIES_META: Record<
+  OrderEffectModelKey,
+  { label: string; color: string; dash?: string; width: number }
+> = {
+  hierarchical_prior_baseline: {
+    label: 'Online Nested Prior',
+    color: '#D97706',
+    dash: '5 4',
+    width: 2,
+  },
+  pooled_interaction_elasticnet: {
+    label: 'Frozen FP Telemetry',
+    color: '#0071E3',
+    width: 2,
+  },
+  pooled_hierarchical_elasticnet: {
+    label: 'Pooled Hierarchical EN',
+    color: '#059669',
+    width: 2.5,
+  },
+  online_expanding_pooled_en: {
+    label: 'Online Expanding Refit',
+    color: '#7C3AED',
+    dash: '4 3',
+    width: 2,
+  },
+};
+
+function formatHypothesis(row: ModelMetricRow): string | undefined {
+  if (row.model === 'random_shuffle') {
+    return 'Zero-skill reference floor (50 random permutations per GP).';
+  }
+  return row.hypothesis;
+}
+
 export function ValidationPage() {
   const [targetMode, setTargetMode] = useState<TargetMode>('quali');
-  const [scatterModel, setScatterModel] = useState<ModelKey>('within_track_elasticnet');
+  const [scatterModel, setScatterModel] = useState<ModelKey>('pooled_hierarchical_elasticnet');
   const [circuitFilter, setCircuitFilter] = useState<string>('all');
   const [yearFilter, setYearFilter] = useState<string>('all');
   const [underHoodOpen, setUnderHoodOpen] = useState<boolean>(false);
@@ -106,7 +146,7 @@ export function ValidationPage() {
     ? scatterModel
     : (selectableModels[0]?.model ?? 'within_track_elasticnet');
 
-  // Honest Empirical Verdict adapting dynamically to ANY winner across the 10-model Complexity Ladder
+  // Honest Empirical Verdict adapting dynamically to ANY winner across the 12-model Complexity Ladder
   const verdict = useMemo(() => {
     const ranked = [...summaryRows].sort(
       (a, b) => (b.spearman_rho ?? -99) - (a.spearman_rho ?? -99)
@@ -117,6 +157,7 @@ export function ValidationPage() {
     const bestTier1 = ranked.find((r) => r.tier === 1);
     const bestTrackAware = ranked.find(
       (r) =>
+        r.model === 'pooled_hierarchical_elasticnet' ||
         r.model === 'within_track_elasticnet' ||
         r.model === 'within_track_ridge' ||
         r.model === 'pooled_interaction_elasticnet' ||
@@ -151,6 +192,7 @@ export function ValidationPage() {
       : 'Track-Aware Model';
 
     const isPooledWinner =
+      bestOverall?.model === 'pooled_hierarchical_elasticnet' ||
       bestOverall?.model === 'pooled_interaction_ridge' ||
       bestOverall?.model === 'pooled_interaction_elasticnet';
     const isWithinWinner =
@@ -159,6 +201,45 @@ export function ValidationPage() {
     const isGbrWinner = bestOverall?.model === 'global_gbr';
     const isTier1Winner = bestOverall?.tier === 1;
     const isTier0Winner = bestOverall?.tier === 0;
+
+    const gridRow =
+      targetMode === 'race_post_quali'
+        ? summaryRows.find((r) => r.model === 'quali_grid_baseline')
+        : undefined;
+    let gridCaveat = '';
+    let sweepsGrid = false;
+    if (gridRow && bestOverall && bestOverall.model !== 'quali_grid_baseline') {
+      const gridMpe = gridRow.mean_pos_error ?? 99;
+      const winMpe = bestOverall.mean_pos_error ?? 99;
+      const gridP1 = gridRow.p1_hit ?? 0;
+      const winP1 = bestOverall.p1_hit ?? 0;
+      const gridRho = gridRow.spearman_rho ?? 0;
+      const gridTau = gridRow.kendall_tau ?? 0;
+      const winTau = bestOverall.kendall_tau ?? 0;
+      const gridTop3 = gridRow.top3_hits ?? 0;
+      const winTop3 = bestOverall.top3_hits ?? 0;
+
+      const hasLowerMpe = gridMpe < winMpe;
+      const hasHigherP1 = gridP1 > winP1;
+      if (hasLowerMpe || hasHigherP1) {
+        const parts: string[] = [];
+        if (hasLowerMpe) {
+          parts.push(`lower MPE (${gridMpe.toFixed(2)} vs ${winMpe.toFixed(2)} pos)`);
+        }
+        if (hasHigherP1) {
+          parts.push(
+            `higher P1 hit rate (${Math.round(gridP1 * 100)}% vs ${Math.round(winP1 * 100)}%)`
+          );
+        }
+        gridCaveat = ` (Note: zero-ML Qualifying Grid Order still achieves ${parts.join(' and ')}.)`;
+      } else if (rhoWin > gridRho && winTau > gridTau && winTop3 > gridTop3) {
+        sweepsGrid = true;
+        gridCaveat =
+          ` (Sweeps Qualifying Grid Order across all 5 metrics: ρ ${rhoWin.toFixed(3)} vs ${gridRho.toFixed(3)}, ` +
+          `τ ${winTau.toFixed(3)} vs ${gridTau.toFixed(3)}, MPE ${winMpe.toFixed(2)} vs ${gridMpe.toFixed(2)} pos, ` +
+          `Top-3 ${(winTop3 * 3).toFixed(2)} vs ${(gridTop3 * 3).toFixed(2)}/3, and ${Math.round(winP1 * 100)}% vs ${Math.round(gridP1 * 100)}% P1 hit.)`;
+      }
+    }
 
     let headline: string;
     let statusTone: 'track' | 'global' | 'baseline' = 'baseline';
@@ -180,7 +261,9 @@ export function ValidationPage() {
     } else if (isPooledWinner) {
       if (trackBeatsGlobal && trackBeatsNaive) {
         statusTone = 'track';
-        headline = `Track-aware ${winName} leads ${targetLabel} across ${nW} GPs, beating Global Ridge and naive baselines.`;
+        headline = sweepsGrid
+          ? `${winName} sweeps ${targetLabel} across ${nW} GPs (ρ = ${rhoWin.toFixed(3)}), beating Qualifying Grid Order on ρ, τ, MPE, Top-3, and P1 hit.`
+          : `Track-aware ${winName} leads ${targetLabel} across ${nW} GPs (ρ = ${rhoWin.toFixed(3)}), beating ${t0Name} and Global Ridge.`;
       } else {
         statusTone = trackBeatsNaive ? 'global' : 'baseline';
         headline = `${winName} edges ${targetLabel} across ${nW} GPs (narrow margin over simpler tiers).`;
@@ -198,32 +281,6 @@ export function ValidationPage() {
       headline = `Zero-ML ${winName} still leads ${targetLabel} across ${nW} GPs — added complexity does not beat the baseline.`;
     } else {
       headline = `${winName} leads ${targetLabel} across ${nW} GPs (ρ = ${rhoWin.toFixed(3)}).`;
-    }
-
-    const gridRow =
-      targetMode === 'race_post_quali'
-        ? summaryRows.find((r) => r.model === 'quali_grid_baseline')
-        : undefined;
-    let gridCaveat = '';
-    if (gridRow && bestOverall && bestOverall.model !== 'quali_grid_baseline') {
-      const gridMpe = gridRow.mean_pos_error ?? 99;
-      const winMpe = bestOverall.mean_pos_error ?? 99;
-      const gridP1 = gridRow.p1_hit ?? 0;
-      const winP1 = bestOverall.p1_hit ?? 0;
-      const hasLowerMpe = gridMpe < winMpe;
-      const hasHigherP1 = gridP1 > winP1;
-      if (hasLowerMpe || hasHigherP1) {
-        const parts: string[] = [];
-        if (hasLowerMpe) {
-          parts.push(`lower MPE (${gridMpe.toFixed(2)} vs ${winMpe.toFixed(2)} pos)`);
-        }
-        if (hasHigherP1) {
-          parts.push(
-            `higher P1 hit rate (${Math.round(gridP1 * 100)}% vs ${Math.round(winP1 * 100)}%)`
-          );
-        }
-        gridCaveat = ` (Note: zero-ML Qualifying Grid Order still achieves ${parts.join(' and ')}.)`;
-      }
     }
 
     const fmtMargin = (a: number, b: number) => `${a - b >= 0 ? '+' : ''}${(a - b).toFixed(3)}`;
@@ -256,7 +313,7 @@ export function ValidationPage() {
         const rawRho = Number((r.spearman_rho ?? 0).toFixed(3));
         return {
           model: MODEL_SHORT_LABELS[r.model] ?? r.model,
-          fullName: r.label ?? MODEL_LABELS[r.model] ?? r.model,
+          fullName: MODEL_LABELS[r.model] ?? r.label ?? r.model,
           tierLabel: r.tier_label ?? `Tier ${r.tier ?? 2}`,
           rho: Math.max(0, rawRho),
           rawRho,
@@ -266,6 +323,61 @@ export function ValidationPage() {
       }),
     [summaryRows]
   );
+
+  const orderEffect = f1Data.orderEffect?.[targetMode];
+  const { orderChartData, orderDomain } = useMemo(() => {
+    if (!orderEffect?.models.length) {
+      return {
+        orderChartData: [] as Array<Record<string, string | number | null>>,
+        orderDomain: [0.45, 0.9] as [number, number],
+      };
+    }
+    const stages = orderEffect.models[0].bins.map((b) => b.stage);
+    let minVal = 1;
+    let maxVal = 0;
+    const rows = stages.map((stage, idx) => {
+      const pt: Record<string, string | number | null> = { stage };
+      for (const m of orderEffect.models) {
+        const v = m.bins[idx]?.spearmanRho ?? null;
+        pt[m.model] = v !== null ? Number(v.toFixed(3)) : null;
+        if (v !== null) {
+          if (v < minVal) minVal = v;
+          if (v > maxVal) maxVal = v;
+        }
+      }
+      return pt;
+    });
+    const lo = Math.max(0, Math.floor(minVal * 20) / 20 - 0.05);
+    const hi = Math.min(1, Math.ceil(maxVal * 20) / 20 + 0.05);
+    return {
+      orderChartData: rows,
+      orderDomain: [Number(lo.toFixed(2)), Number(hi.toFixed(2))] as [number, number],
+    };
+  }, [orderEffect]);
+
+  const seatSwap = f1Data.seatSwapCheck;
+  const seatSwapNarrative = useMemo(() => {
+    if (!seatSwap?.rows.length) return null;
+    const r2 = seatSwap.rows.find((r) => r.roundNum === seatSwap.switchRound - 1);
+    const r3 = seatSwap.rows.find((r) => r.roundNum === seatSwap.switchRound);
+    const rLast = seatSwap.rows[seatSwap.rows.length - 1];
+    const fmt = (v: number | null | undefined, isQuali: boolean) => {
+      if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+      return `${v >= 0 ? '+' : ''}${v.toFixed(isQuali ? 3 : 2)}${isQuali ? 's' : ''}`;
+    };
+    const isQuali = targetMode === 'quali';
+    const r2Car = fmt(isQuali ? r2?.qualiConstructorRollingForm : r2?.raceConstructorRollingForm, isQuali);
+    const r3Car = fmt(isQuali ? r3?.qualiConstructorRollingForm : r3?.raceConstructorRollingForm, isQuali);
+    const r3Off = fmt(
+      isQuali ? r3?.qualiDriverWithinConstructorOffset : r3?.raceDriverWithinConstructorOffset,
+      isQuali
+    );
+    const rLastOff = fmt(
+      isQuali ? rLast?.qualiDriverWithinConstructorOffset : rLast?.raceDriverWithinConstructorOffset,
+      isQuali
+    );
+    return { r2Car, r3Car, r3Off, rLastOff, rLastRound: rLast?.roundNum ?? 17 };
+  }, [seatSwap, targetMode]);
 
   const ladderMaxRho = useMemo(
     () => Math.max(0.85, ...ladderChartData.map((d) => d.rho)),
@@ -405,37 +517,37 @@ export function ValidationPage() {
           </div>
 
           {/* 3-Tier Quick Compare Cards */}
-          <div className="grid grid-cols-3 gap-2.5 tabular-nums sm:min-w-[330px]">
-            <div className="rounded-xl border border-hairline bg-surface-subtle p-3">
+          <div className="grid grid-cols-3 gap-2 tabular-nums sm:min-w-[330px] sm:gap-2.5">
+            <div className="rounded-xl border border-hairline bg-surface-subtle p-2.5 sm:p-3">
               <p className="text-[10px] font-bold tracking-wider text-regime-medium uppercase">
                 Best Tier 0
               </p>
               <p className="mt-1 text-[20px] font-bold text-ink-primary">
                 {(verdict.bestTier0?.spearman_rho ?? 0).toFixed(3)}
               </p>
-              <p className="truncate text-[11px] text-ink-secondary">
+              <p className="text-[10.5px] leading-tight text-ink-secondary sm:text-[11px]">
                 {verdict.bestTier0 ? MODEL_SHORT_LABELS[verdict.bestTier0.model] : '—'}
               </p>
             </div>
-            <div className="rounded-xl border border-hairline bg-surface-subtle p-3">
+            <div className="rounded-xl border border-hairline bg-surface-subtle p-2.5 sm:p-3">
               <p className="text-[10px] font-bold tracking-wider text-accent uppercase">
                 Best Global
               </p>
               <p className="mt-1 text-[20px] font-bold text-ink-primary">
                 {(verdict.bestTier1?.spearman_rho ?? 0).toFixed(3)}
               </p>
-              <p className="truncate text-[11px] text-ink-secondary">
+              <p className="text-[10.5px] leading-tight text-ink-secondary sm:text-[11px]">
                 {verdict.bestTier1 ? MODEL_SHORT_LABELS[verdict.bestTier1.model] : '—'}
               </p>
             </div>
-            <div className="rounded-xl border border-hairline bg-surface-subtle p-3">
+            <div className="rounded-xl border border-hairline bg-surface-subtle p-2.5 sm:p-3">
               <p className="text-[10px] font-bold tracking-wider text-regime-fast uppercase">
                 Best Track
               </p>
               <p className="mt-1 text-[20px] font-bold text-ink-primary">
                 {(verdict.bestTrackSpec?.spearman_rho ?? 0).toFixed(3)}
               </p>
-              <p className="truncate text-[11px] text-ink-secondary">
+              <p className="text-[10.5px] leading-tight text-ink-secondary sm:text-[11px]">
                 {verdict.bestTrackSpec ? MODEL_SHORT_LABELS[verdict.bestTrackSpec.model] : '—'}
               </p>
             </div>
@@ -454,7 +566,7 @@ export function ValidationPage() {
               Higher is better (0.00 = random shuffle, 1.00 = exact grid order).
             </p>
           </div>
-          <div className="h-[340px] w-full">
+          <div className="h-[390px] w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
                 data={ladderChartData}
@@ -476,18 +588,24 @@ export function ValidationPage() {
                 <YAxis
                   type="category"
                   dataKey="model"
-                  width={94}
+                  width={102}
                   tick={{ fontSize: 11, fill: 'var(--color-ink-primary)', fontWeight: 600 }}
                 />
                 <ReferenceLine x={0} stroke="var(--color-ink-tertiary)" />
                 <Tooltip
+                  labelFormatter={(_, payload) => {
+                    const p = payload?.[0]?.payload as
+                      | { fullName?: string; tierLabel?: string }
+                      | undefined;
+                    return p ? `${p.fullName} · ${p.tierLabel}` : '';
+                  }}
                   formatter={(
                     _v: number,
                     _name: string,
-                    props: { payload?: { fullName: string; rawRho: number; mpe: number } }
+                    props: { payload?: { rawRho: number; mpe: number } }
                   ) => [
                     `ρ = ${(props.payload?.rawRho ?? 0).toFixed(3)} (MPE ${(props.payload?.mpe ?? 0).toFixed(2)} pos)`,
-                    props.payload?.fullName ?? 'Model',
+                    'LOYO',
                   ]}
                   contentStyle={{
                     backgroundColor: 'var(--color-surface)',
@@ -571,16 +689,16 @@ export function ValidationPage() {
                       </td>
                       <td className="px-2 py-2">
                         <div className="font-semibold text-ink-primary">
-                          {row.label ?? MODEL_LABELS[row.model] ?? row.model}
+                          {MODEL_LABELS[row.model] ?? row.label ?? row.model}
                           {idx === 0 && (
                             <span className="ml-1.5 inline-block whitespace-nowrap rounded-full bg-regime-fast-bg px-1.5 py-0.5 text-[10px] font-bold text-regime-fast">
                               Top ρ
                             </span>
                           )}
                         </div>
-                        {row.hypothesis && (
+                        {formatHypothesis(row) && (
                           <div className="max-w-[165px] truncate text-[10.5px] text-ink-tertiary sm:max-w-[260px]">
-                            {row.hypothesis}
+                            {formatHypothesis(row)}
                           </div>
                         )}
                       </td>
@@ -809,6 +927,283 @@ export function ValidationPage() {
           </div>
         </section>
       </div>
+
+      {/* Within-Season Order Effect & Driver-in-Constructor Nesting */}
+      {(orderEffect || seatSwap) && (
+        <section className="space-y-4">
+          <div className="space-y-1">
+            <p className="text-[11px] font-bold tracking-[0.14em] text-accent uppercase">
+              Round 1 → Round 24 Dynamics · Driver-in-Constructor Nesting
+            </p>
+            <h2 className="text-[20px] font-bold tracking-tight text-ink-primary sm:text-[24px]">
+              Within-Season Order Effect &amp; Driver-in-Constructor Nesting
+            </h2>
+            <p className="editorial-measure text-[13.5px] leading-relaxed text-ink-secondary">
+              Tracks how predictive accuracy evolves across full 24-race calendars (2023–2026) and
+              verifies that decomposing rolling form into{' '}
+              <strong className="text-ink-primary">Car Prior + Driver|Car Offset</strong> transfers
+              cleanly across mid-season seat swaps.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Left Card: Season Progression LineChart + Early vs Late Pills */}
+            {orderEffect && (
+              <section className="flex min-w-0 flex-col justify-between gap-4 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-5">
+                <div className="space-y-1">
+                  <h3 className="text-[16px] font-bold tracking-tight text-ink-primary">
+                    Season Progression (Round 1 → Round 24)
+                  </h3>
+                  <p className="text-[12px] text-ink-secondary">
+                    Mean Spearman ρ across 6 calendar stages ({orderEffect.years.join(', ')}).
+                  </p>
+                </div>
+
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart
+                      data={orderChartData}
+                      margin={{ top: 8, right: 16, left: -10, bottom: 4 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="var(--color-hairline)"
+                        opacity={0.45}
+                      />
+                      <XAxis
+                        dataKey="stage"
+                        interval={0}
+                        padding={{ left: 8, right: 8 }}
+                        tick={{ fontSize: 10, fill: 'var(--color-ink-secondary)' }}
+                      />
+                      <YAxis
+                        domain={orderDomain}
+                        tickFormatter={(v) => Number(v).toFixed(2)}
+                        tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                      />
+                      <Tooltip
+                        formatter={(value: number, name: string) => [
+                          `ρ = ${Number(value).toFixed(3)}`,
+                          name,
+                        ]}
+                        contentStyle={{
+                          backgroundColor: 'var(--color-surface)',
+                          borderColor: 'var(--color-hairline)',
+                          borderRadius: '12px',
+                          fontSize: '12px',
+                          color: 'var(--color-ink-primary)',
+                        }}
+                        itemStyle={{ color: 'var(--color-ink-primary)' }}
+                        labelStyle={{ color: 'var(--color-ink-primary)', fontWeight: 700 }}
+                      />
+                      <Legend
+                        wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }}
+                        iconType="line"
+                      />
+                      {orderEffect.models.map((m) => {
+                        const meta = ORDER_SERIES_META[m.model];
+                        return (
+                          <Line
+                            key={m.model}
+                            type="monotone"
+                            dataKey={m.model}
+                            name={meta.label}
+                            stroke={meta.color}
+                            strokeWidth={meta.width}
+                            strokeDasharray={meta.dash}
+                            dot={{ r: 3, fill: meta.color }}
+                            activeDot={{ r: 5 }}
+                            isAnimationActive={false}
+                          />
+                        );
+                      })}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+
+                {/* Early (R1–8) vs Late (R17–24) Δρ & p-value pills */}
+                <div className="grid grid-cols-1 gap-2 tabular-nums sm:grid-cols-2">
+                  {orderEffect.models.map((m) => {
+                    const meta = ORDER_SERIES_META[m.model];
+                    const delta = m.deltaLateMinusEarly;
+                    const pVal = m.pValue;
+                    return (
+                      <div
+                        key={m.model}
+                        className="rounded-xl border border-hairline bg-surface-subtle/70 px-2.5 py-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="inline-flex min-w-0 items-center gap-1.5 text-[10.5px] leading-tight font-bold text-ink-primary sm:text-[11px]">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: meta.color }}
+                              aria-hidden="true"
+                            />
+                            <span>{meta.label}</span>
+                          </span>
+                          <span
+                            className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-bold ${
+                              delta !== null && delta >= 0
+                                ? 'bg-regime-fast-bg text-regime-fast'
+                                : 'bg-surface text-ink-secondary'
+                            }`}
+                          >
+                            {delta !== null
+                              ? `Δρ ${delta >= 0 ? '+' : ''}${delta.toFixed(3)}`
+                              : '—'}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex items-center justify-between text-[11px] text-ink-secondary">
+                          <span>
+                            R1–8 <strong className="text-ink-primary">{m.earlyRho?.toFixed(3) ?? '—'}</strong>{' '}
+                            → R17–24 <strong className="text-ink-primary">{m.lateRho?.toFixed(3) ?? '—'}</strong>
+                          </span>
+                          <span className="text-ink-tertiary">
+                            {pVal !== null ? (pVal < 0.001 ? 'p < .001' : `p = ${pVal.toFixed(3)}`) : ''}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {/* Right Card: Seat-Swap Reality Check — Liam Lawson */}
+            {seatSwap && (
+              <section className="flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-2xl border border-hairline bg-surface lg:col-span-7">
+                <div className="border-b border-hairline px-5 py-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-[16px] font-bold tracking-tight text-ink-primary">
+                      Seat-Swap Reality Check — Liam Lawson ({seatSwap.year}{' '}
+                      <span className="text-ink-secondary">Red Bull → Racing Bulls</span>)
+                    </h3>
+                    <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-[11px] font-bold text-accent">
+                      R{seatSwap.switchRound} Suzuka Switch
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[12px] text-ink-secondary">
+                    Causal out-of-sample decomposition entering each weekend (prior rounds only,
+                    zero leakage).
+                  </p>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-[12px] tabular-nums">
+                    <thead>
+                      <tr className="border-b border-hairline bg-surface-subtle/60 text-[10px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
+                        <th className="px-3 py-2">Rd</th>
+                        <th className="px-2.5 py-2">GP</th>
+                        <th className="px-2.5 py-2">Team</th>
+                        <th className="px-2.5 py-2 text-right">Car Prior</th>
+                        <th className="px-2.5 py-2 text-right">Driver Offset</th>
+                        <th className="px-2.5 py-2 text-right">Hier. Prior</th>
+                        <th className="px-2.5 py-2 text-right">Pooled Hier.</th>
+                        <th className="px-3 py-2 text-right">Actual</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-hairline/60 whitespace-nowrap">
+                      {seatSwap.rows.map((row) => {
+                        const isSwitch = row.roundNum === seatSwap.switchRound;
+                        const isQuali = targetMode === 'quali';
+                        const carPrior = isQuali
+                          ? row.qualiConstructorRollingForm
+                          : row.raceConstructorRollingForm;
+                        const driverOffset = isQuali
+                          ? row.qualiDriverWithinConstructorOffset
+                          : row.raceDriverWithinConstructorOffset;
+                        const hierRank = isQuali
+                          ? row.qualiHierarchicalPriorPredRank
+                          : row.raceHierarchicalPriorPredRank;
+                        const pooledRank = isQuali
+                          ? row.qualiPooledHierarchicalPredRank
+                          : targetMode === 'race_post_quali'
+                            ? row.racePostQualiHierarchicalPredRank
+                            : row.racePooledHierarchicalPredRank;
+                        const actualPos = isQuali ? row.actualQualiPos : row.actualRacePos;
+
+                        const fmtPrior = (v: number | null) => {
+                          if (v === null || !Number.isFinite(v)) return '—';
+                          return `${v >= 0 ? '+' : ''}${v.toFixed(isQuali ? 3 : 2)}${isQuali ? 's' : ''}`;
+                        };
+
+                        return (
+                          <tr
+                            key={`${row.year}-${row.roundNum}-${row.circuitKey}`}
+                            className={
+                              isSwitch
+                                ? 'bg-accent/[0.08] font-medium'
+                                : 'hover:bg-surface-subtle/60'
+                            }
+                          >
+                            <td className="px-3 py-2 font-bold text-ink-primary">
+                              R{row.roundNum}
+                            </td>
+                            <td className="px-2.5 py-2 text-ink-primary">
+                              <span title={row.eventName}>
+                                {formatCircuitLabel(row.circuitKey, f1Data.circuits)}
+                              </span>
+                              {isSwitch && (
+                                <span className="ml-1.5 rounded-full bg-accent-fill px-1.5 py-0.5 text-[9.5px] font-bold text-white uppercase">
+                                  Swap
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-2.5 py-2">
+                              <span className="inline-flex items-center gap-1.5 text-ink-primary">
+                                <span
+                                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                  style={{ backgroundColor: getTeamColor(row.team) }}
+                                  aria-hidden="true"
+                                />
+                                <span>{row.team}</span>
+                              </span>
+                            </td>
+                            <td
+                              className={`px-2.5 py-2 text-right font-mono text-[11.5px] ${
+                                carPrior !== null && carPrior < -0.01
+                                  ? 'font-semibold text-regime-fast'
+                                  : 'text-ink-secondary'
+                              }`}
+                            >
+                              {fmtPrior(carPrior)}
+                            </td>
+                            <td className="px-2.5 py-2 text-right font-mono text-[11.5px] text-ink-secondary">
+                              {fmtPrior(driverOffset)}
+                            </td>
+                            <td className="px-2.5 py-2 text-right font-semibold text-ink-secondary">
+                              {hierRank !== null ? `P${hierRank}` : '—'}
+                            </td>
+                            <td className="px-2.5 py-2 text-right font-bold text-accent">
+                              {pooledRank !== null ? `P${pooledRank}` : '—'}
+                            </td>
+                            <td className="px-3 py-2 text-right font-bold text-ink-primary">
+                              {actualPos !== null ? `P${actualPos}` : '—'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {seatSwapNarrative && (
+                  <p className="border-t border-hairline/70 bg-surface-subtle/40 px-5 py-3 text-[12.5px] leading-relaxed text-ink-secondary">
+                    At <strong className="text-ink-primary">R{seatSwap.switchRound} Suzuka</strong>,{' '}
+                    <code className="font-mono text-[11.5px] text-ink-primary">Car Prior</code>{' '}
+                    immediately inherits Racing Bulls&apos; rolling baseline ({seatSwapNarrative.r2Car} at
+                    Red Bull → {seatSwapNarrative.r3Car} at Racing Bulls) instead of carrying stale
+                    chassis history. Meanwhile,{' '}
+                    <code className="font-mono text-[11.5px] text-ink-primary">Driver Offset</code>{' '}
+                    keeps tracking driver-vs-teammate form ({seatSwapNarrative.r3Off} at R{seatSwap.switchRound}{' '}
+                    → {seatSwapNarrative.rLastOff} by R{seatSwapNarrative.rLastRound}).
+                  </p>
+                )}
+              </section>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Beat 3: Honest Limits ("What It Shows, and What It Doesn't") */}
       <section className="grid grid-cols-1 gap-4 rounded-2xl border border-hairline bg-surface p-6 md:grid-cols-2">

@@ -1,15 +1,23 @@
 export type ModelKey =
   | 'random_shuffle'
   | 'team_prior_baseline'
+  | 'hierarchical_prior_baseline'
   | 'fp_pace_baseline'
   | 'quali_grid_baseline'
   | 'global_pace_ridge'
   | 'global_all_ridge'
   | 'pooled_interaction_elasticnet'
+  | 'pooled_hierarchical_elasticnet'
   | 'pooled_interaction_ridge'
   | 'within_track_elasticnet'
   | 'within_track_ridge'
   | 'global_gbr';
+
+export type OrderEffectModelKey =
+  | 'hierarchical_prior_baseline'
+  | 'pooled_interaction_elasticnet'
+  | 'pooled_hierarchical_elasticnet'
+  | 'online_expanding_pooled_en';
 
 export type CornerRegime = 'slow' | 'medium' | 'fast';
 export type TargetMode = 'quali' | 'race' | 'race_post_quali';
@@ -106,6 +114,8 @@ export interface DriverWeekendRow {
 export interface WeekendData {
   id: string;
   year: number;
+  roundNum?: number;
+  calendarRound?: number;
   circuitKey: string;
   eventName: string;
   weekendFormat: 'standard' | 'sprint';
@@ -144,6 +154,79 @@ export interface PooledCoefRow {
   coef: number | null;
 }
 
+export interface OrderEffectBin {
+  stage: string;
+  roundMin: number;
+  roundMax: number;
+  nWeekends: number;
+  spearmanRho: number | null;
+  meanPosError: number | null;
+}
+
+export interface OrderEffectRoundPoint {
+  roundNum: number;
+  nWeekends: number;
+  spearmanRho: number | null;
+  meanPosError: number | null;
+}
+
+export interface OrderEffectModelCurve {
+  model: OrderEffectModelKey;
+  label: string;
+  bins: OrderEffectBin[];
+  roundByRound: OrderEffectRoundPoint[];
+  rTrend: number | null;
+  pValue: number | null;
+  earlyRho: number | null;
+  lateRho: number | null;
+  deltaLateMinusEarly: number | null;
+  overallRho: number | null;
+  overallMpe: number | null;
+}
+
+export interface OrderEffectSummary {
+  target: TargetMode;
+  years: number[];
+  models: OrderEffectModelCurve[];
+}
+
+export interface SeatSwapRow {
+  year: number;
+  roundNum: number;
+  calendarRound: number;
+  circuitKey: string;
+  eventName: string;
+  driver: string;
+  team: string;
+  qualiConstructorRollingForm: number | null;
+  qualiDriverWithinConstructorOffset: number | null;
+  qualiHierarchicalPriorFeature: number | null;
+  qualiHierarchicalPriorPred: number | null;
+  qualiHierarchicalPriorPredRank: number | null;
+  qualiPooledHierarchicalPred: number | null;
+  qualiPooledHierarchicalPredRank: number | null;
+  actualQualiPos: number | null;
+  raceConstructorRollingForm: number | null;
+  raceDriverWithinConstructorOffset: number | null;
+  raceHierarchicalPriorFeature: number | null;
+  raceHierarchicalPriorPred: number | null;
+  raceHierarchicalPriorPredRank: number | null;
+  racePooledHierarchicalPred: number | null;
+  racePooledHierarchicalPredRank: number | null;
+  racePostQualiHierarchicalPred: number | null;
+  racePostQualiHierarchicalPredRank: number | null;
+  actualRacePos: number | null;
+}
+
+export interface SeatSwapSummary {
+  driver: string;
+  year: number;
+  switchRound: number;
+  fromTeam: string;
+  toTeam: string;
+  rows: SeatSwapRow[];
+}
+
 export interface F1DatasetPayload {
   meta: {
     totalRows: number;
@@ -161,6 +244,12 @@ export interface F1DatasetPayload {
     racePerWeekend: PerWeekendMetricRow[];
     racePostQualiPerWeekend: PerWeekendMetricRow[];
   };
+  orderEffect?: {
+    quali: OrderEffectSummary;
+    race: OrderEffectSummary;
+    race_post_quali: OrderEffectSummary;
+  };
+  seatSwapCheck?: SeatSwapSummary;
   weights: {
     withinTrackQualiRidge: WeightMatrixRow[];
     withinTrackQualiElasticNet: WeightMatrixRow[];
@@ -177,11 +266,13 @@ export interface F1DatasetPayload {
 export const MODEL_LABELS: Record<ModelKey, string> = {
   random_shuffle: 'Random Guess (Shuffle)',
   team_prior_baseline: 'Historical Team Prior',
+  hierarchical_prior_baseline: 'Online Nested Prior',
   fp_pace_baseline: 'Raw Practice Pace Sort',
   quali_grid_baseline: 'Qualifying Grid Order',
   global_pace_ridge: 'Global Ridge (Pace Only)',
   global_all_ridge: 'Global Ridge (All Features)',
   pooled_interaction_elasticnet: 'Pooled Interaction ElasticNet',
+  pooled_hierarchical_elasticnet: 'Pooled Hierarchical EN',
   pooled_interaction_ridge: 'Pooled Interaction Ridge',
   within_track_elasticnet: 'Within-Track ElasticNet',
   within_track_ridge: 'Within-Track Ridge',
@@ -191,11 +282,13 @@ export const MODEL_LABELS: Record<ModelKey, string> = {
 export const MODEL_SHORT_LABELS: Record<ModelKey, string> = {
   random_shuffle: 'Random',
   team_prior_baseline: 'Team Prior',
+  hierarchical_prior_baseline: 'Online Prior',
   fp_pace_baseline: 'FP Pace Sort',
   quali_grid_baseline: 'Grid Order',
   global_pace_ridge: 'Global Pace',
   global_all_ridge: 'Global All',
   pooled_interaction_elasticnet: 'Pooled EN',
+  pooled_hierarchical_elasticnet: 'Pooled Hier EN',
   pooled_interaction_ridge: 'Pooled Ridge',
   within_track_elasticnet: 'WT ElasticNet',
   within_track_ridge: 'WT Ridge',
@@ -223,6 +316,10 @@ export const FEATURE_LABELS: Record<string, string> = {
   sprint_race_pos: 'Sprint Race Finish',
   sprint_quali_pos: 'Sprint Quali Pos',
   sprint_quali_pace_delta: 'Sprint Quali Pace Δ (s)',
+  quali_constructor_rolling_form: 'Quali Constructor Rolling Form',
+  quali_driver_within_constructor_offset: 'Quali Driver|Car Skill Offset',
+  race_constructor_rolling_form: 'Race Constructor Rolling Form',
+  race_driver_within_constructor_offset: 'Race Driver|Car Skill Offset',
 };
 
 export const TELEMETRY_THEATRE_TRACKS = new Set([

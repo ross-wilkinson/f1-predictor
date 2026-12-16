@@ -1467,6 +1467,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     let GEAR_RATIOS = DATA.meta.gearRatios || {{ "1": 108, "2": 87.86, "3": 76.96, "4": 64.26, "5": 54.02, "6": 46.16, "7": 40.32, "8": 35.63 }};
 
     let playing = false;
+    let rafId = null;
     let lapTime = 0;
     let playbackRate = 1.0;
     let audioEnabled = true;
@@ -2686,15 +2687,14 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }}
 
       if (!keepPlayback) {{
-        playing = false;
-        playBtn.textContent = "▶ Play";
-        if (samples.length) synth.update(sampleAt(0), false, playbackRate);
+        stopPlayback(false);
       }}
       lapTime = 0;
       lastGear = 0;
       lastLapTime = 0;
       lapWrappedFinishUntil = 0;
       if (samples.length) renderFrame(0);
+      syncPlayButtonLabel();
 
       if (window.parent && window.parent !== window) {{
         window.parent.postMessage({{ type: "f1-lap-changed", lapId: m.lapId || "", meta: m }}, "*");
@@ -3186,17 +3186,63 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       synth.update(s, playing && audioEnabled, playbackRate, isGearStep);
     }}
 
+    function stopAudio() {{
+      if (samples.length) synth.update(sampleAt(lapTime), false, playbackRate);
+    }}
+
+    function syncPlayButtonLabel() {{
+      if (playing) {{
+        playBtn.textContent = "❚❚ Pause";
+      }} else if (lapTime >= LAP_DUR - 0.02) {{
+        playBtn.textContent = "↻ Replay";
+      }} else {{
+        playBtn.textContent = "▶ Play";
+      }}
+    }}
+
+    function stopPlayback(shouldRenderFinish = false) {{
+      playing = false;
+      if (rafId !== null) {{
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }}
+      if (shouldRenderFinish && samples.length) {{
+        renderFrame(LAP_DUR);
+      }}
+      stopAudio();
+      syncPlayButtonLabel();
+    }}
+
     function togglePlay() {{
       synth.init();
-      playing = !playing;
-      playBtn.textContent = playing ? "❚❚ Pause" : "▶ Play";
-      if (!playing) synth.update(sampleAt(lapTime), false, playbackRate);
+      if (playing) {{
+        stopPlayback(false);
+        return;
+      }}
+      if (lapTime >= LAP_DUR - 0.02) {{
+        lapTime = 0;
+        lastGear = 0;
+        lastLapTime = 0;
+        lapWrappedFinishUntil = 0;
+        if (samples.length) renderFrame(0);
+      }}
+      playing = true;
+      syncPlayButtonLabel();
+      lastRaf = performance.now();
+      if (rafId === null) {{
+        rafId = requestAnimationFrame(tick);
+      }}
     }}
 
     function seekTo(t) {{
       const clamped = Math.max(0, Math.min(LAP_DUR, t));
       lapTime = clamped;
+      if (playing && clamped >= LAP_DUR) {{
+        stopPlayback(true);
+        return;
+      }}
       renderFrame(clamped);
+      syncPlayButtonLabel();
     }}
 
     playBtn.addEventListener("click", togglePlay);
@@ -3209,7 +3255,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       audioEnabled = !audioEnabled;
       audioBtn.textContent = audioEnabled ? "🔊 Sound: ON" : "🔇 Sound: OFF";
       audioBtn.className = audioEnabled ? "btn sound-on" : "btn";
-      if (!audioEnabled) synth.update(sampleAt(lapTime), false, playbackRate);
+      if (!audioEnabled) stopAudio();
     }});
     scrubber.addEventListener("input", () => seekTo(parseFloat(scrubber.value) || 0));
 
@@ -3245,21 +3291,24 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     }});
 
     function tick(now) {{
-      const dt = Math.min(0.1, (now - lastRaf) / 1000);
+      if (!playing) {{
+        rafId = null;
+        return;
+      }}
+      const dt = Math.min(0.1, Math.max(0, (now - lastRaf) / 1000));
       lastRaf = now;
-      if (playing) {{
-        lapTime += dt * playbackRate;
-        if (lapTime >= LAP_DUR) {{
-          lapTime = 0;
-          lapWrappedFinishUntil = performance.now() + 3600;
-        }}
+      lapTime += dt * playbackRate;
+      if (lapTime >= LAP_DUR) {{
+        lapTime = LAP_DUR;
+        lapWrappedFinishUntil = 0;
+        stopPlayback(true);
+        return;
       }}
       renderFrame(lapTime);
-      requestAnimationFrame(tick);
+      rafId = requestAnimationFrame(tick);
     }}
     mountLapPayload(INITIAL_DATA, false);
     initTelemetryIndex();
-    requestAnimationFrame(tick);
   </script>
 </body>
 </html>

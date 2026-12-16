@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from '../components/layout/Footer';
 import { NavBar } from '../components/layout/NavBar';
@@ -9,6 +10,12 @@ import { ValidationPage } from '../pages/ValidationPage';
 function AppShell() {
   const { pathname } = useLocation();
   const isFullBleed = pathname === '/telemetry';
+
+  useEffect(() => {
+    if (!/jsdom/i.test(window.navigator.userAgent)) {
+      window.scrollTo(0, 0);
+    }
+  }, [pathname]);
 
   return (
     <div

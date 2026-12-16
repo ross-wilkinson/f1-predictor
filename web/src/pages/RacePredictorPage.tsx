@@ -311,16 +311,20 @@ function resolveModelWeights(
     map.set(target === 'quali' ? 'quali_pace_delta' : 'long_run_pace_delta', 1.0);
     return map;
   }
+  if (modelKey === 'hierarchical_prior_baseline' || modelKey === 'team_prior_baseline') {
+    return map;
+  }
 
   const useGlobalOnly =
     modelKey === 'global_all_ridge' ||
     modelKey === 'global_pace_ridge' ||
-    modelKey === 'global_gbr' ||
-    modelKey === 'team_prior_baseline';
+    modelKey === 'global_gbr';
 
   const weightTable =
     target === 'quali'
-      ? modelKey === 'within_track_elasticnet'
+      ? modelKey === 'within_track_elasticnet' ||
+        modelKey === 'pooled_interaction_elasticnet' ||
+        modelKey === 'pooled_hierarchical_elasticnet'
         ? f1Data.weights.withinTrackQualiElasticNet
         : f1Data.weights.withinTrackQualiRidge
       : target === 'race_post_quali'
@@ -484,7 +488,7 @@ export function RacePredictorPage() {
     return monaco23 ? monaco23.id : sortedWeekends[0].id;
   });
   const [targetMode, setTargetMode] = useState<TargetMode>('quali');
-  const [modelKey, setModelKey] = useState<ModelKey>('within_track_elasticnet');
+  const [modelKey, setModelKey] = useState<ModelKey>('pooled_hierarchical_elasticnet');
   const [sandboxEnabled, setSandboxEnabled] = useState<boolean>(false);
   const [weights, setWeights] = useState<SandboxWeights>(PRESET_PROFILES.monaco.weights);
   const [compareDrivers, setCompareDrivers] = useState<[string, string]>(['', '']);
@@ -501,25 +505,29 @@ export function RacePredictorPage() {
     () =>
       targetMode === 'race_post_quali'
         ? [
+            'pooled_hierarchical_elasticnet',
             'quali_grid_baseline',
             'pooled_interaction_elasticnet',
+            'global_gbr',
             'global_pace_ridge',
             'global_all_ridge',
+            'pooled_interaction_ridge',
             'within_track_elasticnet',
             'within_track_ridge',
-            'pooled_interaction_ridge',
-            'global_gbr',
+            'hierarchical_prior_baseline',
             'team_prior_baseline',
           ]
         : [
+            'pooled_hierarchical_elasticnet',
+            'pooled_interaction_elasticnet',
             'within_track_elasticnet',
             'within_track_ridge',
+            'pooled_interaction_ridge',
             'global_all_ridge',
             'fp_pace_baseline',
             'global_pace_ridge',
-            'pooled_interaction_elasticnet',
-            'pooled_interaction_ridge',
             'global_gbr',
+            'hierarchical_prior_baseline',
             'team_prior_baseline',
           ],
     [targetMode]
@@ -1139,7 +1147,14 @@ export function RacePredictorPage() {
                   </div>
                   <p className="text-[12px] text-ink-secondary">
                     {evidenceTab === 'waterfall'
-                      ? `Signed feature contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median under ${sandboxEnabled ? 'live What-If weights' : 'learned circuit weights'}.`
+                      ? sandboxEnabled
+                        ? `Signed feature contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median under live What-If weights.`
+                        : effectiveModelKey === 'hierarchical_prior_baseline' ||
+                            effectiveModelKey === 'team_prior_baseline'
+                          ? `Zero-telemetry prior: ${MODEL_LABELS[effectiveModelKey]} ranks ${rowA.driver} from rolling constructor & driver form without FP weights.`
+                          : effectiveModelKey === 'pooled_hierarchical_elasticnet'
+                            ? `Signed telemetry contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median (combined with online Car & Driver|Car priors).`
+                            : `Signed feature contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median under learned circuit weights.`
                       : `Direct ${rowA.driver} vs. ${rowB.driver} comparison across the exact same model inputs (scaled to field spread).`}
                   </p>
                 </div>
