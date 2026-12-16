@@ -11,16 +11,6 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { CircuitFingerprintBar } from '../components/circuit/CircuitFingerprintBar';
 import { TrackMapSvg } from '../components/circuit/TrackMapSvg';
 import { f1Data } from '../data/loadData';
@@ -47,23 +37,23 @@ interface SandboxWeights {
 
 const PRESET_PROFILES: Record<string, { label: string; desc: string; weights: SandboxWeights }> = {
   monaco: {
-    label: 'Monaco (Slow Apex)',
-    desc: 'High downforce; slow corners & grid dominate',
+    label: 'Slow-Corner Bias',
+    desc: 'Monaco-style: slow corners & grid dominate',
     weights: { pace: 0.7, grid: 1.4, slow: 1.5, medium: 0.5, fast: 0.1, straight: 0.05, longRun: 0.4 },
   },
   monza: {
-    label: 'Monza (Low Drag)',
-    desc: 'Long straights & top speed dominate',
+    label: 'Straight-Speed Bias',
+    desc: 'Monza-style: emphasizes straight-line speed trap',
     weights: { pace: 0.7, grid: 0.7, slow: 0.15, medium: 0.4, fast: 0.75, straight: 1.5, longRun: 0.6 },
   },
   silverstone: {
-    label: 'Silverstone (High-Speed)',
-    desc: 'High-speed aero corners dominate',
+    label: 'High-Speed Aero Bias',
+    desc: 'Silverstone-style: high-speed corners dominate',
     weights: { pace: 0.7, grid: 0.85, slow: 0.2, medium: 0.6, fast: 1.5, straight: 0.45, longRun: 0.7 },
   },
   balanced: {
-    label: 'Balanced (Bahrain)',
-    desc: 'Even mix of braking, corners & straights',
+    label: 'Balanced',
+    desc: 'Even mix of pace, corners & straights',
     weights: { pace: 1.0, grid: 0.9, slow: 0.7, medium: 0.7, fast: 0.7, straight: 0.7, longRun: 0.8 },
   },
 };
@@ -106,6 +96,9 @@ interface ContributionBar {
 interface FactorGroupSpec {
   label: string;
   keys: string[];
+  lowerIsBetter: boolean;
+  unit: 's' | 'pos' | 'km/h' | 's/lap';
+  getNumeric: (d: DriverWeekendRow) => number | null;
   getRaw: (d: DriverWeekendRow) => string;
   hasAnyData: (d: DriverWeekendRow) => boolean;
 }
@@ -131,20 +124,15 @@ const FEATURE_ACCESSORS: Record<string, (d: DriverWeekendRow) => number | null> 
 };
 
 function getCanonicalFactorGroups(target: TargetMode): FactorGroupSpec[] {
-  const fmtSectors = (d: DriverWeekendRow) => {
-    const parts: string[] = [];
-    if (d.s1Delta !== null) parts.push(`S1 ${d.s1Delta >= 0 ? '+' : ''}${d.s1Delta.toFixed(2)}`);
-    if (d.s2Delta !== null) parts.push(`S2 ${d.s2Delta >= 0 ? '+' : ''}${d.s2Delta.toFixed(2)}`);
-    if (d.s3Delta !== null) parts.push(`S3 ${d.s3Delta >= 0 ? '+' : ''}${d.s3Delta.toFixed(2)}`);
-    return parts.length ? parts.join(' · ') : 'No data';
-  };
-
   const baseGroups: FactorGroupSpec[] = [
     ...(target === 'race_post_quali'
       ? [
           {
             label: 'Starting Grid (Q)',
             keys: ['quali_position', 'quali_time_delta'],
+            lowerIsBetter: true,
+            unit: 'pos' as const,
+            getNumeric: (d: DriverWeekendRow) => d.actualQualiPos,
             getRaw: (d: DriverWeekendRow) =>
               d.actualQualiPos !== null
                 ? `P${Math.round(d.actualQualiPos)}${d.actualQualiTimeDelta !== null ? ` (${fmtDeltaSeconds(d.actualQualiTimeDelta)})` : ''}`
@@ -159,6 +147,9 @@ function getCanonicalFactorGroups(target: TargetMode): FactorGroupSpec[] {
           {
             label: 'Long-Run Race Pace',
             keys: ['long_run_pace_delta'],
+            lowerIsBetter: true,
+            unit: 's' as const,
+            getNumeric: (d: DriverWeekendRow) => d.longRunPaceDelta,
             getRaw: (d: DriverWeekendRow) =>
               d.longRunPaceDelta !== null ? fmtDeltaSeconds(d.longRunPaceDelta) : 'No data',
             hasAnyData: (d: DriverWeekendRow) => d.longRunPaceDelta !== null,
@@ -166,6 +157,9 @@ function getCanonicalFactorGroups(target: TargetMode): FactorGroupSpec[] {
           {
             label: 'Tyre Deg & Consistency',
             keys: ['tire_deg_slope_delta', 'long_run_consistency_delta'],
+            lowerIsBetter: true,
+            unit: 's/lap' as const,
+            getNumeric: (d: DriverWeekendRow) => d.tireDegSlopeDelta ?? d.longRunConsistencyDelta,
             getRaw: (d: DriverWeekendRow) =>
               d.tireDegSlopeDelta !== null
                 ? `${d.tireDegSlopeDelta >= 0 ? '+' : ''}${d.tireDegSlopeDelta.toFixed(3)}s/lap`
@@ -180,6 +174,9 @@ function getCanonicalFactorGroups(target: TargetMode): FactorGroupSpec[] {
     {
       label: 'FP Pace (Best & Quali Sim)',
       keys: ['quali_pace_delta', 'best_lap_delta', 'theoretical_best_delta'],
+      lowerIsBetter: true,
+      unit: 's',
+      getNumeric: (d) => d.qualiPaceDelta ?? d.bestLapDelta ?? d.theoreticalBestDelta,
       getRaw: (d) => {
         const v = d.qualiPaceDelta ?? d.bestLapDelta ?? d.theoreticalBestDelta;
         return v !== null ? fmtDeltaSeconds(v) : 'No data';
@@ -188,32 +185,65 @@ function getCanonicalFactorGroups(target: TargetMode): FactorGroupSpec[] {
         d.qualiPaceDelta !== null || d.bestLapDelta !== null || d.theoreticalBestDelta !== null,
     },
     {
-      label: 'Sector Splits (S1 · S2 · S3)',
-      keys: ['s1_delta', 's2_delta', 's3_delta'],
-      getRaw: fmtSectors,
-      hasAnyData: (d) => d.s1Delta !== null || d.s2Delta !== null || d.s3Delta !== null,
+      label: 'Sector 1',
+      keys: ['s1_delta'],
+      lowerIsBetter: true,
+      unit: 's',
+      getNumeric: (d) => d.s1Delta,
+      getRaw: (d) => (d.s1Delta !== null ? fmtDeltaSeconds(d.s1Delta) : 'No data'),
+      hasAnyData: (d) => d.s1Delta !== null,
+    },
+    {
+      label: 'Sector 2',
+      keys: ['s2_delta'],
+      lowerIsBetter: true,
+      unit: 's',
+      getNumeric: (d) => d.s2Delta,
+      getRaw: (d) => (d.s2Delta !== null ? fmtDeltaSeconds(d.s2Delta) : 'No data'),
+      hasAnyData: (d) => d.s2Delta !== null,
+    },
+    {
+      label: 'Sector 3',
+      keys: ['s3_delta'],
+      lowerIsBetter: true,
+      unit: 's',
+      getNumeric: (d) => d.s3Delta,
+      getRaw: (d) => (d.s3Delta !== null ? fmtDeltaSeconds(d.s3Delta) : 'No data'),
+      hasAnyData: (d) => d.s3Delta !== null,
     },
     {
       label: 'Slow Corners (<130 km/h)',
       keys: ['slow_corner_delta'],
+      lowerIsBetter: false,
+      unit: 'km/h',
+      getNumeric: (d) => d.slowCornerDelta,
       getRaw: (d) => (d.slowCornerDelta !== null ? fmtDeltaSpeed(d.slowCornerDelta) : 'No data'),
       hasAnyData: (d) => d.slowCornerDelta !== null,
     },
     {
       label: 'Med Corners (130–210)',
       keys: ['medium_corner_delta'],
+      lowerIsBetter: false,
+      unit: 'km/h',
+      getNumeric: (d) => d.mediumCornerDelta,
       getRaw: (d) => (d.mediumCornerDelta !== null ? fmtDeltaSpeed(d.mediumCornerDelta) : 'No data'),
       hasAnyData: (d) => d.mediumCornerDelta !== null,
     },
     {
       label: 'Fast Corners (>210 km/h)',
       keys: ['fast_corner_delta'],
+      lowerIsBetter: false,
+      unit: 'km/h',
+      getNumeric: (d) => d.fastCornerDelta,
       getRaw: (d) => (d.fastCornerDelta !== null ? fmtDeltaSpeed(d.fastCornerDelta) : 'No data'),
       hasAnyData: (d) => d.fastCornerDelta !== null,
     },
     {
       label: 'Straight / Top Speed',
       keys: ['top_speed_delta', 'speed_trap_delta', 'full_throttle_pct_delta'],
+      lowerIsBetter: false,
+      unit: 'km/h',
+      getNumeric: (d) => d.topSpeedDelta ?? d.speedTrapDelta,
       getRaw: (d) => {
         const v = d.topSpeedDelta ?? d.speedTrapDelta;
         if (v !== null) return fmtDeltaSpeed(v);
@@ -497,41 +527,84 @@ export function RacePredictorPage() {
     return computeSpearmanRankMetrics(valid);
   }, [rankedRows]);
 
+  const trainedMetrics = useMemo(() => {
+    const valid = weekend.drivers
+      .map((d) => {
+        const predMap =
+          targetMode === 'quali'
+            ? d.qualiPreds
+            : targetMode === 'race_post_quali'
+              ? d.racePostQualiPreds
+              : d.racePreds;
+        const modelScore = predMap?.[effectiveModelKey] ?? null;
+        const actualPos = targetMode === 'quali' ? d.actualQualiPos : d.actualRacePos;
+        return modelScore !== null && actualPos !== null
+          ? { predScore: modelScore, actualPos }
+          : null;
+      })
+      .filter((x): x is { predScore: number; actualPos: number } => x !== null);
+    return computeSpearmanRankMetrics(valid);
+  }, [weekend.drivers, targetMode, effectiveModelKey]);
+
+  const sliderAvailability = useMemo(
+    () => ({
+      grid: weekend.drivers.some((d) => d.actualQualiPos !== null),
+      pace: weekend.drivers.some((d) => d.qualiPaceDelta !== null || d.bestLapDelta !== null),
+      slow: weekend.drivers.some((d) => d.slowCornerDelta !== null),
+      medium: weekend.drivers.some((d) => d.mediumCornerDelta !== null),
+      fast: weekend.drivers.some((d) => d.fastCornerDelta !== null),
+      straight: weekend.drivers.some((d) => d.topSpeedDelta !== null || d.speedTrapDelta !== null),
+      longRun: weekend.drivers.some((d) => d.longRunPaceDelta !== null),
+    }),
+    [weekend.drivers]
+  );
+
   const actualWinner = useMemo(() => {
     const valid = rankedRows.filter((r) => r.actualPos !== null);
     if (valid.length === 0) return null;
     return [...valid].sort((a, b) => (a.actualPos as number) - (b.actualPos as number))[0];
   }, [rankedRows]);
 
-  const h2hChartData = useMemo(() => {
+  const h2hSpreadRows = useMemo(() => {
     if (!rowA || !rowB) return [];
-    return [
-      {
-        metric: 'Slow Corners',
-        unit: 'km/h',
-        [rowA.driver]: rowA.slowCornerDelta ?? 0,
-        [rowB.driver]: rowB.slowCornerDelta ?? 0,
-      },
-      {
-        metric: 'Med Corners',
-        unit: 'km/h',
-        [rowA.driver]: rowA.mediumCornerDelta ?? 0,
-        [rowB.driver]: rowB.mediumCornerDelta ?? 0,
-      },
-      {
-        metric: 'Fast Corners',
-        unit: 'km/h',
-        [rowA.driver]: rowA.fastCornerDelta ?? 0,
-        [rowB.driver]: rowB.fastCornerDelta ?? 0,
-      },
-      {
-        metric: 'Top Speed',
-        unit: 'km/h',
-        [rowA.driver]: rowA.topSpeedDelta ?? rowA.speedTrapDelta ?? 0,
-        [rowB.driver]: rowB.topSpeedDelta ?? rowB.speedTrapDelta ?? 0,
-      },
-    ];
-  }, [rowA, rowB]);
+    const groups = getCanonicalFactorGroups(targetMode);
+    return groups.map((g) => {
+      const valA = g.getNumeric(rowA);
+      const valB = g.getNumeric(rowB);
+      const hasBoth = valA !== null && valB !== null;
+      const advA = hasBoth ? (g.lowerIsBetter ? valB - valA : valA - valB) : 0;
+      const fieldVals = weekend.drivers
+        .map(g.getNumeric)
+        .filter((x): x is number => x !== null && Number.isFinite(x));
+      const mean = fieldVals.length ? fieldVals.reduce((a, b) => a + b, 0) / fieldVals.length : 0;
+      const sd =
+        fieldVals.length >= 3
+          ? Math.sqrt(fieldVals.reduce((a, b) => a + (b - mean) ** 2, 0) / fieldVals.length) || 1
+          : 1;
+      const barPct = hasBoth ? Math.min(100, (Math.abs(advA) / (2.5 * sd)) * 100) : 0;
+      const fmtSpread = () => {
+        if (!hasBoth) return 'No data';
+        if (Math.abs(advA) < 1e-4) return 'Even';
+        const winner = advA > 0 ? rowA.driver : rowB.driver;
+        const mag = Math.abs(advA);
+        if (g.unit === 'pos') return `${winner} +${Math.round(mag)} grid`;
+        if (g.unit === 's') return `${winner} −${mag.toFixed(3)}s`;
+        if (g.unit === 's/lap') return `${winner} −${mag.toFixed(3)}s/l`;
+        return `${winner} +${mag.toFixed(1)} km/h`;
+      };
+      return {
+        label: g.label,
+        rawA: g.getRaw(rowA),
+        rawB: g.getRaw(rowB),
+        hasA: g.hasAnyData(rowA),
+        hasB: g.hasAnyData(rowB),
+        hasBoth,
+        advA,
+        barPct,
+        spreadText: fmtSpread(),
+      };
+    });
+  }, [rowA, rowB, targetMode, weekend.drivers]);
 
   // Compute field-wide waterfall scale across ALL drivers in the active weekend so bars are strictly comparable across drivers!
   const { waterfallData, waterfallFieldMax } = useMemo(() => {
@@ -725,9 +798,27 @@ export function RacePredictorPage() {
             <span>Spearman Rank (ρ)</span>
             <TrendingUp size={15} className="text-regime-fast" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-[24px] font-bold tracking-tight tabular-nums text-ink-primary">
-            {metrics.spearmanRho !== null ? metrics.spearmanRho.toFixed(3) : '—'}
-          </p>
+          <div className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums">
+            <span className="text-[24px] font-bold tracking-tight text-ink-primary">
+              {metrics.spearmanRho !== null ? metrics.spearmanRho.toFixed(3) : '—'}
+            </span>
+            {sandboxEnabled &&
+              metrics.spearmanRho !== null &&
+              trainedMetrics.spearmanRho !== null && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    metrics.spearmanRho - trainedMetrics.spearmanRho >= 0.005
+                      ? 'bg-regime-fast-bg text-regime-fast'
+                      : metrics.spearmanRho - trainedMetrics.spearmanRho <= -0.005
+                        ? 'bg-regime-slow-bg text-regime-slow'
+                        : 'bg-surface-subtle text-ink-secondary'
+                  }`}
+                >
+                  {metrics.spearmanRho - trainedMetrics.spearmanRho >= 0 ? '+' : ''}
+                  {(metrics.spearmanRho - trainedMetrics.spearmanRho).toFixed(3)} vs model
+                </span>
+              )}
+          </div>
           <p className="mt-1 text-[12px] text-ink-tertiary">
             Full-grid rank order correlation
           </p>
@@ -738,9 +829,27 @@ export function RacePredictorPage() {
             <span>Mean Position Error</span>
             <Gauge size={15} className="text-regime-medium" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-[24px] font-bold tracking-tight tabular-nums text-ink-primary">
-            {metrics.meanPosError !== null ? `${metrics.meanPosError.toFixed(2)} pos` : '—'}
-          </p>
+          <div className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums">
+            <span className="text-[24px] font-bold tracking-tight text-ink-primary">
+              {metrics.meanPosError !== null ? `${metrics.meanPosError.toFixed(2)} pos` : '—'}
+            </span>
+            {sandboxEnabled &&
+              metrics.meanPosError !== null &&
+              trainedMetrics.meanPosError !== null && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                    metrics.meanPosError - trainedMetrics.meanPosError <= -0.05
+                      ? 'bg-regime-fast-bg text-regime-fast'
+                      : metrics.meanPosError - trainedMetrics.meanPosError >= 0.05
+                        ? 'bg-regime-slow-bg text-regime-slow'
+                        : 'bg-surface-subtle text-ink-secondary'
+                  }`}
+                >
+                  {metrics.meanPosError - trainedMetrics.meanPosError >= 0 ? '+' : ''}
+                  {(metrics.meanPosError - trainedMetrics.meanPosError).toFixed(2)} vs model
+                </span>
+              )}
+          </div>
           <p className="mt-1 text-[12px] text-ink-tertiary">
             Avg |predicted − actual rank|
           </p>
@@ -748,15 +857,21 @@ export function RacePredictorPage() {
 
         <div className="rounded-2xl border border-hairline bg-surface p-4">
           <div className="flex items-center justify-between text-[12px] font-medium text-ink-secondary">
-            <span>Top-3 Hit Rate</span>
+            <span>Top-3 Podium Hits</span>
             <Sparkles size={15} className="text-accent" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-[24px] font-bold tracking-tight tabular-nums text-ink-primary">
-            {metrics.top3HitRate !== null ? `${Math.round(metrics.top3HitRate * 100)}%` : '—'}
-          </p>
+          <div className="mt-2 flex items-baseline gap-2 tabular-nums">
+            <span className="text-[24px] font-bold tracking-tight text-ink-primary">
+              {metrics.top3HitRate !== null ? `${Math.round(metrics.top3HitRate * 3)}/3` : '—'}
+            </span>
+            {metrics.top3HitRate !== null && Math.round(metrics.top3HitRate * 3) === 3 && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-regime-fast-bg px-2 py-0.5 text-[11px] font-semibold text-regime-fast">
+                <CheckCircle2 size={11} /> Clean Sweep
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-[12px] text-ink-tertiary">
-            {metrics.top3HitRate !== null ? `${Math.round(metrics.top3HitRate * 3)}/3` : '—'} of
-            projected podium in top 3
+            Projected top-3 drivers finishing in actual top 3
           </p>
         </div>
       </section>
@@ -951,13 +1066,13 @@ export function RacePredictorPage() {
                           : 'text-ink-secondary hover:text-ink-primary'
                       }`}
                     >
-                      Head-to-Head Speeds
+                      Head-to-Head Spreads
                     </button>
                   </div>
                   <p className="text-[12px] text-ink-secondary">
                     {evidenceTab === 'waterfall'
                       ? `Signed feature contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median under ${sandboxEnabled ? 'live What-If weights' : 'learned circuit weights'}.`
-                      : 'Speed deltas relative to session median (+km/h = faster through apex or trap).'}
+                      : `Direct ${rowA.driver} vs. ${rowB.driver} comparison across the exact same model inputs (scaled to field spread).`}
                   </p>
                 </div>
 
@@ -1138,34 +1253,83 @@ export function RacePredictorPage() {
                   </div>
                 </div>
               ) : (
-                <div className="h-56 w-full">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={h2hChartData} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-hairline)" opacity={0.5} />
-                      <XAxis
-                        dataKey="metric"
-                        tick={{ fontSize: 12, fill: 'var(--color-ink-secondary)' }}
-                      />
-                      <YAxis
-                        unit=" km/h"
-                        tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
-                      />
-                      <ReferenceLine y={0} stroke="var(--color-ink-tertiary)" />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'var(--color-surface)',
-                          borderColor: 'var(--color-hairline)',
-                          borderRadius: '12px',
-                          fontSize: '12px',
-                          color: 'var(--color-ink-primary)',
-                        }}
-                        itemStyle={{ color: 'var(--color-ink-primary)' }}
-                        labelStyle={{ color: 'var(--color-ink-primary)', fontWeight: 700 }}
-                      />
-                      <Bar dataKey={rowA.driver} fill="#0071E3" radius={[6, 6, 0, 0]} />
-                      <Bar dataKey={rowB.driver} fill="#D97706" radius={[6, 6, 0, 0]} />
-                    </BarChart>
-                  </ResponsiveContainer>
+                <div className="space-y-2 pt-1 tabular-nums">
+                  <div className="grid grid-cols-12 items-center gap-2 px-2 text-[10.5px] font-semibold tracking-wider text-ink-tertiary uppercase">
+                    <div className="col-span-4">Input Factor</div>
+                    <div className="col-span-2 text-right text-accent">A · {rowA.driver}</div>
+                    <div className="col-span-4 text-center">Advantage Spread</div>
+                    <div className="col-span-2 text-left text-regime-medium">B · {rowB.driver}</div>
+                  </div>
+                  {h2hSpreadRows.map((item) => {
+                    const aLeads = item.hasBoth && item.advA > 1e-4;
+                    const bLeads = item.hasBoth && item.advA < -1e-4;
+                    return (
+                      <div
+                        key={item.label}
+                        className={`grid grid-cols-12 items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-subtle/70 ${
+                          !item.hasBoth ? 'opacity-65' : ''
+                        }`}
+                      >
+                        <div className="col-span-4 truncate text-[12px] font-semibold text-ink-primary">
+                          {item.label}
+                        </div>
+                        <div
+                          className={`col-span-2 text-right text-[11.5px] font-semibold ${
+                            !item.hasA
+                              ? 'italic text-ink-tertiary'
+                              : aLeads
+                                ? 'text-accent'
+                                : 'text-ink-secondary'
+                          }`}
+                        >
+                          {item.rawA}
+                        </div>
+                        <div className="col-span-4 space-y-0.5">
+                          {!item.hasBoth ? (
+                            <div className="flex h-4 items-center justify-center rounded border border-dashed border-hairline/70 text-[10px] text-ink-tertiary">
+                              No data
+                            </div>
+                          ) : (
+                            <>
+                              <div className="relative grid h-3.5 grid-cols-2 items-center rounded bg-surface-subtle/60">
+                                <div className="flex h-full items-center justify-end pr-0.5">
+                                  {aLeads && (
+                                    <div
+                                      style={{ width: `${item.barPct.toFixed(1)}%` }}
+                                      className="h-2.5 rounded-l-sm bg-[#0071E3]"
+                                    />
+                                  )}
+                                </div>
+                                <div className="pointer-events-none absolute top-0 bottom-0 left-1/2 w-px -translate-x-1/2 bg-ink-tertiary/60" />
+                                <div className="flex h-full items-center justify-start pl-0.5">
+                                  {bLeads && (
+                                    <div
+                                      style={{ width: `${item.barPct.toFixed(1)}%` }}
+                                      className="h-2.5 rounded-r-sm bg-[#D97706]"
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                              <div className="text-center text-[10px] font-medium text-ink-tertiary">
+                                {item.spreadText}
+                              </div>
+                            </>
+                          )}
+                        </div>
+                        <div
+                          className={`col-span-2 text-left text-[11.5px] font-semibold ${
+                            !item.hasB
+                              ? 'italic text-ink-tertiary'
+                              : bLeads
+                                ? 'text-regime-medium'
+                                : 'text-ink-secondary'
+                          }`}
+                        >
+                          {item.rawB}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </section>
@@ -1213,8 +1377,9 @@ export function RacePredictorPage() {
                 onClick={() => {
                   const p = PRESET_PROFILES[weekend.circuitKey] ?? PRESET_PROFILES.balanced;
                   setWeights(p.weights);
+                  setSandboxEnabled(false);
                 }}
-                title="Reset sliders to circuit profile"
+                title="Reset to trained model"
                 className="inline-flex items-center gap-1 rounded-lg border border-hairline px-2 py-1 text-[11px] font-semibold text-ink-secondary hover:text-ink-primary"
               >
                 <RotateCcw size={12} /> Reset
@@ -1222,9 +1387,9 @@ export function RacePredictorPage() {
             </div>
 
             <p className="text-[12px] leading-relaxed text-ink-secondary">
-              Apply another circuit&apos;s aerodynamic demands (e.g., Monaco slow corners vs. Monza
-              top speed) to this weekend&apos;s FP telemetry and watch projected grid order and
-              Spearman ρ update live.
+              Test aerodynamic bias hypotheses against this weekend&apos;s trained model (for
+              example, check whether biasing straight-line speed traps actually helps or hurts at
+              Monza).
             </p>
 
             {/* Quick circuit profile presets */}
@@ -1257,31 +1422,46 @@ export function RacePredictorPage() {
                   ['fast', 'Fast Corners (>210 km/h)', 'text-regime-fast'],
                   ['straight', 'Straight-Line Top Speed', 'text-accent'],
                 ] as const
-              ).map(([field, label, tone]) => (
-                <label key={field} className="block space-y-1">
-                  <div className="flex items-center justify-between text-[12px]">
-                    <span className={`font-semibold ${tone}`}>{label}</span>
-                    <span className="font-mono text-[12px] font-semibold tabular-nums text-ink-primary">
-                      {weights[field].toFixed(2)}×
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={2}
-                    step={0.05}
-                    value={weights[field]}
-                    onChange={(e) => {
-                      setSandboxEnabled(true);
-                      setWeights((prev) => ({
-                        ...prev,
-                        [field]: parseFloat(e.target.value),
-                      }));
-                    }}
-                    className="h-1.5 w-full cursor-pointer"
-                  />
-                </label>
-              ))}
+              ).map(([field, label, tone]) => {
+                const avail = sliderAvailability[field];
+                return (
+                  <label
+                    key={field}
+                    className={`block space-y-1 ${!avail ? 'opacity-45' : ''}`}
+                  >
+                    <div className="flex items-center justify-between text-[12px]">
+                      <span className={`font-semibold ${avail ? tone : 'text-ink-tertiary'}`}>
+                        {label}
+                      </span>
+                      {avail ? (
+                        <span className="font-mono text-[12px] font-semibold tabular-nums text-ink-primary">
+                          {weights[field].toFixed(2)}×
+                        </span>
+                      ) : (
+                        <span className="rounded bg-surface-subtle px-1.5 py-0.5 text-[10px] font-semibold text-ink-tertiary">
+                          No data
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={2}
+                      step={0.05}
+                      disabled={!avail}
+                      value={weights[field]}
+                      onChange={(e) => {
+                        setSandboxEnabled(true);
+                        setWeights((prev) => ({
+                          ...prev,
+                          [field]: parseFloat(e.target.value),
+                        }));
+                      }}
+                      className="h-1.5 w-full cursor-pointer disabled:cursor-not-allowed"
+                    />
+                  </label>
+                );
+              })}
             </div>
           </section>
         </aside>

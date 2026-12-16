@@ -320,13 +320,6 @@ def _build_core_payload(
     gear_raw = tel["nGear"].to_numpy(dtype=int)
     rpm_raw = tel["RPM"].to_numpy(dtype=float)
 
-    dt_grad = np.gradient(t_arr)
-    dt_grad = np.where(np.abs(dt_grad) < 1e-3, np.nan, dt_grad)
-    ax_raw_g = np.gradient(v_mps) / dt_grad / G_ACCEL
-    ax_raw_g = np.clip(np.nan_to_num(ax_raw_g, nan=0.0), -6.5, 2.8)
-    kernel = np.ones(7) / 7.0
-    ax_smooth_g = np.convolve(ax_raw_g, kernel, mode="same")
-
     # 25 Hz uniform grid
     lap_time_s = float(meta_in["lapDurationSec"])
     t_end_grid = max(float(t_arr[-1]), lap_time_s) if abs(float(t_arr[-1]) - lap_time_s) < 1.2 else float(t_arr[-1])
@@ -341,8 +334,22 @@ def _build_core_payload(
     thr_g = np.interp(t_grid, t_arr, thr_arr)
     brk_g = (np.interp(t_grid, t_arr, brk_arr.astype(float)) >= 0.5).astype(int)
     drs_g = (np.interp(t_grid, t_arr, drs_arr.astype(float)) >= 0.5).astype(int)
-    ax_g = np.interp(t_grid, t_arr, ax_smooth_g)
     rpm_raw_g = np.interp(t_grid, t_arr, rpm_raw)
+
+    # Strictly causal longitudinal G on the 25 Hz grid (zero look-ahead bleed before Brake ON!).
+    # Uses a 3-step (0.12s) backward finite difference + light causal EMA (alpha=0.45) so braking G
+    # rises ONLY after speed genuinely begins dropping in lockstep with Pedal / Brake ON.
+    ax_raw_25 = np.zeros_like(v_mps_g)
+    lag_k = 3
+    if len(v_mps_g) > lag_k:
+        ax_raw_25[lag_k:] = (v_mps_g[lag_k:] - v_mps_g[:-lag_k]) / (lag_k * dt_grid) / G_ACCEL
+        ax_raw_25[1:lag_k] = (v_mps_g[1:lag_k] - v_mps_g[0]) / (np.arange(1, lag_k) * dt_grid) / G_ACCEL
+    ax_raw_25 = np.clip(np.nan_to_num(ax_raw_25, nan=0.0), -6.5, 2.8)
+    ax_g = np.empty_like(ax_raw_25)
+    alpha_ema = 0.45
+    ax_g[0] = ax_raw_25[0]
+    for idx_a in range(1, len(ax_raw_25)):
+        ax_g[idx_a] = alpha_ema * ax_raw_25[idx_a] + (1.0 - alpha_ema) * ax_g[idx_a - 1]
 
     # Scale-invariant lateral G via CubicSpline + Gaussian smoothing
     pos_mask = np.concatenate([[True], (np.diff(xs) != 0) | (np.diff(ys) != 0)]) & np.concatenate(

@@ -9,7 +9,7 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(screen.getByLabelText(/Grand Prix Weekend/i)).toBeInTheDocument();
 
     // Activate What-If Sandbox preset
-    const monzaPreset = screen.getByRole('button', { name: /Monza \(Low Drag\)/i });
+    const monzaPreset = screen.getByRole('button', { name: /Straight-Speed Bias/i });
     fireEvent.click(monzaPreset);
     expect(screen.getByRole('button', { name: /What-If Sandbox Active/i })).toBeInTheDocument();
 

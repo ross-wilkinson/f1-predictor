@@ -462,7 +462,17 @@ export function ValidationPage() {
                         {row.mean_pos_error !== null ? `${row.mean_pos_error.toFixed(2)}` : '—'}
                       </td>
                       <td className="px-2 py-2 text-right text-ink-secondary">
-                        {row.top3_hits !== null ? `${Math.round(row.top3_hits * 100)}%` : '—'}
+                        {row.top3_hits !== null ? (
+                          row.top3_hits >= 0.999 ? (
+                            <span className="rounded-full bg-regime-fast-bg px-2 py-0.5 text-[10.5px] font-bold text-regime-fast">
+                              3/3
+                            </span>
+                          ) : (
+                            `${(row.top3_hits * 3).toFixed(1)}/3`
+                          )
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td className="px-3 py-2 text-right text-ink-secondary">
                         {row.p1_hit !== null ? `${Math.round(row.p1_hit * 100)}%` : '—'}
@@ -613,7 +623,17 @@ export function ValidationPage() {
                       {w.mean_pos_error !== null ? `${w.mean_pos_error.toFixed(2)} pos` : '—'}
                     </td>
                     <td className="px-2.5 py-2 text-right text-ink-secondary">
-                      {w.top3_hits !== null ? `${Math.round(w.top3_hits * 3)}/3` : '—'}
+                      {w.top3_hits !== null ? (
+                        Math.round(w.top3_hits * 3) === 3 ? (
+                          <span className="rounded-full bg-regime-fast-bg px-2 py-0.5 text-[10px] font-bold text-regime-fast">
+                            3/3
+                          </span>
+                        ) : (
+                          `${Math.round(w.top3_hits * 3)}/3`
+                        )
+                      ) : (
+                        '—'
+                      )}
                     </td>
                     <td className="px-4 py-2 text-right">
                       {w.p1_hit === 1 ? (
