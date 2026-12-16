@@ -19,18 +19,19 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(screen.getByText(/Starting Grid Weight \(Q\)/i)).toBeInTheDocument();
   });
 
-  it('navigates across Circuit Lab, Backtest, and Under the Hood pages cleanly', () => {
+  it('navigates across Circuit Lab and Validation (including collapsible Under the Hood drawer) cleanly', () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('link', { name: /Circuit Lab/i }));
     expect(screen.getByText(/Circuit Lab & Corner Regime Explorer/i)).toBeInTheDocument();
     expect(screen.getByText(/Learned Within-Track Feature Weights Across Circuits/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('link', { name: /Backtest/i }));
-    expect(screen.getByText(/Model Backtest & Calibration Explorer/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: /Validation/i }));
+    expect(screen.getByText(/Model Validation & Complexity Ladder/i)).toBeInTheDocument();
+    expect(screen.getByText(/Empirical Verdict/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('link', { name: /Under the Hood/i }));
-    expect(screen.getByText(/Hybrid Data Acquisition/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Under the Hood/i }));
+    expect(screen.getByText(/Open Telemetry Pipeline/i)).toBeInTheDocument();
   });
 
   it('persists Light / Dark / System theme choices on documentElement', () => {

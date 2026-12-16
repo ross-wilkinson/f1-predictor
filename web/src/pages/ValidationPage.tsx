@@ -1,0 +1,766 @@
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Cpu,
+  Database,
+  Layers,
+  Scale,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ReferenceLine,
+  ResponsiveContainer,
+  Scatter,
+  ScatterChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+  ZAxis,
+} from 'recharts';
+import { f1Data } from '../data/loadData';
+import {
+  MODEL_LABELS,
+  MODEL_SHORT_LABELS,
+  type ModelKey,
+  type ModelMetricRow,
+  type TargetMode,
+} from '../types/f1';
+
+const CIRCUIT_COLORS: Record<string, string> = {
+  monaco: '#E11D48',
+  monza: '#0071E3',
+  silverstone: '#059669',
+  bahrain: '#D97706',
+  austria: '#7C3AED',
+};
+
+function tierBadgeStyle(tier: number | undefined): string {
+  if (tier === 0) return 'bg-surface-subtle text-ink-secondary border-hairline';
+  if (tier === 1) return 'bg-accent/10 text-accent border-accent/30';
+  return 'bg-regime-fast-bg text-regime-fast border-regime-fast/30';
+}
+
+function tierBarColor(row: ModelMetricRow): string {
+  if (row.model === 'random_shuffle') return '#86868B';
+  if (row.tier === 0) return '#D97706';
+  if (row.tier === 1) return '#0071E3';
+  if (row.model === 'global_gbr') return '#E11D48';
+  return '#059669';
+}
+
+export function ValidationPage() {
+  const [targetMode, setTargetMode] = useState<TargetMode>('quali');
+  const [scatterModel, setScatterModel] = useState<ModelKey>('within_track_elasticnet');
+  const [circuitFilter, setCircuitFilter] = useState<string>('all');
+  const [underHoodOpen, setUnderHoodOpen] = useState<boolean>(false);
+
+  const summaryRows =
+    targetMode === 'quali'
+      ? f1Data.backtest.qualiSummary
+      : targetMode === 'race_post_quali'
+        ? f1Data.backtest.racePostQualiSummary
+        : f1Data.backtest.raceSummary;
+
+  const perWeekendRows =
+    targetMode === 'quali'
+      ? f1Data.backtest.qualiPerWeekend
+      : targetMode === 'race_post_quali'
+        ? f1Data.backtest.racePostQualiPerWeekend
+        : f1Data.backtest.racePerWeekend;
+
+  // Exclude random_shuffle from scatter dropdown (it has no single OOF prediction column)
+  const selectableModels = useMemo(
+    () => summaryRows.filter((r) => r.model !== 'random_shuffle'),
+    [summaryRows]
+  );
+
+  const effectiveScatterModel: ModelKey = selectableModels.some((r) => r.model === scatterModel)
+    ? scatterModel
+    : (selectableModels[0]?.model ?? 'within_track_elasticnet');
+
+  // Empirical Verdict comparing Tier 0 (Guessing/Naive) vs Tier 1 (Global) vs Tier 2 (Track-Specific)
+  const verdict = useMemo(() => {
+    const bestOverall = summaryRows[0];
+    const bestTier0 = summaryRows.find((r) => r.tier === 0);
+    const bestTier1 = summaryRows.find((r) => r.tier === 1);
+    const bestTrackSpec = summaryRows.find(
+      (r) =>
+        r.model === 'within_track_elasticnet' ||
+        r.model === 'within_track_ridge' ||
+        r.model === 'pooled_interaction_elasticnet' ||
+        r.model === 'pooled_interaction_ridge'
+    );
+    const gbr = summaryRows.find((r) => r.model === 'global_gbr');
+
+    const rho0 = bestTier0?.spearman_rho ?? 0;
+    const rho1 = bestTier1?.spearman_rho ?? 0;
+    const rho2 = bestTrackSpec?.spearman_rho ?? 0;
+    const trackBeatsNaive = rho2 > rho0 + 0.005;
+    const trackBeatsGlobal = rho2 > rho1 + 0.005;
+
+    let headline: string;
+    let explanation: string;
+
+    if (targetMode === 'quali') {
+      headline = trackBeatsGlobal
+        ? 'Track-specific models edge out global and naive baselines on Qualifying.'
+        : 'Track-specific models match Global Ridge on Qualifying — no clear separation yet.';
+      explanation = `${MODEL_LABELS[bestTrackSpec?.model ?? 'within_track_elasticnet']} (ρ = ${rho2.toFixed(3)}) sits just ${(rho2 - rho1 >= 0 ? '+' : '') + (rho2 - rho1).toFixed(3)} ahead of track-agnostic ${MODEL_LABELS[bestTier1?.model ?? 'global_all_ridge']} (ρ = ${rho1.toFixed(3)}) and ${(rho2 - rho0 >= 0 ? '+' : '') + (rho2 - rho0).toFixed(3)} ahead of simply sorting by fastest practice lap (ρ = ${rho0.toFixed(3)}). With only two training seasons per circuit (~40 rows), separate per-track weights face a tight bias-variance trade-off, while Gradient Boosted Trees (ρ = ${(gbr?.spearman_rho ?? 0).toFixed(3)}) actively overfit.`;
+    } else if (targetMode === 'race_post_quali') {
+      headline = 'Naive Qualifying Grid order beats every ML model on Sunday finish rank.';
+      explanation = `Simply predicting Sunday finish equals Saturday's grid achieves ρ = ${rho0.toFixed(3)} (MPE ${(bestTier0?.mean_pos_error ?? 0).toFixed(2)} pos, ${Math.round((bestTier0?.p1_hit ?? 0) * 100)}% winner hit rate), outperforming both Global Ridge (ρ = ${rho1.toFixed(3)}) and track-specific models (best ρ = ${rho2.toFixed(3)}). Saturday qualifying already compresses car pace, setup, and circuit fit into one low-noise rank; adding practice telemetry on 12 noisy races adds variance rather than signal.`;
+    } else {
+      headline = 'Raw Practice Pace sorting beats every trained ML model before Qualifying.';
+      explanation = `Before Saturday qualifying, a zero-ML sort by practice pace (ρ = ${rho0.toFixed(3)}) beats Global Ridge (ρ = ${rho1.toFixed(3)}), Pooled Interaction, Within-Track models (best ρ = ${rho2.toFixed(3)}), and Gradient Boosted Trees (ρ = ${(gbr?.spearman_rho ?? 0).toFixed(3)}). Sunday races contain high unmodeled variance (safety cars, pit strategy, DNFs), so fitting extra per-circuit weights on 12 weekends overfits.`;
+    }
+
+    return {
+      bestOverall,
+      bestTier0,
+      bestTier1,
+      bestTrackSpec,
+      trackBeatsNaive,
+      trackBeatsGlobal,
+      headline,
+      explanation,
+    };
+  }, [summaryRows, targetMode]);
+
+  const ladderChartData = useMemo(
+    () =>
+      summaryRows.map((r) => {
+        const rawRho = Number((r.spearman_rho ?? 0).toFixed(3));
+        return {
+          model: MODEL_SHORT_LABELS[r.model] ?? r.model,
+          fullName: r.label ?? MODEL_LABELS[r.model] ?? r.model,
+          tierLabel: r.tier_label ?? `Tier ${r.tier ?? 2}`,
+          rho: Math.max(0, rawRho),
+          rawRho,
+          mpe: Number((r.mean_pos_error ?? 0).toFixed(2)),
+          row: r,
+        };
+      }),
+    [summaryRows]
+  );
+
+  const scatterPoints = useMemo(() => {
+    const pts: Array<{
+      x: number;
+      y: number;
+      driver: string;
+      weekend: string;
+      circuitKey: string;
+    }> = [];
+    for (const w of f1Data.weekends) {
+      if (circuitFilter !== 'all' && w.circuitKey !== circuitFilter) continue;
+      for (const d of w.drivers) {
+        const predMap =
+          targetMode === 'quali'
+            ? d.qualiPreds
+            : targetMode === 'race_post_quali'
+              ? d.racePostQualiPreds
+              : d.racePreds;
+        const pred = predMap?.[effectiveScatterModel] ?? null;
+        const actual = targetMode === 'quali' ? d.actualQualiTimeDelta : d.actualRacePos;
+        const maxAbs = targetMode === 'quali' ? 4.5 : 25;
+        if (
+          pred !== null &&
+          actual !== null &&
+          Number.isFinite(pred) &&
+          Number.isFinite(actual) &&
+          Math.abs(actual) < maxAbs
+        ) {
+          pts.push({
+            x: Number(pred.toFixed(3)),
+            y: Number(actual.toFixed(3)),
+            driver: d.driver,
+            weekend: `${w.year} ${w.circuitKey.toUpperCase()}`,
+            circuitKey: w.circuitKey,
+          });
+        }
+      }
+    }
+    return pts;
+  }, [targetMode, effectiveScatterModel, circuitFilter]);
+
+  const filteredWeekendMetrics = useMemo(
+    () =>
+      perWeekendRows
+        .filter(
+          (r) =>
+            r.model === effectiveScatterModel &&
+            (circuitFilter === 'all' || r.circuit_key === circuitFilter)
+        )
+        .sort((a, b) => b.year - a.year || a.circuit_key.localeCompare(b.circuit_key)),
+    [perWeekendRows, effectiveScatterModel, circuitFilter]
+  );
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
+      {/* Header + Target Switch */}
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1.5">
+          <p className="text-[11px] font-bold tracking-[0.14em] text-accent uppercase">
+            Strict Leave-One-Year-Out Cross-Validation · {f1Data.meta.totalWeekends} GPs (
+            {f1Data.meta.years[0]}–{f1Data.meta.years[f1Data.meta.years.length - 1]})
+          </p>
+          <h1 className="text-[28px] leading-[1.12] font-bold tracking-[-0.025em] text-ink-primary sm:text-[36px]">
+            Model Validation &amp; Complexity Ladder
+          </h1>
+          <p className="editorial-measure text-[15px] leading-relaxed text-ink-secondary">
+            Before trusting a track-specific model, test it against simpler alternatives. Every
+            model below is evaluated out-of-sample from zero-skill guessing baselines up through
+            global linear models, track-specific regressions, and non-linear trees.
+          </p>
+        </div>
+
+        <div
+          role="radiogroup"
+          aria-label="Validation target"
+          className="grid w-full grid-cols-3 rounded-full border border-hairline bg-surface-subtle p-1 sm:inline-flex sm:w-auto"
+        >
+          {(
+            [
+              ['quali', 'Qualifying Grid', 'Qualifying'],
+              ['race', 'Race (Pre-Quali)', 'Pre-Q Race'],
+              ['race_post_quali', 'Race (Post-Quali)', 'Post-Q Race'],
+            ] as const
+          ).map(([mode, fullLabel, mobileLabel]) => (
+            <button
+              key={mode}
+              type="button"
+              role="radio"
+              aria-checked={targetMode === mode}
+              aria-label={fullLabel}
+              onClick={() => setTargetMode(mode)}
+              className={`rounded-full px-2.5 py-1.5 text-center text-[12px] font-semibold whitespace-nowrap transition-colors sm:px-3.5 sm:text-[13px] ${
+                targetMode === mode
+                  ? 'bg-accent-fill text-white shadow-xs'
+                  : 'text-ink-secondary hover:text-ink-primary'
+              }`}
+            >
+              <span className="sm:hidden">{mobileLabel}</span>
+              <span className="hidden sm:inline">{fullLabel}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Honest Empirical Hypothesis Verdict */}
+      <section className="rounded-2xl border border-hairline bg-surface p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-3xl space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider uppercase text-ink-secondary">
+              {verdict.trackBeatsGlobal && verdict.trackBeatsNaive ? (
+                <CheckCircle2 size={14} className="text-regime-fast" aria-hidden="true" />
+              ) : (
+                <AlertTriangle size={14} className="text-regime-medium" aria-hidden="true" />
+              )}
+              Empirical Verdict · Does Track-Specific Modeling Beat Simpler Baselines?
+            </div>
+            <h2 className="text-[18px] font-bold tracking-tight text-ink-primary">
+              {verdict.headline}
+            </h2>
+            <p className="text-[13.5px] leading-relaxed text-ink-secondary">
+              {verdict.explanation}
+            </p>
+          </div>
+
+          {/* 3-Tier Quick Compare Cards */}
+          <div className="grid grid-cols-3 gap-2.5 tabular-nums sm:min-w-[330px]">
+            <div className="rounded-xl border border-hairline bg-surface-subtle p-3">
+              <p className="text-[10px] font-bold tracking-wider text-regime-medium uppercase">
+                Best Tier 0
+              </p>
+              <p className="mt-1 text-[20px] font-bold text-ink-primary">
+                {(verdict.bestTier0?.spearman_rho ?? 0).toFixed(3)}
+              </p>
+              <p className="truncate text-[11px] text-ink-secondary">
+                {verdict.bestTier0 ? MODEL_SHORT_LABELS[verdict.bestTier0.model] : '—'}
+              </p>
+            </div>
+            <div className="rounded-xl border border-hairline bg-surface-subtle p-3">
+              <p className="text-[10px] font-bold tracking-wider text-accent uppercase">
+                Best Global
+              </p>
+              <p className="mt-1 text-[20px] font-bold text-ink-primary">
+                {(verdict.bestTier1?.spearman_rho ?? 0).toFixed(3)}
+              </p>
+              <p className="truncate text-[11px] text-ink-secondary">
+                {verdict.bestTier1 ? MODEL_SHORT_LABELS[verdict.bestTier1.model] : '—'}
+              </p>
+            </div>
+            <div className="rounded-xl border border-hairline bg-surface-subtle p-3">
+              <p className="text-[10px] font-bold tracking-wider text-regime-fast uppercase">
+                Best Track
+              </p>
+              <p className="mt-1 text-[20px] font-bold text-ink-primary">
+                {(verdict.bestTrackSpec?.spearman_rho ?? 0).toFixed(3)}
+              </p>
+              <p className="truncate text-[11px] text-ink-secondary">
+                {verdict.bestTrackSpec ? MODEL_SHORT_LABELS[verdict.bestTrackSpec.model] : '—'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* L1: Complexity Ladder Visual Bar Chart + Full Metrics Table */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="rounded-2xl border border-hairline bg-surface p-5 lg:col-span-5">
+          <div className="mb-3 space-y-1">
+            <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+              Complexity Ladder (Spearman ρ)
+            </h2>
+            <p className="text-[12px] text-ink-secondary">
+              Higher is better (0.00 = random shuffle, 1.00 = exact grid order).
+            </p>
+          </div>
+          <div className="h-[340px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={ladderChartData}
+                layout="vertical"
+                margin={{ top: 4, right: 24, left: 6, bottom: 4 }}
+              >
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="var(--color-hairline)"
+                  opacity={0.45}
+                  horizontal={false}
+                />
+                <XAxis
+                  type="number"
+                  domain={[0, 0.85]}
+                  ticks={[0, 0.2, 0.4, 0.6, 0.8]}
+                  tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                />
+                <YAxis
+                  type="category"
+                  dataKey="model"
+                  width={94}
+                  tick={{ fontSize: 11, fill: 'var(--color-ink-primary)', fontWeight: 600 }}
+                />
+                <ReferenceLine x={0} stroke="var(--color-ink-tertiary)" />
+                <Tooltip
+                  formatter={(
+                    _v: number,
+                    _name: string,
+                    props: { payload?: { fullName: string; rawRho: number; mpe: number } }
+                  ) => [
+                    `ρ = ${(props.payload?.rawRho ?? 0).toFixed(3)} (MPE ${(props.payload?.mpe ?? 0).toFixed(2)} pos)`,
+                    props.payload?.fullName ?? 'Model',
+                  ]}
+                  contentStyle={{
+                    backgroundColor: 'var(--color-surface)',
+                    borderColor: 'var(--color-hairline)',
+                    borderRadius: '12px',
+                    fontSize: '12px',
+                  }}
+                />
+                <Bar dataKey="rho" radius={[0, 6, 6, 0]}>
+                  {ladderChartData.map((entry) => (
+                    <Cell key={entry.model} fill={tierBarColor(entry.row)} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-ink-secondary">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-[#D97706]" />
+              Tier 0 Guessing / Sort
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-[#0071E3]" />
+              Tier 1 Global Ridge
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-[#059669]" />
+              Tier 2 Track-Specific
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
+              Tree Check
+            </span>
+          </div>
+        </section>
+
+        <section className="overflow-hidden rounded-2xl border border-hairline bg-surface lg:col-span-7">
+          <div className="border-b border-hairline px-5 py-3.5">
+            <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+              Full Out-of-Sample Ladder ({f1Data.meta.totalWeekends} Weekends, Mean LOYO Metrics)
+            </h2>
+            <p className="text-[12px] text-ink-secondary">
+              Sorted by Spearman rank correlation (ρ). Click any non-random row to inspect its
+              predicted-vs-actual scatter below.
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-[12px] tabular-nums">
+              <thead>
+                <tr className="border-b border-hairline bg-surface-subtle/60 text-[10px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
+                  <th className="px-3 py-2.5">Tier</th>
+                  <th className="px-2 py-2.5">Model</th>
+                  <th className="px-2 py-2.5 text-right normal-case">ρ</th>
+                  <th className="px-2 py-2.5 text-right normal-case">τ</th>
+                  <th className="px-2 py-2.5 text-right">MPE</th>
+                  <th className="px-2 py-2.5 text-right">Top-3</th>
+                  <th className="px-3 py-2.5 text-right">P1</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline/60">
+                {summaryRows.map((row, idx) => {
+                  const isSelected = row.model === effectiveScatterModel;
+                  const canInspect = row.model !== 'random_shuffle';
+                  return (
+                    <tr
+                      key={row.model}
+                      onClick={() => canInspect && setScatterModel(row.model)}
+                      className={`${canInspect ? 'cursor-pointer hover:bg-surface-subtle/80' : 'opacity-75'} ${
+                        isSelected ? 'bg-accent/6' : ''
+                      }`}
+                    >
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <span
+                          className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${tierBadgeStyle(row.tier)}`}
+                        >
+                          T{row.tier ?? 2}
+                        </span>
+                      </td>
+                      <td className="px-2 py-2">
+                        <div className="font-semibold text-ink-primary">
+                          {row.label ?? MODEL_LABELS[row.model] ?? row.model}
+                          {idx === 0 && (
+                            <span className="ml-1.5 rounded-full bg-regime-fast-bg px-1.5 py-0.5 text-[10px] font-bold text-regime-fast">
+                              Top ρ
+                            </span>
+                          )}
+                        </div>
+                        {row.hypothesis && (
+                          <div className="max-w-[260px] truncate text-[10.5px] text-ink-tertiary">
+                            {row.hypothesis}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-2 py-2 text-right font-bold text-ink-primary">
+                        {row.spearman_rho !== null ? row.spearman_rho.toFixed(3) : '—'}
+                      </td>
+                      <td className="px-2 py-2 text-right text-ink-secondary">
+                        {row.kendall_tau !== null ? row.kendall_tau.toFixed(3) : '—'}
+                      </td>
+                      <td className="px-2 py-2 text-right text-ink-secondary">
+                        {row.mean_pos_error !== null ? `${row.mean_pos_error.toFixed(2)}` : '—'}
+                      </td>
+                      <td className="px-2 py-2 text-right text-ink-secondary">
+                        {row.top3_hits !== null ? `${Math.round(row.top3_hits * 100)}%` : '—'}
+                      </td>
+                      <td className="px-3 py-2 text-right text-ink-secondary">
+                        {row.p1_hit !== null ? `${Math.round(row.p1_hit * 100)}%` : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      {/* L2: Predicted vs. Actual Scatter + Per-Weekend Diagnostics */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="rounded-2xl border border-hairline bg-surface p-5 lg:col-span-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+                Out-of-Fold Predicted vs. Actual
+              </h2>
+              <p className="text-[12px] text-ink-secondary">
+                {MODEL_LABELS[effectiveScatterModel]} ·{' '}
+                {targetMode === 'quali' ? 'Qualifying Δ vs. median (s)' : 'Sunday finish position'}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-[12px]">
+              <select
+                aria-label="Inspect model"
+                value={effectiveScatterModel}
+                onChange={(e) => setScatterModel(e.target.value as ModelKey)}
+                className="rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 font-semibold text-ink-primary"
+              >
+                {selectableModels.map((r) => (
+                  <option key={r.model} value={r.model}>
+                    {MODEL_SHORT_LABELS[r.model] ?? r.model}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Filter circuit"
+                value={circuitFilter}
+                onChange={(e) => setCircuitFilter(e.target.value)}
+                className="rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 font-semibold text-ink-primary"
+              >
+                <option value="all">All Circuits</option>
+                {f1Data.meta.circuits.map((ck) => (
+                  <option key={ck} value={ck}>
+                    {ck.charAt(0).toUpperCase() + ck.slice(1)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <ScatterChart margin={{ top: 8, right: 16, bottom: 16, left: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--color-hairline)" opacity={0.45} />
+                <XAxis
+                  type="number"
+                  dataKey="x"
+                  name="Predicted"
+                  tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                  label={{
+                    value: targetMode === 'quali' ? 'Predicted Δ (s)' : 'Predicted Score',
+                    position: 'insideBottom',
+                    offset: -8,
+                    fontSize: 11,
+                    fill: 'var(--color-ink-tertiary)',
+                  }}
+                />
+                <YAxis
+                  type="number"
+                  dataKey="y"
+                  name="Actual"
+                  tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                  label={{
+                    value: targetMode === 'quali' ? 'Actual Δ (s)' : 'Actual Pos',
+                    angle: -90,
+                    position: 'insideLeft',
+                    fontSize: 11,
+                    fill: 'var(--color-ink-tertiary)',
+                  }}
+                />
+                <ZAxis range={[36, 36]} />
+                <Tooltip
+                  cursor={{ strokeDasharray: '3 3' }}
+                  formatter={(v: number, name: string) => [Number(v).toFixed(2), name]}
+                  labelFormatter={(_, payload) => {
+                    const p = payload?.[0]?.payload as { driver?: string; weekend?: string } | undefined;
+                    return p ? `${p.driver} · ${p.weekend}` : '';
+                  }}
+                  contentStyle={{
+                    backgroundColor: 'var(--color-surface)',
+                    borderColor: 'var(--color-hairline)',
+                    borderRadius: '12px',
+                    fontSize: '12px',
+                  }}
+                />
+                <Scatter data={scatterPoints}>
+                  {scatterPoints.map((pt, i) => (
+                    <Cell key={i} fill={CIRCUIT_COLORS[pt.circuitKey] ?? '#0071E3'} fillOpacity={0.82} />
+                  ))}
+                </Scatter>
+              </ScatterChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+
+        <section className="overflow-hidden rounded-2xl border border-hairline bg-surface lg:col-span-6">
+          <div className="border-b border-hairline px-5 py-3.5">
+            <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+              Per-Weekend Breakdown · {MODEL_SHORT_LABELS[effectiveScatterModel]}
+            </h2>
+            <p className="text-[12px] text-ink-secondary">
+              Shows which circuits are predictable vs. disrupted by rain, crashes, or strategy.
+            </p>
+          </div>
+          <div className="max-h-72 overflow-y-auto">
+            <table className="w-full border-collapse text-left text-[12px] tabular-nums">
+              <thead className="sticky top-0 bg-surface-subtle">
+                <tr className="border-b border-hairline text-[10.5px] font-semibold tracking-wider text-ink-tertiary uppercase">
+                  <th className="px-4 py-2">Weekend</th>
+                  <th className="px-2.5 py-2 text-right">Spearman ρ</th>
+                  <th className="px-2.5 py-2 text-right">Mean Pos Err</th>
+                  <th className="px-2.5 py-2 text-right">Top-3</th>
+                  <th className="px-4 py-2 text-right">P1</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline/60">
+                {filteredWeekendMetrics.map((w) => (
+                  <tr key={`${w.year}-${w.circuit_key}`} className="hover:bg-surface-subtle/60">
+                    <td className="px-4 py-2 font-semibold text-ink-primary">
+                      <span
+                        className="mr-2 inline-block h-2 w-2 rounded-full"
+                        style={{ backgroundColor: CIRCUIT_COLORS[w.circuit_key] ?? '#0071E3' }}
+                      />
+                      {w.year} {w.circuit_key.charAt(0).toUpperCase() + w.circuit_key.slice(1)}
+                    </td>
+                    <td className="px-2.5 py-2 text-right font-bold text-ink-primary">
+                      {w.spearman_rho !== null ? w.spearman_rho.toFixed(3) : '—'}
+                    </td>
+                    <td className="px-2.5 py-2 text-right text-ink-secondary">
+                      {w.mean_pos_error !== null ? `${w.mean_pos_error.toFixed(2)} pos` : '—'}
+                    </td>
+                    <td className="px-2.5 py-2 text-right text-ink-secondary">
+                      {w.top3_hits !== null ? `${Math.round(w.top3_hits * 3)}/3` : '—'}
+                    </td>
+                    <td className="px-4 py-2 text-right">
+                      {w.p1_hit === 1 ? (
+                        <span className="rounded-full bg-regime-fast-bg px-2 py-0.5 text-[10px] font-bold text-regime-fast">
+                          Hit
+                        </span>
+                      ) : (
+                        <span className="text-ink-tertiary">Miss</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      {/* Beat 3: Honest Limits ("What It Shows, and What It Doesn't") */}
+      <section className="grid grid-cols-1 gap-4 rounded-2xl border border-hairline bg-surface p-6 md:grid-cols-2">
+        <div className="space-y-2">
+          <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+            What This Validation Shows
+          </h2>
+          <ul className="space-y-1.5 text-[13.5px] leading-relaxed text-ink-secondary">
+            <li>
+              • <strong className="text-ink-primary">Real practice telemetry carries strong signal</strong>{' '}
+              over random guessing (ρ = 0.00) and static team priors (ρ = 0.56 Quali / 0.48 Race).
+            </li>
+            <li>
+              • <strong className="text-ink-primary">Bias-variance discipline matters:</strong>{' '}
+              regularized linear models consistently outperform unconstrained trees at n = 244.
+            </li>
+            <li>
+              • <strong className="text-ink-primary">Track specificity is not yet proven on Race day</strong>{' '}
+              with 12 weekends — naive baselines remain the benchmark to beat.
+            </li>
+          </ul>
+        </div>
+        <div className="space-y-2">
+          <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+            What It Doesn&apos;t Show (and the Next Test)
+          </h2>
+          <ul className="space-y-1.5 text-[13.5px] leading-relaxed text-ink-secondary">
+            <li>
+              • <strong className="text-ink-primary">Unobserved car &amp; fuel state:</strong>{' '}
+              mid-season upgrades, practice fuel loads, and engine modes are not published in open
+              telemetry.
+            </li>
+            <li>
+              • <strong className="text-ink-primary">Sunday stochasticity:</strong> safety cars,
+              pit timing, weather shifts, and lap-1 incidents create hard ceilings on Race R².
+            </li>
+            <li>
+              • <strong className="text-ink-primary">Next empirical test:</strong> expand training
+              from 12 cached weekends to all 96 free-tier OpenF1 Grands Prix (2023–2026) to test
+              whether per-track models pull ahead once per-circuit sample size quadruples.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      {/* L3: Collapsible "Under the Hood" Technical Methods Drawer */}
+      <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+        <button
+          type="button"
+          onClick={() => setUnderHoodOpen((v) => !v)}
+          aria-expanded={underHoodOpen}
+          className="flex w-full items-center justify-between px-5 py-4 text-left transition-colors hover:bg-surface-subtle/60"
+        >
+          <div>
+            <p className="text-[11px] font-bold tracking-[0.12em] text-accent uppercase">
+              Optional Deep Dive · L3 Methods
+            </p>
+            <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+              Under the Hood: Feature Pipeline, Stint Filtering &amp; Regularization
+            </h2>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full border border-hairline bg-surface-subtle px-3 py-1 text-[12px] font-semibold text-ink-secondary">
+            {underHoodOpen ? (
+              <>
+                Hide <ChevronDown size={14} />
+              </>
+            ) : (
+              <>
+                Expand <ChevronRight size={14} />
+              </>
+            )}
+          </span>
+        </button>
+
+        {underHoodOpen && (
+          <div className="grid grid-cols-1 gap-4 border-t border-hairline p-5 md:grid-cols-2">
+            <article className="space-y-2 rounded-xl border border-hairline bg-surface-subtle/50 p-4">
+              <div className="flex items-center gap-2 text-accent">
+                <Database size={16} aria-hidden="true" />
+                <h3 className="text-[14px] font-bold text-ink-primary">
+                  1. Open Telemetry Pipeline (No F1TV Required)
+                </h3>
+              </div>
+              <p className="text-[13px] leading-relaxed text-ink-secondary">
+                Combines locally cached 2022 FastF1 sessions with OpenF1&apos;s free-tier REST API
+                (2023–2026, cached on disk with polite rate pacing). Standard weekends aggregate
+                FP1+FP2+FP3; Sprint weekends gracefully fall back to FP1.
+              </p>
+            </article>
+
+            <article className="space-y-2 rounded-xl border border-hairline bg-surface-subtle/50 p-4">
+              <div className="flex items-center gap-2 text-regime-medium">
+                <Layers size={16} aria-hidden="true" />
+                <h3 className="text-[14px] font-bold text-ink-primary">
+                  2. Entry-to-Exit Bounded Corner Corridors
+                </h3>
+              </div>
+              <p className="text-[13px] leading-relaxed text-ink-secondary">
+                Each corner spans braking onset to acceleration exit, clamped at non-overlapping
+                Voronoi midpoints between consecutive turns. Taking minimum speed across the full
+                corridor stays invariant to early- vs. late-apex lines and eliminated 15 chicane
+                overlaps across the 5 circuits.
+              </p>
+            </article>
+
+            <article className="space-y-2 rounded-xl border border-hairline bg-surface-subtle/50 p-4">
+              <div className="flex items-center gap-2 text-regime-fast">
+                <Scale size={16} aria-hidden="true" />
+                <h3 className="text-[14px] font-bold text-ink-primary">
+                  3. Stint Filtering &amp; Cross-Era Normalization
+                </h3>
+              </div>
+              <p className="text-[13px] leading-relaxed text-ink-secondary">
+                Quali-sim stints isolate 1–3 clean soft-tyre push laps; long-run race stints require
+                5+ consecutive timed laps (fitting linear tyre-deg slopes in s/lap). Every feature
+                is centered against that session&apos;s field median so regulation/tyre shifts across
+                years cancel out.
+              </p>
+            </article>
+
+            <article className="space-y-2 rounded-xl border border-hairline bg-surface-subtle/50 p-4">
+              <div className="flex items-center gap-2 text-regime-slow">
+                <Cpu size={16} aria-hidden="true" />
+                <h3 className="text-[14px] font-bold text-ink-primary">
+                  4. Strict LOYO Evaluation &amp; Regularization
+                </h3>
+              </div>
+              <p className="text-[13px] leading-relaxed text-ink-secondary">
+                Every model is trained strictly on other seasons (Leave-One-Year-Out) using nested
+                RidgeCV (L2) and ElasticNetCV (L1+L2) with median imputation and z-score scaling
+                fit exclusively inside each training fold.
+              </p>
+            </article>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

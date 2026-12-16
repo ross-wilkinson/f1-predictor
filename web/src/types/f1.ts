@@ -1,10 +1,15 @@
 export type ModelKey =
-  | 'within_track_elasticnet'
-  | 'within_track_ridge'
+  | 'random_shuffle'
+  | 'team_prior_baseline'
+  | 'fp_pace_baseline'
+  | 'quali_grid_baseline'
+  | 'global_pace_ridge'
+  | 'global_all_ridge'
   | 'pooled_interaction_elasticnet'
   | 'pooled_interaction_ridge'
-  | 'fp_pace_baseline'
-  | 'quali_grid_baseline';
+  | 'within_track_elasticnet'
+  | 'within_track_ridge'
+  | 'global_gbr';
 
 export type CornerRegime = 'slow' | 'medium' | 'fast';
 export type TargetMode = 'quali' | 'race' | 'race_post_quali';
@@ -42,6 +47,10 @@ export interface TrackFingerprint {
   pct_medium_corners: number | null;
   pct_fast_corners: number | null;
   straight_fraction: number | null;
+  pct_slow_distance?: number | null;
+  pct_medium_distance?: number | null;
+  pct_fast_distance?: number | null;
+  pct_straight_distance?: number | null;
   corners_per_km: number | null;
   n_corners: number | null;
   mean_apex_speed_kmh: number | null;
@@ -101,6 +110,10 @@ export interface WeekendData {
 
 export interface ModelMetricRow {
   model: ModelKey;
+  tier?: number;
+  tier_label?: string;
+  label?: string;
+  hypothesis?: string;
   mae: number | null;
   spearman_rho: number | null;
   kendall_tau: number | null;
@@ -157,21 +170,31 @@ export interface F1DatasetPayload {
 }
 
 export const MODEL_LABELS: Record<ModelKey, string> = {
-  within_track_elasticnet: 'Within-Track ElasticNet',
-  within_track_ridge: 'Within-Track Ridge',
+  random_shuffle: 'Random Guess (Shuffle)',
+  team_prior_baseline: 'Historical Team Prior',
+  fp_pace_baseline: 'Raw Practice Pace Sort',
+  quali_grid_baseline: 'Qualifying Grid Order',
+  global_pace_ridge: 'Global Ridge (Pace Only)',
+  global_all_ridge: 'Global Ridge (All Features)',
   pooled_interaction_elasticnet: 'Pooled Interaction ElasticNet',
   pooled_interaction_ridge: 'Pooled Interaction Ridge',
-  fp_pace_baseline: 'FP Pace Baseline',
-  quali_grid_baseline: 'Qualifying Grid Baseline',
+  within_track_elasticnet: 'Within-Track ElasticNet',
+  within_track_ridge: 'Within-Track Ridge',
+  global_gbr: 'Gradient Boosted Trees',
 };
 
 export const MODEL_SHORT_LABELS: Record<ModelKey, string> = {
+  random_shuffle: 'Random',
+  team_prior_baseline: 'Team Prior',
+  fp_pace_baseline: 'FP Pace Sort',
+  quali_grid_baseline: 'Grid Order',
+  global_pace_ridge: 'Global Pace',
+  global_all_ridge: 'Global All',
+  pooled_interaction_elasticnet: 'Pooled EN',
+  pooled_interaction_ridge: 'Pooled Ridge',
   within_track_elasticnet: 'WT ElasticNet',
   within_track_ridge: 'WT Ridge',
-  pooled_interaction_elasticnet: 'Pooled ElasticNet',
-  pooled_interaction_ridge: 'Pooled Ridge',
-  fp_pace_baseline: 'FP Baseline',
-  quali_grid_baseline: 'Grid Baseline',
+  global_gbr: 'GB Trees',
 };
 
 export const FEATURE_LABELS: Record<string, string> = {

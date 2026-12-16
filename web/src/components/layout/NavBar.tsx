@@ -1,4 +1,4 @@
-import { Activity, BarChart3, BookOpen, Flag, Map as MapIcon } from 'lucide-react';
+import { Activity, BarChart3, Flag, Map as MapIcon } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -40,13 +40,9 @@ export function NavBar() {
             <MapIcon size={14} aria-hidden="true" />
             Circuit Lab
           </NavLink>
-          <NavLink to="/backtest" className={navLinkClass}>
+          <NavLink to="/validation" className={navLinkClass}>
             <BarChart3 size={14} aria-hidden="true" />
-            Backtest
-          </NavLink>
-          <NavLink to="/methodology" className={navLinkClass}>
-            <BookOpen size={14} aria-hidden="true" />
-            Under the Hood
+            Validation
           </NavLink>
           <div className="ml-1">
             <ThemeToggle />

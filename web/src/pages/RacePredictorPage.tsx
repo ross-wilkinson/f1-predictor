@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Activity,
   ArrowRight,
   Award,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -92,6 +94,182 @@ function computeCustomScore(
   return baseTerm - w.slow * slow - w.medium * med - w.fast * fast - w.straight * straight;
 }
 
+interface ContributionBar {
+  feature: string;
+  rawLabel: string;
+  /** Positive = helps driver move forward (faster / better rank); Negative = hurts driver */
+  gain: number;
+  weightLabel: string;
+}
+
+function computeDriverWaterfall(
+  driver: DriverWeekendRow,
+  allDrivers: DriverWeekendRow[],
+  circuitKey: string,
+  target: TargetMode,
+  sandboxEnabled: boolean,
+  w: SandboxWeights
+): ContributionBar[] {
+  if (sandboxEnabled) {
+    const paceBase =
+      target === 'quali'
+        ? (driver.qualiPaceDelta ?? driver.bestLapDelta ?? 0)
+        : (driver.longRunPaceDelta ?? driver.qualiPaceDelta ?? 0);
+    const items: ContributionBar[] = [];
+    if (target === 'race_post_quali' && driver.actualQualiPos !== null) {
+      items.push({
+        feature: 'Starting Grid (Q)',
+        rawLabel: `P${Math.round(driver.actualQualiPos)}`,
+        gain: Number((-w.grid * ((driver.actualQualiPos - 10.5) * 0.14)).toFixed(3)),
+        weightLabel: `${w.grid.toFixed(2)}×`,
+      });
+    }
+    items.push({
+      feature: target === 'quali' ? 'FP Quali Pace' : 'Long-Run Pace',
+      rawLabel: fmtDeltaSeconds(paceBase),
+      gain: Number((-w.pace * paceBase).toFixed(3)),
+      weightLabel: `${w.pace.toFixed(2)}×`,
+    });
+    if (target !== 'quali' && driver.longRunPaceDelta !== null) {
+      items.push({
+        feature: 'Race Stint Pace',
+        rawLabel: fmtDeltaSeconds(driver.longRunPaceDelta),
+        gain: Number((-w.longRun * driver.longRunPaceDelta).toFixed(3)),
+        weightLabel: `${w.longRun.toFixed(2)}×`,
+      });
+    }
+    items.push(
+      {
+        feature: 'Slow Corners',
+        rawLabel: fmtDeltaSpeed(driver.slowCornerDelta),
+        gain: Number((w.slow * (driver.slowCornerDelta ?? 0) * 0.035).toFixed(3)),
+        weightLabel: `${w.slow.toFixed(2)}×`,
+      },
+      {
+        feature: 'Med Corners',
+        rawLabel: fmtDeltaSpeed(driver.mediumCornerDelta),
+        gain: Number((w.medium * (driver.mediumCornerDelta ?? 0) * 0.035).toFixed(3)),
+        weightLabel: `${w.medium.toFixed(2)}×`,
+      },
+      {
+        feature: 'Fast Corners',
+        rawLabel: fmtDeltaSpeed(driver.fastCornerDelta),
+        gain: Number((w.fast * (driver.fastCornerDelta ?? 0) * 0.035).toFixed(3)),
+        weightLabel: `${w.fast.toFixed(2)}×`,
+      },
+      {
+        feature: 'Top Speed',
+        rawLabel: fmtDeltaSpeed(driver.topSpeedDelta ?? driver.speedTrapDelta),
+        gain: Number((w.straight * (((driver.topSpeedDelta ?? driver.speedTrapDelta ?? 0) / 1.5) * 0.035)).toFixed(3)),
+        weightLabel: `${w.straight.toFixed(2)}×`,
+      }
+    );
+    return items.sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain));
+  }
+
+  // Model-based standardized contribution: -coef * z_feature (so +gain = faster / better projected position)
+  const weightTable =
+    target === 'quali'
+      ? f1Data.weights.withinTrackQualiRidge
+      : target === 'race_post_quali'
+        ? f1Data.weights.withinTrackRacePostQualiRidge
+        : f1Data.weights.withinTrackRaceRidge;
+
+  const weightByFeat = new Map<string, number>();
+  for (const row of weightTable) {
+    const rawW = row[circuitKey] ?? row.global_fallback;
+    if (typeof rawW === 'number' && Number.isFinite(rawW)) {
+      weightByFeat.set(row.feature, rawW);
+    }
+  }
+
+  const featureDefs: Array<{
+    key: string;
+    label: string;
+    get: (d: DriverWeekendRow) => number | null;
+    fmt: (v: number | null) => string;
+  }> = [
+    ...(target === 'race_post_quali'
+      ? [
+          {
+            key: 'quali_position',
+            label: 'Starting Grid (Q)',
+            get: (d: DriverWeekendRow) => d.actualQualiPos,
+            fmt: (v: number | null) => (v !== null ? `P${Math.round(v)}` : '—'),
+          },
+        ]
+      : []),
+    {
+      key: 'quali_pace_delta',
+      label: 'FP Quali Pace',
+      get: (d) => d.qualiPaceDelta ?? d.bestLapDelta,
+      fmt: fmtDeltaSeconds,
+    },
+    ...(target !== 'quali'
+      ? [
+          {
+            key: 'long_run_pace_delta',
+            label: 'Long-Run Pace',
+            get: (d: DriverWeekendRow) => d.longRunPaceDelta,
+            fmt: fmtDeltaSeconds,
+          },
+          {
+            key: 'tire_deg_slope_delta',
+            label: 'Tyre Deg Slope',
+            get: (d: DriverWeekendRow) => d.tireDegSlopeDelta,
+            fmt: (v: number | null) =>
+              v !== null ? `${v >= 0 ? '+' : ''}${v.toFixed(3)}s/lap` : '—',
+          },
+        ]
+      : []),
+    {
+      key: 'slow_corner_delta',
+      label: 'Slow Corners',
+      get: (d) => d.slowCornerDelta,
+      fmt: fmtDeltaSpeed,
+    },
+    {
+      key: 'medium_corner_delta',
+      label: 'Med Corners',
+      get: (d) => d.mediumCornerDelta,
+      fmt: fmtDeltaSpeed,
+    },
+    {
+      key: 'fast_corner_delta',
+      label: 'Fast Corners',
+      get: (d) => d.fastCornerDelta,
+      fmt: fmtDeltaSpeed,
+    },
+    {
+      key: 'top_speed_delta',
+      label: 'Straight Top Speed',
+      get: (d) => d.topSpeedDelta ?? d.speedTrapDelta,
+      fmt: fmtDeltaSpeed,
+    },
+  ];
+
+  const bars: ContributionBar[] = [];
+  for (const f of featureDefs) {
+    const val = f.get(driver);
+    const coef = weightByFeat.get(f.key);
+    if (val === null || coef === undefined || Math.abs(coef) < 1e-4) continue;
+    const vals = allDrivers.map(f.get).filter((x): x is number => x !== null && Number.isFinite(x));
+    if (vals.length < 3) continue;
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length) || 1;
+    const z = (val - mean) / sd;
+    // Target is lower-is-better (delta s or finish position), so -(coef * z) > 0 means pulls driver FORWARD
+    const gain = -(coef * z);
+    bars.push({
+      feature: f.label,
+      rawLabel: f.fmt(val),
+      gain: Number(gain.toFixed(3)),
+      weightLabel: `β=${coef >= 0 ? '+' : ''}${coef.toFixed(2)}`,
+    });
+  }
+  return bars.sort((a, b) => Math.abs(b.gain) - Math.abs(a.gain));
+}
+
 export function RacePredictorPage() {
   // Default to newest weekend with full corner telemetry (2023 Monaco or 2022 Monza)
   const sortedWeekends = useMemo(
@@ -108,6 +286,7 @@ export function RacePredictorPage() {
   const [sandboxEnabled, setSandboxEnabled] = useState<boolean>(false);
   const [weights, setWeights] = useState<SandboxWeights>(PRESET_PROFILES.monaco.weights);
   const [compareDrivers, setCompareDrivers] = useState<[string, string]>(['', '']);
+  const [evidenceTab, setEvidenceTab] = useState<'waterfall' | 'h2h'>('waterfall');
 
   const weekend = useMemo(
     () => sortedWeekends.find((w) => w.id === selectedWeekendId) ?? sortedWeekends[0],
@@ -120,18 +299,26 @@ export function RacePredictorPage() {
     () =>
       targetMode === 'race_post_quali'
         ? [
-            'pooled_interaction_ridge',
-            'pooled_interaction_elasticnet',
-            'within_track_ridge',
-            'within_track_elasticnet',
             'quali_grid_baseline',
+            'pooled_interaction_elasticnet',
+            'global_pace_ridge',
+            'global_all_ridge',
+            'within_track_elasticnet',
+            'within_track_ridge',
+            'pooled_interaction_ridge',
+            'global_gbr',
+            'team_prior_baseline',
           ]
         : [
             'within_track_elasticnet',
             'within_track_ridge',
+            'global_all_ridge',
+            'fp_pace_baseline',
+            'global_pace_ridge',
             'pooled_interaction_elasticnet',
             'pooled_interaction_ridge',
-            'fp_pace_baseline',
+            'global_gbr',
+            'team_prior_baseline',
           ],
     [targetMode]
   );
@@ -225,9 +412,25 @@ export function RacePredictorPage() {
     ];
   }, [rowA, rowB]);
 
+  const waterfallData = useMemo(() => {
+    if (!rowA) return [];
+    return computeDriverWaterfall(
+      rowA,
+      weekend.drivers,
+      weekend.circuitKey,
+      targetMode,
+      sandboxEnabled,
+      weights
+    );
+  }, [rowA, weekend.drivers, weekend.circuitKey, targetMode, sandboxEnabled, weights]);
+
   const handleRowClick = (driverCode: string) => {
-    if (driverCode === drvA) return;
-    setCompareDrivers([drvA, driverCode]);
+    if (evidenceTab === 'waterfall') {
+      setCompareDrivers([driverCode, drvB === driverCode ? drvA : drvB]);
+    } else {
+      if (driverCode === drvA) return;
+      setCompareDrivers([drvA, driverCode]);
+    }
   };
 
   return (
@@ -437,8 +640,17 @@ export function RacePredictorPage() {
                       : 'Race Finish (Pre-Qualifying)'}
                 </h2>
                 <p className="text-[12px] text-ink-secondary">
-                  Click any driver row to compare head-to-head against{' '}
-                  <strong className="text-ink-primary">{drvA}</strong> below.
+                  {evidenceTab === 'waterfall' ? (
+                    <>
+                      Click any driver row to inspect what drives their projection (currently{' '}
+                      <strong className="text-ink-primary">{drvA}</strong>).
+                    </>
+                  ) : (
+                    <>
+                      Click any driver row to compare head-to-head against{' '}
+                      <strong className="text-ink-primary">{drvA}</strong> below.
+                    </>
+                  )}
                 </p>
               </div>
               <span className="rounded-full bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-ink-secondary">
@@ -576,73 +788,186 @@ export function RacePredictorPage() {
             </div>
           </section>
 
-          {/* Head-to-Head Telemetry Duel */}
+          {/* Compact 2-Tab Evidence Panel: Contribution Waterfall vs Head-to-Head Speed Profile */}
           {rowA && rowB && (
             <section className="rounded-2xl border border-hairline bg-surface p-5">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
-                    Head-to-Head Corner &amp; Straight-Line Profile
-                  </h2>
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="inline-flex rounded-full border border-hairline bg-surface-subtle p-0.5 text-[12px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setEvidenceTab('waterfall')}
+                      className={`rounded-full px-3 py-1 transition-colors ${
+                        evidenceTab === 'waterfall'
+                          ? 'bg-accent-fill text-white'
+                          : 'text-ink-secondary hover:text-ink-primary'
+                      }`}
+                    >
+                      Why P{rowA.predPos}? Contribution Waterfall
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEvidenceTab('h2h')}
+                      className={`rounded-full px-3 py-1 transition-colors ${
+                        evidenceTab === 'h2h'
+                          ? 'bg-accent-fill text-white'
+                          : 'text-ink-secondary hover:text-ink-primary'
+                      }`}
+                    >
+                      Head-to-Head Speeds
+                    </button>
+                  </div>
                   <p className="text-[12px] text-ink-secondary">
-                    Speed deltas relative to session median (+km/h = faster through apex or trap).
+                    {evidenceTab === 'waterfall'
+                      ? `Signed feature contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median under ${sandboxEnabled ? 'live What-If weights' : 'learned circuit weights'}.`
+                      : 'Speed deltas relative to session median (+km/h = faster through apex or trap).'}
                   </p>
                 </div>
-                <div className="flex items-center gap-2 text-[13px]">
-                  <select
-                    aria-label="Driver A"
-                    value={drvA}
-                    onChange={(e) => setCompareDrivers([e.target.value, drvB])}
-                    className="rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 font-semibold text-ink-primary"
-                  >
-                    {rankedRows.map((r) => (
-                      <option key={r.driver} value={r.driver}>
-                        A: {r.driver} (P{r.predPos})
-                      </option>
-                    ))}
-                  </select>
-                  <span className="text-ink-tertiary">vs</span>
-                  <select
-                    aria-label="Driver B"
-                    value={drvB}
-                    onChange={(e) => setCompareDrivers([drvA, e.target.value])}
-                    className="rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 font-semibold text-ink-primary"
-                  >
-                    {rankedRows.map((r) => (
-                      <option key={r.driver} value={r.driver}>
-                        B: {r.driver} (P{r.predPos})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+
+                {evidenceTab === 'waterfall' ? (
+                  <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                    <select
+                      aria-label="Inspect Driver"
+                      value={drvA}
+                      onChange={(e) => setCompareDrivers([e.target.value, drvB])}
+                      className="rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 font-semibold text-ink-primary"
+                    >
+                      {rankedRows.map((r) => (
+                        <option key={r.driver} value={r.driver}>
+                          P{r.predPos} · {r.driver} ({r.team})
+                        </option>
+                      ))}
+                    </select>
+                    <Link
+                      to={`/telemetry?track=${encodeURIComponent(circuit?.shortName ?? weekend.circuitKey)}`}
+                      className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 font-semibold text-accent hover:border-accent"
+                    >
+                      <Activity size={13} aria-hidden="true" />
+                      Telemetry →
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-[13px]">
+                    <select
+                      aria-label="Driver A"
+                      value={drvA}
+                      onChange={(e) => setCompareDrivers([e.target.value, drvB])}
+                      className="rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 font-semibold text-ink-primary"
+                    >
+                      {rankedRows.map((r) => (
+                        <option key={r.driver} value={r.driver}>
+                          A: {r.driver} (P{r.predPos})
+                        </option>
+                      ))}
+                    </select>
+                    <span className="text-ink-tertiary">vs</span>
+                    <select
+                      aria-label="Driver B"
+                      value={drvB}
+                      onChange={(e) => setCompareDrivers([drvA, e.target.value])}
+                      className="rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 font-semibold text-ink-primary"
+                    >
+                      {rankedRows.map((r) => (
+                        <option key={r.driver} value={r.driver}>
+                          B: {r.driver} (P{r.predPos})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
-              <div className="h-56 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={h2hChartData} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-hairline)" opacity={0.5} />
-                    <XAxis
-                      dataKey="metric"
-                      tick={{ fontSize: 12, fill: 'var(--color-ink-secondary)' }}
-                    />
-                    <YAxis
-                      unit=" km/h"
-                      tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
-                    />
-                    <ReferenceLine y={0} stroke="var(--color-ink-tertiary)" />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'var(--color-surface)',
-                        borderColor: 'var(--color-hairline)',
-                        borderRadius: '12px',
-                        fontSize: '12px',
-                      }}
-                    />
-                    <Bar dataKey={rowA.driver} fill="#0071E3" radius={[6, 6, 0, 0]} />
-                    <Bar dataKey={rowB.driver} fill="#D97706" radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              {evidenceTab === 'waterfall' ? (
+                <div className="space-y-3">
+                  <div className="h-56 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={waterfallData}
+                        layout="vertical"
+                        margin={{ top: 4, right: 24, left: 16, bottom: 4 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-hairline)" opacity={0.45} horizontal={false} />
+                        <XAxis
+                          type="number"
+                          tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                          tickFormatter={(v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(2)}`}
+                        />
+                        <YAxis
+                          type="category"
+                          dataKey="feature"
+                          width={126}
+                          tick={{ fontSize: 11.5, fill: 'var(--color-ink-primary)', fontWeight: 600 }}
+                        />
+                        <ReferenceLine x={0} stroke="var(--color-ink-tertiary)" />
+                        <Tooltip
+                          formatter={(val: number, _name: string, props: { payload?: ContributionBar }) => [
+                            `${val >= 0 ? '+' : ''}${Number(val).toFixed(3)} (${props.payload?.rawLabel ?? ''}, ${props.payload?.weightLabel ?? ''})`,
+                            val >= 0 ? 'Gain vs Field' : 'Loss vs Field',
+                          ]}
+                          contentStyle={{
+                            backgroundColor: 'var(--color-surface)',
+                            borderColor: 'var(--color-hairline)',
+                            borderRadius: '12px',
+                            fontSize: '12px',
+                          }}
+                        />
+                        <Bar dataKey="gain" radius={[4, 4, 4, 4]}>
+                          {waterfallData.map((entry) => (
+                            <Cell
+                              key={entry.feature}
+                              fill={entry.gain >= 0 ? '#059669' : '#E11D48'}
+                            />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2.5 text-[11.5px] tabular-nums text-ink-secondary">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="inline-flex items-center gap-1 font-semibold text-regime-fast">
+                        <span className="h-2 w-2 rounded-full bg-[#059669]" />
+                        + Helps rank (faster)
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-semibold text-regime-slow">
+                        <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
+                        − Costs rank (slower)
+                      </span>
+                    </div>
+                    <span>
+                      Practice sample: <strong className="text-ink-primary">{rowA.totalFpLaps ?? '—'}</strong> timed laps ·{' '}
+                      <strong className="text-ink-primary">{rowA.totalLongRunLaps ?? 0}</strong> long-run laps
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="h-56 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={h2hChartData} margin={{ top: 8, right: 16, left: 0, bottom: 4 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-hairline)" opacity={0.5} />
+                      <XAxis
+                        dataKey="metric"
+                        tick={{ fontSize: 12, fill: 'var(--color-ink-secondary)' }}
+                      />
+                      <YAxis
+                        unit=" km/h"
+                        tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                      />
+                      <ReferenceLine y={0} stroke="var(--color-ink-tertiary)" />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--color-surface)',
+                          borderColor: 'var(--color-hairline)',
+                          borderRadius: '12px',
+                          fontSize: '12px',
+                        }}
+                      />
+                      <Bar dataKey={rowA.driver} fill="#0071E3" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey={rowB.driver} fill="#D97706" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
             </section>
           )}
         </div>

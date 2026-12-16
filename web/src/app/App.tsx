@@ -1,11 +1,10 @@
-import { HashRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from '../components/layout/Footer';
 import { NavBar } from '../components/layout/NavBar';
-import { BacktestPage } from '../pages/BacktestPage';
 import { CircuitLabPage } from '../pages/CircuitLabPage';
-import { MethodologyPage } from '../pages/MethodologyPage';
 import { RacePredictorPage } from '../pages/RacePredictorPage';
 import { TelemetryPage } from '../pages/TelemetryPage';
+import { ValidationPage } from '../pages/ValidationPage';
 
 function AppShell() {
   const { pathname } = useLocation();
@@ -25,8 +24,9 @@ function AppShell() {
           <Route path="/" element={<RacePredictorPage />} />
           <Route path="/telemetry" element={<TelemetryPage />} />
           <Route path="/circuits" element={<CircuitLabPage />} />
-          <Route path="/backtest" element={<BacktestPage />} />
-          <Route path="/methodology" element={<MethodologyPage />} />
+          <Route path="/validation" element={<ValidationPage />} />
+          <Route path="/backtest" element={<Navigate to="/validation" replace />} />
+          <Route path="/methodology" element={<Navigate to="/validation" replace />} />
         </Routes>
       </main>
       {!isFullBleed && <Footer />}

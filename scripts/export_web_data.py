@@ -112,6 +112,19 @@ def _extract_circuit_maps(loader: FastF1Loader) -> dict[str, dict[str, Any]]:
                 }
             )
 
+        # True 100% lap-distance breakdown across all 4 speed regimes (matches Track Map & Telemetry legend 1:1)
+        car_d = pd.to_numeric(car["Distance"], errors="coerce").to_numpy(dtype=float)
+        car_s = pd.to_numeric(car["Speed"], errors="coerce").to_numpy(dtype=float)
+        valid_ds = np.isfinite(car_d) & np.isfinite(car_s)
+        car_d, car_s = car_d[valid_ds], car_s[valid_ds]
+        dd = np.diff(car_d, prepend=car_d[0]) if len(car_d) > 1 else np.ones_like(car_d)
+        dd = np.clip(dd, 0.0, 250.0)
+        tot_d = float(dd.sum()) if float(dd.sum()) > 0 else 1.0
+        pct_slow_dist = float(dd[car_s < 130.0].sum()) / tot_d
+        pct_med_dist = float(dd[(car_s >= 130.0) & (car_s <= 210.0)].sum()) / tot_d
+        pct_fast_dist = float(dd[(car_s > 210.0) & (car_s <= 275.0)].sum()) / tot_d
+        pct_straight_dist = float(dd[car_s > 275.0].sum()) / tot_d
+
         corners_list = []
         for _, crow in cat.iterrows():
             cx_raw = crow.get("X")
@@ -136,6 +149,16 @@ def _extract_circuit_maps(loader: FastF1Loader) -> dict[str, dict[str, Any]]:
                 }
             )
 
+        fp_clean = {k: _clean_val(v) for k, v in corner_res.track_fingerprint.items()}
+        fp_clean.update(
+            {
+                "pct_slow_distance": round(pct_slow_dist, 4),
+                "pct_medium_distance": round(pct_med_dist, 4),
+                "pct_fast_distance": round(pct_fast_dist, 4),
+                "pct_straight_distance": round(pct_straight_dist, 4),
+            }
+        )
+
         maps[ckey] = {
             "circuitKey": ckey,
             "name": full_name,
@@ -143,7 +166,7 @@ def _extract_circuit_maps(loader: FastF1Loader) -> dict[str, dict[str, Any]]:
             "location": city,
             "trackLengthM": round(float(track_len), 0),
             "fastestLapDriver": str(fastest["Driver"]),
-            "fingerprint": {k: _clean_val(v) for k, v in corner_res.track_fingerprint.items()},
+            "fingerprint": fp_clean,
             "outline": track_points,
             "speedTrace": trace_points,
             "corners": corners_list,
@@ -224,25 +247,37 @@ def export_all() -> Path:
                     "actualRacePos": _clean_val(row.get("race_position")),
                     "raceStatus": _clean_val(row.get("race_status")),
                     "qualiPreds": {
+                        "team_prior_baseline": _clean_val(row.get("quali_pred_team_prior_baseline")),
                         "fp_pace_baseline": _clean_val(row.get("quali_pred_fp_pace_baseline")),
+                        "global_pace_ridge": _clean_val(row.get("quali_pred_global_pace_ridge")),
+                        "global_all_ridge": _clean_val(row.get("quali_pred_global_all_ridge")),
                         "within_track_elasticnet": _clean_val(row.get("quali_pred_within_track_elasticnet")),
                         "within_track_ridge": _clean_val(row.get("quali_pred_within_track_ridge")),
                         "pooled_interaction_elasticnet": _clean_val(row.get("quali_pred_pooled_interaction_elasticnet")),
                         "pooled_interaction_ridge": _clean_val(row.get("quali_pred_pooled_interaction_ridge")),
+                        "global_gbr": _clean_val(row.get("quali_pred_global_gbr")),
                     },
                     "racePreds": {
+                        "team_prior_baseline": _clean_val(row.get("race_pred_team_prior_baseline")),
                         "fp_pace_baseline": _clean_val(row.get("race_pred_fp_pace_baseline")),
+                        "global_pace_ridge": _clean_val(row.get("race_pred_global_pace_ridge")),
+                        "global_all_ridge": _clean_val(row.get("race_pred_global_all_ridge")),
                         "within_track_elasticnet": _clean_val(row.get("race_pred_within_track_elasticnet")),
                         "within_track_ridge": _clean_val(row.get("race_pred_within_track_ridge")),
                         "pooled_interaction_elasticnet": _clean_val(row.get("race_pred_pooled_interaction_elasticnet")),
                         "pooled_interaction_ridge": _clean_val(row.get("race_pred_pooled_interaction_ridge")),
+                        "global_gbr": _clean_val(row.get("race_pred_global_gbr")),
                     },
                     "racePostQualiPreds": {
+                        "team_prior_baseline": _clean_val(row.get("racepq_pred_team_prior_baseline")),
                         "quali_grid_baseline": _clean_val(row.get("racepq_pred_quali_grid_baseline")),
+                        "global_pace_ridge": _clean_val(row.get("racepq_pred_global_pace_ridge")),
+                        "global_all_ridge": _clean_val(row.get("racepq_pred_global_all_ridge")),
                         "within_track_elasticnet": _clean_val(row.get("racepq_pred_within_track_elasticnet")),
                         "within_track_ridge": _clean_val(row.get("racepq_pred_within_track_ridge")),
                         "pooled_interaction_elasticnet": _clean_val(row.get("racepq_pred_pooled_interaction_elasticnet")),
                         "pooled_interaction_ridge": _clean_val(row.get("racepq_pred_pooled_interaction_ridge")),
+                        "global_gbr": _clean_val(row.get("racepq_pred_global_gbr")),
                     },
                 }
             )
