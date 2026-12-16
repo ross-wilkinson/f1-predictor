@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from '../components/layout/Footer';
 import { NavBar } from '../components/layout/NavBar';
+import { ChampionshipPage } from '../pages/ChampionshipPage';
 import { CircuitLabPage } from '../pages/CircuitLabPage';
 import { RacePredictorPage } from '../pages/RacePredictorPage';
 import { TelemetryPage } from '../pages/TelemetryPage';
@@ -29,6 +30,7 @@ function AppShell() {
       <main className={isFullBleed ? 'flex min-h-0 flex-1 flex-col' : 'flex-1'}>
         <Routes>
           <Route path="/" element={<RacePredictorPage />} />
+          <Route path="/championship" element={<ChampionshipPage />} />
           <Route path="/telemetry" element={<TelemetryPage />} />
           <Route path="/circuits" element={<CircuitLabPage />} />
           <Route path="/validation" element={<ValidationPage />} />

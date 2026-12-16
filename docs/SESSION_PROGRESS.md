@@ -115,6 +115,54 @@ cd C:\repos\f1-track-predictor\web; npx vite --port 5174 --host 127.0.0.1
 cd C:\repos\f1-track-predictor; .\.venv\Scripts\python.exe scripts\generate_telemetry_overlay.py
 
 # Run full verification suite
-cd C:\repos\f1-track-predictor; .\.venv\Scripts\python.exe -m pytest -q
+cd C:\repos\f1-track-predictor; .\.venv\Scripts\python.exe -m pytest -v
 cd C:\repos\f1-track-predictor\web; npm run typecheck; npm test -- --run; npm run build
+```
+
+---
+
+## 6. Phases 1–4 Completion: Domain Priors Alignment, 100% Corner Coverage, Attrition `a.tw` & Championship UI (2026-12-16)
+
+### A. Domain Authority & 12 Pipeline Conflicts Resolved (`DOMAIN_PRIORS.md`, `AGENTS.md`)
+- **Governance & Priors Locked:** `docs/DOMAIN_PRIORS.md` (reviewed by Ross, 2026-12-16) and `AGENTS.md` establish the 5 locked estimands (`quali`, `race`, `race_post_quali`, `wdc`, `wcc`), strict causal forward-chaining (`train_year < test_year` + online prior-round updates), `F1V6Synth` v4 audio invariance, and cache/artifact hygiene rules.
+- **12 Domain/Pipeline Conflicts Resolved:**
+  1. **Unified Fuel-Corrected Stint Physics (`src/f1_predictor/features/stints.py`, `config.py`):** Fuel-burn correction (`0.059 s/lap` 2022–2025; `0.045 s/lap` 2026), compound offsets (`SOFT/MEDIUM/HARD`), push–cool–push & Sprint Lap-1 guards, within-session track-evolution detrending with rain-reset detection, and Empirical-Bayes stint-length precision weighting (`deg_prior_tau_sq`, `deg_min_lap_sigma_sq`).
+  2. **Cross-Era Normalization & Subsample Guard (`src/f1_predictor/features/normalize.py`):** Lap/sector/deg deltas expressed as `%` of session median `best_lap`, sparse-subset anchoring (`<85%` coverage anchored to full-grid `best_lap`), night-circuit session weighting (`NIGHT_CIRCUITS`), and FP1-only rookie tester detection (`detect_rookie_fp1_drivers`).
+  3. **Unified Corner & Straight Geometry (`src/f1_predictor/features/corners.py`, `config.py`):** Bounded entry-to-exit corner windows, distance-weighted `straight_fraction`, and support for `fixed_kmh` (`<130 / 130–210 / >210`), `era_quantile`, and Pirelli-style `lateral_g` (`<2.5g / 2.5–4.0g / >4.0g`) regimes.
+  4. **Zero-Leakage Sprint & Circuit Provenance (`scripts/build_full_openf1_dataset.py`, `scripts/export_web_data.py`, `scripts/cache_openf1_corner_speeds.py`):** Strictly forbids `SQ`/`S` fallback into 2022–2023 Qualifying, builds circuit maps/corners from Practice telemetry only (never future/Qualifying laps), canonicalizes `circuit_key` aliases across FastF1 & OpenF1 (`canonicalize_circuit_key`), coalesces `Team`, fetches official `grid_position` + `grid_penalty_delta` + `pit_lane_start_flag` + `quali_no_time_flag`, retains Q1 non-qualifiers at tail, separates DNF/DNS/DSQ ordering, and repairs 10 missing 2023 Top-10 `race_points` rows deterministically.
+  5. **Causal Lineages & Teammate Imputation (`src/f1_predictor/features/hierarchical.py`):** Canonical `constructor_lineage_id` across rebrands (`AlphaTauri → RB → Racing Bulls`, `Alfa Romeo → Kick Sauber → Audi`, `Renault → Alpine`), 2026 regulation-break carryover discount (`0.15` constructor / `0.20` driver), `cadillac_2026` cold-start prior, and same-weekend teammate practice imputation.
+
+### B. 100% 2022–2026 Corner-Speed Coverage & Full Dataset (`f1_weekend_dataset.parquet`)
+- **OpenF1 Corner-Speed Cache Complete (`70/70`):** Merged all **`1,897` OpenF1 rows** (`93` 2023–2026 weekends in `openf1_driver_corner_speeds.parquet`) + **`100` 2022 FastF1 rows** (`5` weekends) into **`2,005` driver-weekend rows across `98` GPs (`26` circuits)** (`2022`: 100 · `2023`: 440 · `2024`: 479 · `2025`: 480 · `2026`: 506).
+- **Verified Non-Null Coverage (`data/processed/f1_weekend_dataset.parquet`):**
+  - `slow_corner_delta` & `top_speed_delta`: **`1,997 / 2,005` (`99.6%`)** (only 8 drivers lacking clean Practice telemetry remain null: 2023 Spa `GAS/STR/VER`, 2024 Shanghai `HUL`, 2025 Austin `RUS`, 2026 Shanghai `PER`, 2026 Montreal `COL`, 2026 Zandvoort `RUS`)
+  - `full_throttle_pct_delta`: **`1,996 / 2,005` (`99.6%`)**
+  - `medium_corner_delta`: **`1,915 / 2,005`** · `fast_corner_delta`: **`1,254 / 2,005`** (circuit speed-profile dependent)
+  - `grid_position`, `Team`, `race_date`: **`2,005 / 2,005` (`100.0%`)**
+
+### C. Full Corner-Regime A/B (`97` Practice Bundles, `885` Corners)
+- Evaluated `fixed_kmh`, `era_quantile`, and `lateral_g` across all **97** cached Practice telemetry bundles (`885` classified corners, median apex `2.69g`):
+  - `fixed_kmh` (`52.8%` S / `30.7%` M / `16.5%` F): mean Primary ρ = `0.6526`, MPE = `3.464`, 2025 ρ = `0.6400`, 2026 ρ = `0.7662` (`MPE 2.918`).
+  - `era_quantile` (`53.6%` S / `30.9%` M / `15.6%` F): mean Primary ρ = `0.6532`, MPE = `3.462`, 2025 ρ = `0.6397`, 2026 ρ = `0.7657` (`MPE 2.918`).
+  - **`lateral_g` (`42.2%` S / `37.0%` M / `20.9%` F):** mean Primary ρ = **`0.6556`** (`+0.0030` vs. `fixed_kmh`), MPE = **`3.440`**, 2025 ρ = **`0.6421`**, 2026 ρ = `0.7651` (**`MPE 2.909`**) → **automatically selected (`defaultRetained: lateral_g`)** in `artifacts/corner_regime_ab_results.json` and exported into `web/src/data/f1Data.json`.
+
+### D. Strictly Causal 14-Model Forward-Chaining & Dual Evaluation (`2023–2025` Primary + `2026` Stress Test)
+- **Qualifying (`quali`):** `pooled_hierarchical_elasticnet` leads `2023–2025` (`70` GPs: **ρ = `0.7178`**, τ = `0.5585`, MPE `3.189`, Top-3 `61.0%`, P1 `44.3%`) over `hierarchical_prior_baseline` (`0.6950`), `attrition_pure_history` (`0.6856`, Win Brier `0.0371`, Order Log Score `-35.72`), `global_all_ridge` (`0.6730`), and `fp_pace_baseline` (`0.6490`). On `2026` (`23` GPs), `pooled_hierarchical_elasticnet` reaches **ρ = `0.8786`** (MPE `2.111`).
+- **Pre-Quali Race (`race`):** `pooled_hierarchical_elasticnet` leads `2023–2025` `all_starters` (**ρ = `0.6241`**, MPE `3.603`, Top-3 `57.1%`, P1 `44.3%`) over `hierarchical_prior_baseline` (`0.6118`), `attrition_pure_history` (`0.6080`, Win Brier `0.0340`, Order Log Score `-35.59`), and `fp_pace_baseline` (`0.4559`); on `classified_finishers` it rises to **ρ = `0.7490`** (MPE `2.586`). On `2026`, it reaches **ρ = `0.7155`** (`all_starters`) / **`0.8403`** (`classified_finishers`).
+- **Post-Quali Race (`race_post_quali`):** `pooled_hierarchical_elasticnet` leads `2023–2025` `all_starters` (**ρ = `0.6951`**, MPE `3.081`, Top-3 `67.1%`, P1 `54.3%`) over `pooled_interaction_elasticnet` (`0.6862`), `quali_grid_baseline` (`0.6624`, P1 `58.6%`), and `attrition_covariate` (`0.6470`, Win Brier `0.0380`, Order Log Score `-35.03`). On `classified_finishers`, `pooled_hierarchical_elasticnet` hits **ρ = `0.8127`** (MPE `2.109`, P1 `60.0%`) vs. `quali_grid_baseline` (`0.7597`). On `2026`, `pooled_hierarchical_elasticnet` hits **ρ = `0.7336`** (`all_starters`) / `0.8554` (`classified_finishers`; `global_gbr` `0.8564`).
+
+### E. Hierarchical Time-Weighted Attrition (`a.tw`) & WDC/WCC Championship Simulator (`n_sims = 1500`)
+- Implemented `HierarchicalAttritionModel` (`src/f1_predictor/models/attrition.py`) with Reverse Plackett–Luce likelihood, geometric day-decay power priors, analytical L-BFGS-B gradients, and Laplace posterior simulation, plus era-aware `simulate_remaining_championship` / `evaluate_championship_backtest` (`src/f1_predictor/models/championship.py`: Main + Sprint scoring, 2022–2024 vs. 2025+ Fastest Lap rules, Art. 7.2 countback, WDC driver-follows-points vs. WCC constructor-retains-points).
+- **2023–2025 Primary Championship Backtest:**
+  - **WDC:** `attrition_hierarchical_correlated` (`Brier Champ = 0.0098`, `LogLoss = 0.0301`, `Champ NLL = 0.3414`, `Brier Top-3 = 0.0217`, ρ = `0.9168`, `MAE = 24.08 pts`) beats `naive_ytd_pace` (`0.0163`, `0.0470`, `0.5148`, `0.0286`, `0.9084`, `26.10 pts`).
+  - **WCC:** `attrition_hierarchical_correlated` (`Brier Champ = 0.0437`, `LogLoss = 0.2083`, `Champ NLL = 1.4044`, `Brier Top-3 = 0.0445`, ρ = `0.8992`, `MAE = 42.62 pts`) beats both `naive_ytd_pace` (`0.0462`, `0.3466`, `2.3529`, `0.0568`, `48.17 pts`) and `attrition_pure_history_iid` (`0.0507`, `0.4338`, `2.7336`, `0.0456`, `44.24 pts`).
+- **2026 Stress Test:** `attrition_hierarchical_correlated` achieves WDC `Brier = 0.0061` / `LogLoss = 0.0228` / ρ = `0.9514` / `MAE = 19.90` and WCC `Brier = 0.0041` / `LogLoss = 0.0172` / `Brier Top-3 = 0.0988` / ρ = `0.9585` / `MAE = 37.58`.
+
+### F. Phase 4 Web UI (`ChampionshipPage`, Causal Validation UI, Visual QA & Verification)
+- **UI & Data Export (`web/src/pages/ChampionshipPage.tsx`, `ValidationPage.tsx`, `RacePredictorPage.tsx`, `CircuitLabPage.tsx`, `NavBar.tsx`):** Added `#/championship` WDC/WCC tracker with season selector (`2023–2026`), checkpoint scrubber (`R0`–`Final`), title/top-3 calibration curves, and backtest tables; upgraded `#/validation` to the 14-model causal ladder, `All Starters` vs. `Classified Finishers`, `2026 Stress Test`, Corner-Regime A/B table, and Order Effect / Lawson Seat-Swap Reality Check; upgraded `#/` with Attrition Win/Podium/Pts probabilities, `P10–P90` intervals, starting-grid penalty badges, pit-lane (`PL`) and DNF tags.
+- **Final Verification (All Passing After Final Data & UI Sync):**
+  - Strict JSON validation (`parse_constant` rejecting NaN/Infinity): **pass** (`web/src/data/f1Data.json`, `7,625.5 KB`).
+  - `.\.venv\Scripts\python.exe -m pytest -v`: **49/49 passed**.
+  - `npm run typecheck`: **exit 0** · `npm test -- --run`: **5/5 passed** · `npm run build`: **exit 0**.
+  - Headless Chromium smoke check against `http://127.0.0.1:5174/` (`#/`, `#/championship`, `#/circuits`, `#/validation` at `1440×900` & `390×844`): **0 console errors, 0 page errors, 0 horizontal overflow** across all 8 views (`Default Retained: lateral_g`, `97 weekends recomputed · 885 corners classified`), alongside 34 Phase 4 QA captures in `artifacts/qa_phase4/` (local-only, uncommitted).
 ```

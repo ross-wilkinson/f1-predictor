@@ -74,9 +74,10 @@ function computeCustomScore(
   const med = (d.mediumCornerDelta ?? 0) * 0.035;
   const fast = (d.fastCornerDelta ?? 0) * 0.035;
   const straight = ((d.topSpeedDelta ?? d.speedTrapDelta ?? 0) / 1.5) * 0.035;
+  const gridPos = d.gridPosition ?? d.actualQualiPos;
   const gridTerm =
-    target === 'race_post_quali' && d.actualQualiPos !== null
-      ? w.grid * ((d.actualQualiPos - 10.5) * 0.14)
+    target === 'race_post_quali' && gridPos !== null
+      ? w.grid * ((gridPos - 10.5) * 0.14)
       : 0;
 
   const baseTerm =
@@ -105,6 +106,10 @@ interface FactorGroupSpec {
 }
 
 const FEATURE_ACCESSORS: Record<string, (d: DriverWeekendRow) => number | null> = {
+  grid_position: (d) => d.gridPosition ?? d.actualQualiPos,
+  grid_penalty_delta: (d) => d.gridPenaltyDelta ?? null,
+  pit_lane_start_flag: (d) => (d.pitLaneStartFlag ? 1 : 0),
+  quali_no_time_flag: (d) => (d.qualiNoTimeFlag ? 1 : 0),
   quali_position: (d) => d.actualQualiPos,
   quali_time_delta: (d) => d.actualQualiTimeDelta,
   quali_pace_delta: (d) => d.qualiPaceDelta,
@@ -133,16 +138,28 @@ function getCanonicalFactorGroups(target: TargetMode, isSprint: boolean = false)
       ? [
           {
             label: 'Starting Grid (Q)',
-            keys: ['quali_position', 'quali_time_delta'],
+            keys: [
+              'grid_position',
+              'grid_penalty_delta',
+              'quali_position',
+              'quali_time_delta',
+              'pit_lane_start_flag',
+              'quali_no_time_flag',
+            ],
             lowerIsBetter: true,
             unit: 'pos' as const,
-            getNumeric: (d: DriverWeekendRow) => d.actualQualiPos,
-            getRaw: (d: DriverWeekendRow) =>
-              d.actualQualiPos !== null
-                ? `P${Math.round(d.actualQualiPos)}${d.actualQualiTimeDelta !== null ? ` (${fmtDeltaSeconds(d.actualQualiTimeDelta)})` : ''}`
-                : 'No data',
+            getNumeric: (d: DriverWeekendRow) => d.gridPosition ?? d.actualQualiPos,
+            getRaw: (d: DriverWeekendRow) => {
+              const grid = d.gridPosition ?? d.actualQualiPos;
+              if (grid === null) return 'No data';
+              const pen = d.gridPenaltyDelta ?? 0;
+              const penTag = pen > 0 ? ` +${Math.round(pen)} pen` : pen < 0 ? ` ↑${Math.abs(Math.round(pen))}` : '';
+              const plTag = d.pitLaneStartFlag ? ' PL' : '';
+              const timeTag = d.actualQualiTimeDelta !== null ? ` (${fmtDeltaSeconds(d.actualQualiTimeDelta)})` : '';
+              return `P${Math.round(grid)}${penTag}${plTag}${timeTag}`;
+            },
             hasAnyData: (d: DriverWeekendRow) =>
-              d.actualQualiPos !== null || d.actualQualiTimeDelta !== null,
+              d.gridPosition !== null || d.actualQualiPos !== null || d.actualQualiTimeDelta !== null,
           },
         ]
       : []),
@@ -373,8 +390,9 @@ function computeDriverWaterfall(
         return { feature: g.label, rawLabel: 'No data', hasData: false, gain: 0, weightLabel: '—' };
       }
       if (g.label === 'Starting Grid (Q)') {
+        const grid = driver.gridPosition ?? driver.actualQualiPos;
         const gain =
-          driver.actualQualiPos !== null ? -w.grid * ((driver.actualQualiPos - 10.5) * 0.14) : 0;
+          grid !== null ? -w.grid * ((grid - 10.5) * 0.14) : 0;
         return { feature: g.label, rawLabel, hasData: true, gain: Number(gain.toFixed(3)), weightLabel: `${w.grid.toFixed(2)}×` };
       }
       if (g.label === 'Long-Run Race Pace') {
@@ -506,6 +524,7 @@ export function RacePredictorPage() {
       targetMode === 'race_post_quali'
         ? [
             'pooled_hierarchical_elasticnet',
+            'attrition_covariate',
             'quali_grid_baseline',
             'pooled_interaction_elasticnet',
             'global_gbr',
@@ -515,10 +534,12 @@ export function RacePredictorPage() {
             'within_track_elasticnet',
             'within_track_ridge',
             'hierarchical_prior_baseline',
+            'attrition_pure_history',
             'team_prior_baseline',
           ]
         : [
             'pooled_hierarchical_elasticnet',
+            'attrition_covariate',
             'pooled_interaction_elasticnet',
             'within_track_elasticnet',
             'within_track_ridge',
@@ -528,6 +549,7 @@ export function RacePredictorPage() {
             'global_pace_ridge',
             'global_gbr',
             'hierarchical_prior_baseline',
+            'attrition_pure_history',
             'team_prior_baseline',
           ],
     [targetMode]
@@ -607,7 +629,7 @@ export function RacePredictorPage() {
 
   const sliderAvailability = useMemo(
     () => ({
-      grid: weekend.drivers.some((d) => d.actualQualiPos !== null),
+      grid: weekend.drivers.some((d) => (d.gridPosition ?? d.actualQualiPos) !== null),
       pace: weekend.drivers.some((d) => d.qualiPaceDelta !== null || d.bestLapDelta !== null),
       slow: weekend.drivers.some((d) => d.slowCornerDelta !== null),
       medium: weekend.drivers.some((d) => d.mediumCornerDelta !== null),
@@ -800,7 +822,7 @@ export function RacePredictorPage() {
 
             <label className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
               <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                Prediction Model (Out-of-Sample LOYO)
+                Prediction Model (Causal Forward-Chaining)
               </span>
               <select
                 aria-label="Prediction Model"
@@ -819,6 +841,11 @@ export function RacePredictorPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {weekend.year === 2022 && (
+              <span className="inline-flex items-center rounded-full border border-hairline bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-ink-secondary">
+                2022 Training Seed
+              </span>
+            )}
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${
                 weekend.weekendFormat === 'sprint'
@@ -987,28 +1014,78 @@ export function RacePredictorPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[12.5px]">
+              <table className="w-full border-collapse text-left text-[12px]">
                 <thead>
-                  <tr className="border-b border-hairline bg-surface-subtle/60 text-[10.5px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
-                    <th className="px-3.5 py-2.5">Pred</th>
-                    <th className="px-2.5 py-2.5">Driver</th>
+                  <tr className="border-b border-hairline bg-surface-subtle/60 text-[10px] font-semibold tracking-[0.02em] whitespace-nowrap text-ink-tertiary uppercase">
+                    <th className="px-2 py-2.5">Pred</th>
+                    <th className="px-1.5 py-2.5">Driver</th>
                     {targetMode === 'race_post_quali' && (
-                      <th className="px-2.5 py-2.5 text-right">Grid</th>
+                      <th className="px-1.5 py-2.5 text-right">Grid</th>
                     )}
-                    <th className="px-2.5 py-2.5 text-right">Actual</th>
-                    <th className="px-2.5 py-2.5 text-right">
+                    <th className="px-1.5 py-2.5 text-right">Actual</th>
+                    <th
+                      className="px-1 py-2.5 text-right"
+                      title="Calibrated Attrition probability of finishing P1"
+                    >
+                      Win %
+                    </th>
+                    <th
+                      className="px-1 py-2.5 text-right"
+                      title="Calibrated Attrition probability of finishing Top 3"
+                    >
+                      Podium %
+                    </th>
+                    <th
+                      className="px-1 py-2.5 text-right"
+                      title="Calibrated Attrition probability of finishing Top 10"
+                    >
+                      Pts %
+                    </th>
+                    <th
+                      className="px-1 py-2.5 text-right"
+                      title="Calibrated P10–P90 finishing rank band"
+                    >
+                      P10–P90
+                    </th>
+                    <th className="px-1.5 py-2.5 text-right">
                       {targetMode === 'quali' ? 'FP Q Δ' : 'Long-Run Δ'}
                     </th>
-                    <th className="px-2.5 py-2.5 text-right text-regime-slow">Slow Δ</th>
-                    <th className="px-2.5 py-2.5 text-right text-regime-medium">Med Δ</th>
-                    <th className="px-2.5 py-2.5 text-right text-regime-fast">Fast Δ</th>
-                    <th className="px-3.5 py-2.5 text-right">Top Spd Δ</th>
+                    <th className="px-1 py-2.5 text-right text-regime-slow">Slow Δ</th>
+                    <th className="px-1 py-2.5 text-right text-regime-medium">Med Δ</th>
+                    <th className="px-1 py-2.5 text-right text-regime-fast">Fast Δ</th>
+                    <th className="px-2 py-2.5 text-right">Top Spd Δ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline/60 whitespace-nowrap tabular-nums">
                   {rankedRows.map((row) => {
                     const isPinned = row.driver === drvA || row.driver === drvB;
                     const diffAbs = row.posDiff !== null ? Math.abs(row.posDiff) : null;
+                    const officialGrid = row.gridPosition ?? row.actualQualiPos;
+                    const penDelta = row.gridPenaltyDelta ?? 0;
+                    const isPitLane = Boolean(row.pitLaneStartFlag);
+                    const isNonClassified = targetMode !== 'quali' && row.raceClassified === false;
+                    const statusBadge = isNonClassified
+                      ? row.raceStatus === 'DSQ'
+                        ? 'DSQ'
+                        : row.raceStatus === 'DNS'
+                          ? 'DNS'
+                          : row.raceStatus === 'Finished'
+                            ? 'NC'
+                            : 'DNF'
+                      : null;
+                    const probs =
+                      targetMode === 'quali'
+                        ? row.qualiProbs
+                        : targetMode === 'race_post_quali'
+                          ? row.racePostQualiProbs
+                          : row.raceProbs;
+                    const fmtWinProb = (p: number) =>
+                      p <= 0 ? '0%' : p < 0.001 ? '<0.1%' : `${(p * 100).toFixed(1)}%`;
+                    const fmtPodiumProb = (p: number) =>
+                      p <= 0 ? '0%' : p < 0.001 ? '<0.1%' : `${(p * 100).toFixed(1)}%`;
+                    const fmtPtsProb = (p: number) =>
+                      p <= 0 ? '0%' : `${Math.round(p * 100)}%`;
+
                     return (
                       <tr
                         key={row.driver}
@@ -1017,18 +1094,15 @@ export function RacePredictorPage() {
                           isPinned ? 'bg-accent/6' : ''
                         }`}
                       >
-                        <td className="px-3.5 py-2.5 font-bold text-ink-primary">P{row.predPos}</td>
-                        <td className="px-2.5 py-2.5">
-                          <div className="flex items-center gap-2">
+                        <td className="px-2 py-2 font-bold text-ink-primary">P{row.predPos}</td>
+                        <td className="px-1.5 py-2" title={row.team}>
+                          <div className="flex items-center gap-1.5">
                             <span
                               className="h-3.5 w-1 shrink-0 rounded-full"
                               style={{ backgroundColor: getTeamColor(row.team) }}
                               aria-hidden="true"
                             />
                             <span className="font-bold text-ink-primary">{row.driver}</span>
-                            <span className="hidden max-w-[110px] truncate text-[12px] text-ink-tertiary xl:inline">
-                              {row.team}
-                            </span>
                             {row.driver === drvA && (
                               <span className="rounded bg-accent-fill px-1.5 py-0.2 text-[10px] font-bold text-white">
                                 A
@@ -1042,19 +1116,34 @@ export function RacePredictorPage() {
                           </div>
                         </td>
                         {targetMode === 'race_post_quali' && (
-                          <td className="px-2.5 py-2.5 text-right text-ink-secondary">
-                            {row.actualQualiPos !== null ? (
+                          <td className="px-1.5 py-2 text-right text-ink-secondary">
+                            {officialGrid !== null ? (
                               <span className="inline-flex items-center gap-1">
-                                <span>P{Math.round(row.actualQualiPos)}</span>
-                                {row.deltaVsGrid !== null && row.deltaVsGrid !== 0 && (
+                                <span className="font-medium text-ink-primary">
+                                  P{Math.round(officialGrid)}
+                                </span>
+                                {penDelta > 0 && (
                                   <span
-                                    className={`text-[10px] font-bold ${
-                                      row.deltaVsGrid > 0
-                                        ? 'text-regime-fast'
-                                        : 'text-regime-slow'
-                                    }`}
+                                    title={`Grid penalty: Qualified P${Math.round(row.actualQualiPos ?? officialGrid)} → Grid P${Math.round(officialGrid)}`}
+                                    className="rounded bg-regime-slow-bg px-1 py-0.2 text-[9.5px] font-bold text-regime-slow"
                                   >
-                                    ({row.deltaVsGrid > 0 ? `+${row.deltaVsGrid}` : row.deltaVsGrid})
+                                    +{Math.round(penDelta)} pen
+                                  </span>
+                                )}
+                                {penDelta < 0 && (
+                                  <span
+                                    title={`Promoted ${Math.abs(Math.round(penDelta))} place(s) from Q P${Math.round(row.actualQualiPos ?? officialGrid)}`}
+                                    className="rounded bg-surface-subtle px-1 py-0.2 text-[9.5px] font-semibold text-ink-secondary"
+                                  >
+                                    ↑{Math.abs(Math.round(penDelta))}
+                                  </span>
+                                )}
+                                {isPitLane && (
+                                  <span
+                                    title="Pit-lane start"
+                                    className="rounded bg-regime-medium-bg px-1 py-0.2 text-[9.5px] font-bold text-regime-medium"
+                                  >
+                                    PL
                                   </span>
                                 )}
                               </span>
@@ -1063,12 +1152,28 @@ export function RacePredictorPage() {
                             )}
                           </td>
                         )}
-                        <td className="px-2.5 py-2.5 text-right">
+                        <td className="px-1.5 py-2 text-right">
                           {row.actualPos !== null ? (
-                            <span className="inline-flex items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1">
                               <span className="font-semibold text-ink-primary">
                                 P{row.actualPos}
                               </span>
+                              {statusBadge && (
+                                <span
+                                  title={row.raceStatus ?? 'Not Classified'}
+                                  className="rounded border border-hairline/80 bg-surface-subtle px-1 py-0.2 text-[9.5px] font-bold text-ink-secondary"
+                                >
+                                  {statusBadge}
+                                </span>
+                              )}
+                              {targetMode === 'quali' && row.qualiNoTimeFlag && (
+                                <span
+                                  title="No Qualifying lap time set"
+                                  className="rounded border border-hairline/80 bg-surface-subtle px-1 py-0.2 text-[9.5px] font-bold text-ink-secondary"
+                                >
+                                  NT
+                                </span>
+                              )}
                               <span
                                 className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
                                   diffAbs === 0
@@ -1089,23 +1194,39 @@ export function RacePredictorPage() {
                             <span className="text-ink-tertiary">—</span>
                           )}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right font-medium text-ink-primary">
+                        <td className="px-1 py-2 text-right font-medium text-ink-primary">
+                          {probs ? fmtWinProb(probs.pWin) : <span className="text-ink-tertiary">—</span>}
+                        </td>
+                        <td className="px-1 py-2 text-right text-ink-secondary">
+                          {probs ? fmtPodiumProb(probs.pTop3) : <span className="text-ink-tertiary">—</span>}
+                        </td>
+                        <td className="px-1 py-2 text-right text-ink-secondary">
+                          {probs ? fmtPtsProb(probs.pTop10) : <span className="text-ink-tertiary">—</span>}
+                        </td>
+                        <td className="px-1 py-2 text-right text-[11px] text-ink-secondary">
+                          {probs ? (
+                            `P${Math.round(probs.rankP10)}–${Math.round(probs.rankP90)}`
+                          ) : (
+                            <span className="text-ink-tertiary">—</span>
+                          )}
+                        </td>
+                        <td className="px-1.5 py-2 text-right font-medium text-ink-primary">
                           {fmtDeltaSeconds(
                             targetMode === 'quali'
                               ? row.qualiPaceDelta
                               : (row.longRunPaceDelta ?? row.qualiPaceDelta)
                           )}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right text-ink-secondary">
+                        <td className="px-1 py-2 text-right text-ink-secondary">
                           {fmtDeltaSpeed(row.slowCornerDelta)}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right text-ink-secondary">
+                        <td className="px-1 py-2 text-right text-ink-secondary">
                           {fmtDeltaSpeed(row.mediumCornerDelta)}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right text-ink-secondary">
+                        <td className="px-1 py-2 text-right text-ink-secondary">
                           {fmtDeltaSpeed(row.fastCornerDelta)}
                         </td>
-                        <td className="px-3.5 py-2.5 text-right text-ink-secondary">
+                        <td className="px-2 py-2 text-right text-ink-secondary">
                           {fmtDeltaSpeed(row.topSpeedDelta ?? row.speedTrapDelta)}
                         </td>
                       </tr>
@@ -1152,9 +1273,13 @@ export function RacePredictorPage() {
                         : effectiveModelKey === 'hierarchical_prior_baseline' ||
                             effectiveModelKey === 'team_prior_baseline'
                           ? `Zero-telemetry prior: ${MODEL_LABELS[effectiveModelKey]} ranks ${rowA.driver} from rolling constructor & driver form without FP weights.`
-                          : effectiveModelKey === 'pooled_hierarchical_elasticnet'
-                            ? `Signed telemetry contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median (combined with online Car & Driver|Car priors).`
-                            : `Signed feature contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median under learned circuit weights.`
+                          : effectiveModelKey === 'attrition_pure_history'
+                            ? `Zero-telemetry probabilistic Reverse Plackett–Luce (a.tw) prior ranking ${rowA.driver} solely from completed GP finishing orders.`
+                            : effectiveModelKey === 'attrition_covariate'
+                              ? `Signed weekend telemetry inputs alongside Reverse Plackett–Luce (a.tw) survival priors for ${rowA.driver}.`
+                              : effectiveModelKey === 'pooled_hierarchical_elasticnet'
+                                ? `Signed telemetry contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median (combined with online Car & Driver|Car priors).`
+                                : `Signed feature contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median under learned circuit weights.`
                       : `Direct ${rowA.driver} vs. ${rowB.driver} comparison across the exact same model inputs (scaled to field spread).`}
                   </p>
                 </div>

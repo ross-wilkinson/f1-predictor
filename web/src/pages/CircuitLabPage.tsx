@@ -228,10 +228,20 @@ export function CircuitLabPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section className="min-w-0 space-y-4 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-6">
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <h2 className="text-[18px] font-bold tracking-tight text-ink-primary">
-                {circuit.name}
-              </h2>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-[18px] font-bold tracking-tight text-ink-primary">
+                  {circuit.name}
+                </h2>
+                {circuit.sourceYear && circuit.sourceSessionName && (
+                  <span
+                    title="Circuit fingerprint & corner corridors extracted strictly from Practice telemetry (zero Qualifying leakage)"
+                    className="inline-flex items-center rounded-full border border-hairline bg-surface-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink-secondary tabular-nums"
+                  >
+                    {circuit.sourceYear} · {circuit.sourceSessionName} · Practice-only
+                  </span>
+                )}
+              </div>
               <p className="text-[13px] text-ink-secondary">
                 {circuit.location} · Reference lap: <strong className="text-ink-primary">{circuit.fastestLapDriver}</strong>
               </p>
@@ -240,8 +250,9 @@ export function CircuitLabPage() {
               <div className="rounded-xl border border-hairline bg-surface-subtle px-3 py-1.5 text-right">
                 <p className="text-[11px] font-bold tracking-wider text-ink-tertiary uppercase">
                   Turn {activeCorner.id} · {Math.round(activeCorner.entryDistance)}–
-                  {Math.round(activeCorner.exitDistance)} m (
-                  {Math.round(activeCorner.exitDistance - activeCorner.entryDistance)}m)
+                  {Math.round(activeCorner.exitDistance)} <span className="normal-case">m</span> (
+                  {Math.round(activeCorner.exitDistance - activeCorner.entryDistance)}
+                  <span className="normal-case">m</span>)
                 </p>
                 <p className="text-[14px] font-bold tabular-nums text-ink-primary">
                   {activeCorner.medianApexSpeed.toFixed(1)} km/h{' '}
@@ -321,13 +332,31 @@ export function CircuitLabPage() {
                     y={130}
                     stroke="#E11D48"
                     strokeDasharray="4 4"
-                    label={{ value: '130 km/h (Slow)', position: 'insideTopRight', fill: '#E11D48', fontSize: 10 }}
+                    label={{
+                      value: '130 km/h (Slow)',
+                      position: 'insideTopRight',
+                      fill: '#E11D48',
+                      fontSize: 10,
+                      fontWeight: 600,
+                      stroke: 'var(--color-surface)',
+                      strokeWidth: 4,
+                      paintOrder: 'stroke',
+                    }}
                   />
                   <ReferenceLine
                     y={210}
                     stroke="#059669"
                     strokeDasharray="4 4"
-                    label={{ value: '210 km/h (Fast)', position: 'insideTopRight', fill: '#059669', fontSize: 10 }}
+                    label={{
+                      value: '210 km/h (Fast)',
+                      position: 'insideTopRight',
+                      fill: '#059669',
+                      fontSize: 10,
+                      fontWeight: 600,
+                      stroke: 'var(--color-surface)',
+                      strokeWidth: 4,
+                      paintOrder: 'stroke',
+                    }}
                   />
                   {activeCorner && (
                     <ReferenceArea

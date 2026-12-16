@@ -2,6 +2,8 @@ export type ModelKey =
   | 'random_shuffle'
   | 'team_prior_baseline'
   | 'hierarchical_prior_baseline'
+  | 'attrition_pure_history'
+  | 'attrition_covariate'
   | 'fp_pace_baseline'
   | 'quali_grid_baseline'
   | 'global_pace_ridge'
@@ -20,7 +22,21 @@ export type OrderEffectModelKey =
   | 'online_expanding_pooled_en';
 
 export type CornerRegime = 'slow' | 'medium' | 'fast';
+export type CornerRegimeMode = 'fixed_kmh' | 'era_quantile' | 'lateral_g';
 export type TargetMode = 'quali' | 'race' | 'race_post_quali';
+export type ChampionshipModelKey =
+  | 'attrition_hierarchical_correlated'
+  | 'attrition_pure_history_iid'
+  | 'naive_ytd_pace';
+
+export interface ProbDistributionSummary {
+  pWin: number;
+  pTop3: number;
+  pTop10: number;
+  rankP10: number;
+  rankP50: number;
+  rankP90: number;
+}
 
 export interface TrackOutlinePoint {
   x: number;
@@ -73,6 +89,8 @@ export interface CircuitData {
   country?: string;
   trackLengthM: number;
   fastestLapDriver: string;
+  sourceYear?: number | null;
+  sourceSessionName?: string | null;
   fingerprint: TrackFingerprint;
   outline: TrackOutlinePoint[];
   speedTrace: SpeedTracePoint[];
@@ -82,6 +100,7 @@ export interface CircuitData {
 export interface DriverWeekendRow {
   driver: string;
   team: string;
+  constructorLineageId?: string | null;
   qualiPaceDelta: number | null;
   bestLapDelta: number | null;
   theoreticalBestDelta: number | null;
@@ -104,8 +123,24 @@ export interface DriverWeekendRow {
   totalLongRunLaps: number | null;
   actualQualiTimeDelta: number | null;
   actualQualiPos: number | null;
+  gridPosition?: number | null;
+  gridPenaltyDelta?: number | null;
+  pitLaneStartFlag?: boolean | null;
+  qualiNoTimeFlag?: boolean | null;
   actualRacePos: number | null;
   raceStatus: string | null;
+  raceClassified?: boolean | null;
+  racePoints?: number | null;
+  sprintPoints?: number | null;
+  pWin?: number | null;
+  pTop3?: number | null;
+  pTop10?: number | null;
+  rankP10?: number | null;
+  rankP50?: number | null;
+  rankP90?: number | null;
+  qualiProbs?: ProbDistributionSummary | null;
+  raceProbs?: ProbDistributionSummary | null;
+  racePostQualiProbs?: ProbDistributionSummary | null;
   qualiPreds: Partial<Record<ModelKey, number | null>>;
   racePreds: Partial<Record<ModelKey, number | null>>;
   racePostQualiPreds: Partial<Record<ModelKey, number | null>>;
@@ -129,6 +164,7 @@ export interface ModelMetricRow {
   tier_label?: string;
   label?: string;
   hypothesis?: string;
+  is_primary_baseline?: number | boolean;
   mae: number | null;
   spearman_rho: number | null;
   kendall_tau: number | null;
@@ -136,12 +172,211 @@ export interface ModelMetricRow {
   top3_hits: number | null;
   top10_hits: number | null;
   p1_hit: number | null;
+  brier_win?: number | null;
+  brier_top3?: number | null;
+  brier_top10?: number | null;
+  log_loss_win?: number | null;
+  order_log_score?: number | null;
+  n_weekends?: number | null;
 }
 
 export interface PerWeekendMetricRow extends ModelMetricRow {
   year: number;
+  round_num?: number;
   circuit_key: string;
   n_drivers: number;
+  eval_subset?: string;
+  split?: string;
+}
+
+export interface CausalModelMetricRow {
+  model: ModelKey;
+  label: string;
+  tier: number;
+  tierLabel: string;
+  isPrimaryBaseline: boolean;
+  hypothesis: string;
+  mae: number | null;
+  spearman: number | null;
+  kendall: number | null;
+  meanPosError: number | null;
+  top3Hits: number | null;
+  top10Hits: number | null;
+  p1HitRate: number | null;
+  brierWin: number | null;
+  brierTop3: number | null;
+  brierTop10: number | null;
+  logLossWin: number | null;
+  orderLogScore: number | null;
+  nWeekends: number;
+}
+
+export interface CornerRegimeArmSummary {
+  regimeMode: CornerRegimeMode;
+  weekendsRecomputed: number;
+  totalCornersClassified: number;
+  pctSlow: number;
+  pctMedium: number;
+  pctFast: number;
+  medianApexLateralG: number;
+  meanPrimarySpearman: number;
+  meanPrimaryMpe: number;
+  mean2025Spearman: number;
+  mean2025Mpe: number;
+  mean2026Spearman: number;
+  mean2026Mpe: number;
+}
+
+export interface CornerRegimeModelRow {
+  regimeMode: CornerRegimeMode;
+  target: TargetMode;
+  model: ModelKey;
+  primary2023_2025_spearman: number;
+  primary2023_2025_kendall: number;
+  primary2023_2025_mpe: number;
+  year2025_spearman: number;
+  year2025_kendall: number;
+  year2025_mpe: number;
+  stress2026_spearman: number;
+  stress2026_kendall: number;
+  stress2026_mpe: number;
+}
+
+export interface CausalLeaderSnippet {
+  model: ModelKey;
+  label: string;
+  spearman: number;
+  kendall: number;
+  meanPosError: number;
+  p1HitRate: number;
+}
+
+export interface CausalValidationPayload {
+  quali: {
+    primary_2023_2025: CausalModelMetricRow[];
+    stress_2026: CausalModelMetricRow[];
+  };
+  race: {
+    primary_2023_2025: CausalModelMetricRow[];
+    classified_2023_2025: CausalModelMetricRow[];
+    stress_2026: CausalModelMetricRow[];
+    classified_stress_2026: CausalModelMetricRow[];
+  };
+  race_post_quali: {
+    primary_2023_2025: CausalModelMetricRow[];
+    classified_2023_2025: CausalModelMetricRow[];
+    stress_2026: CausalModelMetricRow[];
+    classified_stress_2026: CausalModelMetricRow[];
+  };
+  cornerRegimeAB: {
+    defaultRetained: CornerRegimeMode;
+    elapsedSec: number;
+    arms: CornerRegimeArmSummary[];
+    rows: CornerRegimeModelRow[];
+  };
+  verdict: {
+    headline: string;
+    summary: string;
+    qualiLeader: CausalLeaderSnippet;
+    racePreQualiLeader: CausalLeaderSnippet;
+    racePostQualiLeader: CausalLeaderSnippet;
+    racePostQualiClassifiedLeader: CausalLeaderSnippet;
+    regBreak2026Note: string;
+    attritionVsRegressionNote: string;
+    championshipNote: string;
+    cornerRegimeNote: string;
+  };
+}
+
+export interface ChampionshipMetricRow {
+  model: ChampionshipModelKey;
+  label: string;
+  brierChampion: number;
+  loglossChampion: number;
+  championNll: number;
+  brierTop3: number;
+  loglossTop3: number;
+  spearman: number;
+  kendall: number;
+  pointsMae: number;
+}
+
+export interface ChampionshipCheckpointCurvePoint {
+  round: number;
+  nRemainingRounds: number;
+  model: ChampionshipModelKey;
+  label: string;
+  brierChampion: number;
+  loglossChampion: number;
+  championNll: number;
+  brierTop3: number;
+  loglossTop3: number;
+  spearman: number;
+  kendall: number;
+  pointsMae: number;
+}
+
+export interface ChampionshipStandingsForecastRow {
+  driver?: string;
+  team: string;
+  lineageId: string;
+  ytdPoints: number;
+  expectedFinalPoints: number;
+  pointsP10: number;
+  pointsP50: number;
+  pointsP90: number;
+  pChampion: number;
+  pTop3: number;
+  expectedFinalRank: number;
+  actualFinalPoints: number;
+  actualFinalRank: number;
+}
+
+export interface ChampionshipCheckpoint {
+  round: number;
+  afterEvent: string;
+  wdc: ChampionshipStandingsForecastRow[];
+  wcc: ChampionshipStandingsForecastRow[];
+}
+
+export interface ChampionshipSeasonPayload {
+  year: number;
+  totalRounds: number;
+  sprintRounds: number[];
+  hasFastestLapPoint: boolean;
+  checkpoints: ChampionshipCheckpoint[];
+}
+
+export interface ChampionshipPayload {
+  backtestSummary: {
+    primary_2023_2025: {
+      wdc: ChampionshipMetricRow[];
+      wcc: ChampionshipMetricRow[];
+    };
+    stress_2026: {
+      wdc: ChampionshipMetricRow[];
+      wcc: ChampionshipMetricRow[];
+    };
+  };
+  checkpointCurves: Record<
+    string,
+    {
+      wdc: ChampionshipCheckpointCurvePoint[];
+      wcc: ChampionshipCheckpointCurvePoint[];
+    }
+  >;
+  seasons: Record<string, ChampionshipSeasonPayload>;
+}
+
+export interface F1DatasetMeta {
+  totalRows: number;
+  totalWeekends: number;
+  years: number[];
+  circuits: string[];
+  evaluationProtocol?: string;
+  primaryEvalYears?: number[];
+  stressTestYears?: number[];
+  cornerRegimeMode?: CornerRegimeMode;
 }
 
 export interface WeightMatrixRow {
@@ -228,12 +463,7 @@ export interface SeatSwapSummary {
 }
 
 export interface F1DatasetPayload {
-  meta: {
-    totalRows: number;
-    totalWeekends: number;
-    years: number[];
-    circuits: string[];
-  };
+  meta: F1DatasetMeta;
   circuits: Record<string, CircuitData>;
   weekends: WeekendData[];
   backtest: {
@@ -244,6 +474,8 @@ export interface F1DatasetPayload {
     racePerWeekend: PerWeekendMetricRow[];
     racePostQualiPerWeekend: PerWeekendMetricRow[];
   };
+  causalValidation: CausalValidationPayload;
+  championship: ChampionshipPayload;
   orderEffect?: {
     quali: OrderEffectSummary;
     race: OrderEffectSummary;
@@ -267,6 +499,8 @@ export const MODEL_LABELS: Record<ModelKey, string> = {
   random_shuffle: 'Random Guess (Shuffle)',
   team_prior_baseline: 'Historical Team Prior',
   hierarchical_prior_baseline: 'Online Nested Prior',
+  attrition_pure_history: 'Attrition Pure History (a.tw)',
+  attrition_covariate: 'Hierarchical Attrition + Covariates',
   fp_pace_baseline: 'Raw Practice Pace Sort',
   quali_grid_baseline: 'Qualifying Grid Order',
   global_pace_ridge: 'Global Ridge (Pace Only)',
@@ -283,6 +517,8 @@ export const MODEL_SHORT_LABELS: Record<ModelKey, string> = {
   random_shuffle: 'Random',
   team_prior_baseline: 'Team Prior',
   hierarchical_prior_baseline: 'Online Prior',
+  attrition_pure_history: 'Attrition (a.tw)',
+  attrition_covariate: 'Attrition + Cov',
   fp_pace_baseline: 'FP Pace Sort',
   quali_grid_baseline: 'Grid Order',
   global_pace_ridge: 'Global Pace',
@@ -296,7 +532,11 @@ export const MODEL_SHORT_LABELS: Record<ModelKey, string> = {
 };
 
 export const FEATURE_LABELS: Record<string, string> = {
-  quali_position: 'Starting Grid Pos (Q)',
+  grid_position: 'Official Starting Grid',
+  grid_penalty_delta: 'Grid Penalty Δ (pos)',
+  pit_lane_start_flag: 'Pit Lane Start',
+  quali_no_time_flag: 'Quali No-Time (Q1)',
+  quali_position: 'Qualifying Classification (Q)',
   quali_time_delta: 'Qualifying Time Δ (s)',
   quali_pace_delta: 'FP Quali Pace Δ (s)',
   best_lap_delta: 'Best Lap Δ (s)',
