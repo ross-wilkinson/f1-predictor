@@ -211,6 +211,110 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       opacity: 0.72;
       transition: opacity 120ms ease;
     }}
+    .sel-lbl-row {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }}
+    .compare-toggle {{
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 1px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 130ms ease;
+    }}
+    .compare-toggle:hover {{
+      color: var(--ink);
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.09);
+    }}
+    .compare-toggle.active {{
+      background: rgba(41, 151, 255, 0.18);
+      border-color: rgba(41, 151, 255, 0.65);
+      color: #64d2ff;
+    }}
+    .compare-drawer {{
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+      padding-top: 6px;
+      margin-top: 2px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }}
+    .compare-drawer.open {{
+      display: flex;
+    }}
+    .ghost-delta-pill {{
+      display: none;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink);
+      margin-left: 4px;
+    }}
+    .ghost-delta-pill.show {{ display: inline-flex; }}
+    .ghost-delta-pill.ahead {{
+      background: rgba(48, 209, 88, 0.16);
+      border-color: rgba(48, 209, 88, 0.45);
+      color: var(--green);
+    }}
+    .ghost-delta-pill.behind {{
+      background: rgba(255, 69, 58, 0.16);
+      border-color: rgba(255, 69, 58, 0.45);
+      color: var(--red);
+    }}
+    .g-mode-pills {{
+      display: none;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--hairline);
+    }}
+    .g-mode-pills.show {{ display: inline-flex; }}
+    .g-mode-btn {{
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      cursor: pointer;
+    }}
+    .g-mode-btn.active {{
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--ink);
+    }}
+    .ghost-legend-item {{
+      display: none;
+      align-items: center;
+      gap: 5px;
+    }}
+    .ghost-legend-item.show {{ display: inline-flex; }}
+    .dash-swatch {{
+      display: inline-block;
+      width: 12px;
+      height: 0;
+      border-top: 2px dashed #64d2ff;
+    }}
     @media (max-width: 1060px) {{
       .app-shell {{
         width: calc(100% - 16px);
@@ -428,6 +532,110 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       display: grid;
       grid-template-columns: clamp(360px, 27vw, 560px) minmax(0, 1fr);
     }}
+    .sel-lbl-row {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }}
+    .compare-toggle {{
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 1px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 130ms ease;
+    }}
+    .compare-toggle:hover {{
+      color: var(--ink);
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.09);
+    }}
+    .compare-toggle.active {{
+      background: rgba(41, 151, 255, 0.18);
+      border-color: rgba(41, 151, 255, 0.65);
+      color: #64d2ff;
+    }}
+    .compare-drawer {{
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+      padding-top: 6px;
+      margin-top: 2px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }}
+    .compare-drawer.open {{
+      display: flex;
+    }}
+    .ghost-delta-pill {{
+      display: none;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink);
+      margin-left: 4px;
+    }}
+    .ghost-delta-pill.show {{ display: inline-flex; }}
+    .ghost-delta-pill.ahead {{
+      background: rgba(48, 209, 88, 0.16);
+      border-color: rgba(48, 209, 88, 0.45);
+      color: var(--green);
+    }}
+    .ghost-delta-pill.behind {{
+      background: rgba(255, 69, 58, 0.16);
+      border-color: rgba(255, 69, 58, 0.45);
+      color: var(--red);
+    }}
+    .g-mode-pills {{
+      display: none;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--hairline);
+    }}
+    .g-mode-pills.show {{ display: inline-flex; }}
+    .g-mode-btn {{
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      cursor: pointer;
+    }}
+    .g-mode-btn.active {{
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--ink);
+    }}
+    .ghost-legend-item {{
+      display: none;
+      align-items: center;
+      gap: 5px;
+    }}
+    .ghost-legend-item.show {{ display: inline-flex; }}
+    .dash-swatch {{
+      display: inline-block;
+      width: 12px;
+      height: 0;
+      border-top: 2px dashed #64d2ff;
+    }}
     @media (max-width: 1060px) {{
       .workspace {{ grid-template-columns: 1fr; }}
     }}
@@ -440,6 +648,110 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       display: flex;
       flex-direction: column;
       min-height: 0;
+    }}
+    .sel-lbl-row {{
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }}
+    .compare-toggle {{
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 9px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 1px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 130ms ease;
+    }}
+    .compare-toggle:hover {{
+      color: var(--ink);
+      border-color: rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.09);
+    }}
+    .compare-toggle.active {{
+      background: rgba(41, 151, 255, 0.18);
+      border-color: rgba(41, 151, 255, 0.65);
+      color: #64d2ff;
+    }}
+    .compare-drawer {{
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+      padding-top: 6px;
+      margin-top: 2px;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }}
+    .compare-drawer.open {{
+      display: flex;
+    }}
+    .ghost-delta-pill {{
+      display: none;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink);
+      margin-left: 4px;
+    }}
+    .ghost-delta-pill.show {{ display: inline-flex; }}
+    .ghost-delta-pill.ahead {{
+      background: rgba(48, 209, 88, 0.16);
+      border-color: rgba(48, 209, 88, 0.45);
+      color: var(--green);
+    }}
+    .ghost-delta-pill.behind {{
+      background: rgba(255, 69, 58, 0.16);
+      border-color: rgba(255, 69, 58, 0.45);
+      color: var(--red);
+    }}
+    .g-mode-pills {{
+      display: none;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--hairline);
+    }}
+    .g-mode-pills.show {{ display: inline-flex; }}
+    .g-mode-btn {{
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      cursor: pointer;
+    }}
+    .g-mode-btn.active {{
+      background: rgba(255, 255, 255, 0.14);
+      color: var(--ink);
+    }}
+    .ghost-legend-item {{
+      display: none;
+      align-items: center;
+      gap: 5px;
+    }}
+    .ghost-legend-item.show {{ display: inline-flex; }}
+    .dash-swatch {{
+      display: inline-block;
+      width: 12px;
+      height: 0;
+      border-top: 2px dashed #64d2ff;
     }}
     @media (max-width: 1060px) {{
       .side-panel {{ border-right: 0; border-top: 1px solid var(--hairline); order: 2; height: auto; }}
@@ -897,7 +1209,10 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
           <div class="sel-row-driver">
             <label class="sel-field">
-              <span class="sel-lbl">Driver</span>
+              <span class="sel-lbl-row">
+                <span class="sel-lbl">Driver</span>
+                <button type="button" id="btn-compare" class="compare-toggle" aria-pressed="false" title="Toggle Head-to-Head Ghost Battle">+ Compare</button>
+              </span>
               <span class="sel-wrap has-bar">
                 <span class="sel-lead-bar" id="sel-lead-bar"></span>
                 <select id="sel-driver" aria-label="Driver">
@@ -913,6 +1228,21 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
                 <select id="sel-tyre" aria-label="Tyre compound">
                   <option value="{meta['compound']}" selected>{meta['compound']}</option>
                 </select>
+                <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+            </label>
+          </div>
+
+          <!-- Collapsed-by-default Head-to-Head Ghost Selector -->
+          <div class="compare-drawer" id="compare-drawer">
+            <label class="sel-field">
+              <span class="sel-lbl-row">
+                <span class="sel-lbl">Compare Ghost (Same Circuit)</span>
+                <span class="sel-lbl tabular" id="ghost-lap-diff" style="color:#8e8e93"></span>
+              </span>
+              <span class="sel-wrap has-bar">
+                <span class="sel-lead-bar" id="ghost-lead-bar" style="background:#3671c6"></span>
+                <select id="sel-ghost" aria-label="Comparison ghost lap"></select>
                 <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </span>
             </label>
@@ -965,6 +1295,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         <section class="cluster cluster-gforce">
           <div class="g-head">
             <span class="section-eyebrow">G-Force (Reaction)</span>
+            <div class="g-mode-pills" id="g-mode-pills" role="group" aria-label="G-force heatmap comparison view">
+              <button type="button" class="g-mode-btn" data-gmode="a">A</button>
+              <button type="button" class="g-mode-btn active" data-gmode="both">A+B</button>
+              <button type="button" class="g-mode-btn" data-gmode="b">B</button>
+            </div>
             <div class="g-vec-summary tabular">
               <span class="g-mag-val" id="hud-gmag">0.00 g</span>
               <span class="g-deg-pill" id="hud-gdeg">0°</span>
@@ -996,6 +1331,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <circle cx="204" cy="134" r="120" fill="rgba(0,0,0,0.48)" stroke="rgba(255,255,255,0.16)" stroke-width="1.2" />
             <!-- Track 2-D G-Force Heat Signature (KDE residence-time heatmap) -->
             <image id="g-heatmap-img" x="84" y="14" width="240" height="240" clip-path="url(#radarClip)" opacity="0.84" preserveAspectRatio="none" />
+            <image id="g-heatmap-img-b" x="84" y="14" width="240" height="240" clip-path="url(#radarClip)" opacity="0" preserveAspectRatio="none" style="filter:hue-rotate(155deg) saturate(1.25)" />
             <circle cx="204" cy="134" r="87.3" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1" stroke-dasharray="2 3" />
             <circle cx="204" cy="134" r="43.6" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1" stroke-dasharray="2 3" />
             <line x1="84" y1="134" x2="324" y2="134" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
@@ -1016,6 +1352,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <!-- 0.5s trajectory comet trail -->
             <polyline id="g-trail" points="" fill="none" stroke="rgba(245,245,247,0.58)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
             <!-- Live 360° vector line & luminous neutral white dot -->
+            <line id="g-vec-line-b" x1="204" y1="134" x2="204" y2="134" stroke="#64d2ff" stroke-width="1.8" stroke-dasharray="3 2" stroke-linecap="round" opacity="0" />
+            <circle id="g-vec-dot-b" cx="204" cy="134" r="4.0" fill="none" stroke="#64d2ff" stroke-width="2" opacity="0" />
             <line id="g-vec-line" x1="204" y1="134" x2="204" y2="134" stroke="#f5f5f7" stroke-width="2.4" stroke-linecap="round" />
             <circle cx="204" cy="134" r="2.6" fill="rgba(245,245,247,0.78)" />
             <circle id="g-vec-glow" cx="204" cy="134" r="9.5" fill="#ffffff" opacity="0.28" filter="url(#glowGVec)" />
@@ -1057,6 +1395,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <div class="lap-clock-box">
               <span class="lap-clock-now" id="lap-clock-now">0:00.00</span>
               <span class="lap-clock-ref" id="lap-clock-ref">/ {meta['lapTime']}</span>
+              <span class="ghost-delta-pill tabular" id="ghost-delta-pill">vs — 0.000s</span>
               <span class="lap-clock-sep"></span>
               <span class="lap-dist-wrap"><span class="lap-dist-now" id="lap-dist-now">0</span> / <span id="lap-dist-total">{meta['trackLengthM']:,.0f}</span> m</span>
             </div>
@@ -1080,6 +1419,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <span class="section-eyebrow">Time-Series Telemetry (Click to Seek)</span>
             <div class="traces-legend">
               <span><span class="dot" style="background:linear-gradient(90deg,#ff453a,#ffb340,#30d158,#2997ff)"></span>Speed (zone-colored)</span>
+              <span class="ghost-legend-item" id="ghost-legend-item"><span class="dash-swatch" id="ghost-legend-swatch"></span><span id="ghost-legend-lbl">Ghost</span></span>
               <span><span class="dot" style="background:#30d158"></span>Throttle / Accel</span>
               <span><span class="dot" style="background:#ff453a"></span>Brake</span>
               <span><span class="dot" style="background:#bf5af2"></span>Lateral G</span>
@@ -1681,7 +2021,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       }};
     }};
     const gHeatImg = document.getElementById("g-heatmap-img");
+    const gHeatImgB = document.getElementById("g-heatmap-img-b");
     const gEnvGroup = document.getElementById("g-envelope");
+    const gModePills = document.getElementById("g-mode-pills");
+    const gVecLineB = document.getElementById("g-vec-line-b");
+    const gVecDotB = document.getElementById("g-vec-dot-b");
 
     // Stage, Sector & Trace Containers
     const stageSvg = document.getElementById("stage-map");
@@ -1700,6 +2044,15 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     const stageHeadingEl = document.getElementById("stage-heading");
     const lapClockRefEl = document.getElementById("lap-clock-ref");
     const lapDistTotalEl = document.getElementById("lap-dist-total");
+    const btnCompareEl = document.getElementById("btn-compare");
+    const compareDrawerEl = document.getElementById("compare-drawer");
+    const selGhostEl = document.getElementById("sel-ghost");
+    const ghostLeadBarEl = document.getElementById("ghost-lead-bar");
+    const ghostLapDiffEl = document.getElementById("ghost-lap-diff");
+    const ghostDeltaPillEl = document.getElementById("ghost-delta-pill");
+    const ghostLegendItemEl = document.getElementById("ghost-legend-item");
+    const ghostLegendSwatchEl = document.getElementById("ghost-legend-swatch");
+    const ghostLegendLblEl = document.getElementById("ghost-legend-lbl");
 
     const speedColor = (s) => s < 130 ? "#ff453a" : s <= 210 ? "#ffb340" : s <= 275 ? "#30d158" : "#2997ff";
     const FIA_HEX = {{ green: "#30d158", purple: "#bf5af2", yellow: "#ffd60a" }};
@@ -1713,8 +2066,17 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     const fmtDelta = (d) => `${{d > 0 ? "+" : ""}}${{d.toFixed(3)}}`;
 
     let trailPath, carPulse, carGlow, carCore;
+    let ghostTrailPath = null, ghostGlow = null, ghostCore = null;
     let cornerNodes = {{}}, sectorNodes = {{}}, secEls = {{}};
-    let playheadLine, hoverLine, phDotSpd, phDotThr, phDotGmag;
+    let playheadLine, hoverLine, phDotSpd, phDotSpdGhost = null, phDotThr, phDotGmag, phDotDelta = null;
+
+    // Head-to-Head Ghost Comparison State (collapsed by default -> 100% identical Solo UX)
+    let compareEnabled = false;
+    let GHOST_DATA = null;
+    let ghostColor = "#64d2ff";
+    let ghostHeatMode = "both"; // "a" | "both" | "b"
+    let ghostAligned = [];      // aligned to Driver A samples: {{ t, dt, spdB }}
+    let DELTA_MAX = 0.5;
 
     const TW = 960, TP = {{ l: 74, r: 14 }};
     let SPD_MAX = 340;
@@ -1722,6 +2084,152 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     const sy = (v) => 76 - (Math.max(0, Math.min(SPD_MAX, v)) / SPD_MAX) * 60;
     const py = (v) => 132 - (Math.max(0, Math.min(100, v)) / 100) * 40;
     const gy = (v) => 204 - (Math.max(0, Math.min(G_LIMIT, v)) / G_LIMIT) * 56; // 148 (5.5g) .. 204 (0g)
+    // Delta panel (only rendered when Compare is ON): y=218 (+DELTA_MAX slower) .. 241 (0.00s) .. 264 (-DELTA_MAX faster)
+    const dy = (dtVal) => 241 - (Math.max(-DELTA_MAX, Math.min(DELTA_MAX, dtVal)) / DELTA_MAX) * 22;
+
+    function resolveGhostColor(metaA, metaB) {{
+      const colA = (metaA.teamColor || "#e8002d").toLowerCase();
+      const colB = (metaB.teamColor || "#3671c6").toLowerCase();
+      if (colA === colB) return "#64d2ff"; // Distinct cyan when comparing teammates (e.g. LEC vs SAI)
+      return colB;
+    }}
+
+    function sampleGhostAtTime(t) {{
+      if (!GHOST_DATA || !GHOST_DATA.samples || !GHOST_DATA.samples.length) return null;
+      const gs = GHOST_DATA.samples;
+      const durB = Number(GHOST_DATA.meta.lapDurationSec) || gs[gs.length - 1].t;
+      const tc = Math.max(0, Math.min(durB, t));
+      let lo = 0, hi = gs.length - 1;
+      while (lo < hi - 1) {{
+        const mid = (lo + hi) >> 1;
+        if (gs[mid].t <= tc) lo = mid; else hi = mid;
+      }}
+      const a = gs[lo], b = gs[hi];
+      const f = Math.max(0, Math.min(1, (tc - a.t) / Math.max(b.t - a.t, 1e-4)));
+      return {{
+        idx: lo,
+        t: tc,
+        x: a.x + (b.x - a.x) * f,
+        y: a.y + (b.y - a.y) * f,
+        spd: a.spd + (b.spd - a.spd) * f,
+        ax: a.ax + (b.ax - a.ax) * f,
+        ay: (a.ay || 0) + ((b.ay || 0) - (a.ay || 0)) * f,
+      }};
+    }}
+
+    function computeGhostAlignment() {{
+      ghostAligned = [];
+      DELTA_MAX = 0.5;
+      if (!compareEnabled || !GHOST_DATA || !GHOST_DATA.samples || !GHOST_DATA.samples.length || !samples.length) {{
+        return;
+      }}
+      const gs = GHOST_DATA.samples;
+      const distAtTime = (arr, tTarget) => {{
+        let lo = 0, hi = arr.length - 1;
+        while (lo < hi - 1) {{
+          const mid = (lo + hi) >> 1;
+          if (arr[mid].t <= tTarget) lo = mid; else hi = mid;
+        }}
+        const a = arr[lo], b = arr[hi];
+        const f = Math.max(0, Math.min(1, (tTarget - a.t) / Math.max(b.t - a.t, 1e-4)));
+        return (a.d || 0) + ((b.d || 0) - (a.d || 0)) * f;
+      }};
+
+      // Anchor distance mapping piecewise at exact FIA timing lines (S/F -> S1 -> S2 -> S/F)
+      // so line-length differences never drift across sectors and S1/S2/S3 deltas match official FIA timing!
+      const anchorsA = [samples[0].d || 0];
+      const anchorsB = [gs[0].d || 0];
+      const secA = (DATA.sectors || []).filter((s) => s.num === 1 || s.num === 2).sort((x, y) => x.num - y.num);
+      const secB = (GHOST_DATA.sectors || []).filter((s) => s.num === 1 || s.num === 2).sort((x, y) => x.num - y.num);
+      if (secA.length === 2 && secB.length === 2) {{
+        anchorsA.push(distAtTime(samples, secA[0].tEnd), distAtTime(samples, secA[1].tEnd));
+        anchorsB.push(distAtTime(gs, secB[0].tEnd), distAtTime(gs, secB[1].tEnd));
+      }}
+      anchorsA.push(samples[samples.length - 1].d || 1);
+      anchorsB.push(gs[gs.length - 1].d || 1);
+
+      const mapDistAToB = (dA) => {{
+        for (let k = 0; k < anchorsA.length - 1; k++) {{
+          const a0 = anchorsA[k], a1 = anchorsA[k + 1];
+          if (dA <= a1 || k === anchorsA.length - 2) {{
+            const frac = Math.max(0, Math.min(1, (dA - a0) / Math.max(a1 - a0, 1e-3)));
+            return anchorsB[k] + frac * (anchorsB[k + 1] - anchorsB[k]);
+          }}
+        }}
+        return anchorsB[anchorsB.length - 1];
+      }};
+
+      let j = 0;
+      let maxAbs = 0.25;
+      for (let i = 0; i < samples.length; i++) {{
+        const sA = samples[i];
+        const targetDB = mapDistAToB(sA.d || 0);
+        while (j < gs.length - 2 && (gs[j + 1].d || 0) < targetDB) j++;
+        const g0 = gs[j], g1 = gs[Math.min(gs.length - 1, j + 1)];
+        const spanD = Math.max((g1.d || 0) - (g0.d || 0), 1e-3);
+        const f = Math.max(0, Math.min(1, (targetDB - (g0.d || 0)) / spanD));
+        const tB = g0.t + (g1.t - g0.t) * f;
+        const spdB = g0.spd + (g1.spd - g0.spd) * f;
+        const dt = sA.t - tB; // negative = Driver A is faster / ahead!
+        if (Math.abs(dt) > maxAbs) maxAbs = Math.abs(dt);
+        ghostAligned.push({{ t: sA.t, dt, spdB }});
+      }}
+      DELTA_MAX = Math.min(5.0, Math.max(0.25, Math.ceil(maxAbs * 4) / 4));
+    }}
+
+    function deltaAtTime(t) {{
+      if (!ghostAligned.length) return null;
+      let lo = 0, hi = ghostAligned.length - 1;
+      while (lo < hi - 1) {{
+        const mid = (lo + hi) >> 1;
+        if (ghostAligned[mid].t <= t) lo = mid; else hi = mid;
+      }}
+      const a = ghostAligned[lo], b = ghostAligned[hi];
+      const f = Math.max(0, Math.min(1, (t - a.t) / Math.max(b.t - a.t, 1e-4)));
+      return {{
+        dt: a.dt + (b.dt - a.dt) * f,
+        spdB: a.spdB + (b.spdB - a.spdB) * f,
+      }};
+    }}
+
+    function applyGhostHeatmapMode() {{
+      const hasGhost = Boolean(compareEnabled && GHOST_DATA && GHOST_DATA.meta && GHOST_DATA.meta.gHeatmapUri);
+      if (gModePills) gModePills.classList.toggle("show", hasGhost);
+      if (!hasGhost) {{
+        if (gHeatImg) gHeatImg.setAttribute("opacity", "0.84");
+        if (gHeatImgB) gHeatImgB.setAttribute("opacity", "0");
+        if (gVecLineB) gVecLineB.setAttribute("opacity", "0");
+        if (gVecDotB) gVecDotB.setAttribute("opacity", "0");
+        return;
+      }}
+      if (gHeatImgB) gHeatImgB.setAttribute("href", GHOST_DATA.meta.gHeatmapUri);
+      if (ghostHeatMode === "a") {{
+        if (gHeatImg) gHeatImg.setAttribute("opacity", "0.84");
+        if (gHeatImgB) gHeatImgB.setAttribute("opacity", "0");
+        if (gVecLineB) gVecLineB.setAttribute("opacity", "0");
+        if (gVecDotB) gVecDotB.setAttribute("opacity", "0");
+      }} else if (ghostHeatMode === "b") {{
+        if (gHeatImg) gHeatImg.setAttribute("opacity", "0");
+        if (gHeatImgB) {{ gHeatImgB.setAttribute("opacity", "0.86"); gHeatImgB.style.filter = "none"; }}
+        if (gVecLineB) {{ gVecLineB.setAttribute("opacity", "0.9"); gVecLineB.setAttribute("stroke", ghostColor); }}
+        if (gVecDotB) {{ gVecDotB.setAttribute("opacity", "1"); gVecDotB.setAttribute("stroke", ghostColor); }}
+      }} else {{
+        if (gHeatImg) gHeatImg.setAttribute("opacity", "0.68");
+        if (gHeatImgB) {{ gHeatImgB.setAttribute("opacity", "0.52"); gHeatImgB.style.filter = "hue-rotate(155deg) saturate(1.25)"; }}
+        if (gVecLineB) {{ gVecLineB.setAttribute("opacity", "0.75"); gVecLineB.setAttribute("stroke", ghostColor); }}
+        if (gVecDotB) {{ gVecDotB.setAttribute("opacity", "0.95"); gVecDotB.setAttribute("stroke", ghostColor); }}
+      }}
+    }}
+
+    if (gModePills) {{
+      gModePills.querySelectorAll(".g-mode-btn").forEach((btn) => {{
+        btn.addEventListener("click", () => {{
+          ghostHeatMode = btn.dataset.gmode || "both";
+          gModePills.querySelectorAll(".g-mode-btn").forEach((b) => b.classList.toggle("active", b === btn));
+          applyGhostHeatmapMode();
+        }});
+      }});
+    }}
 
     // Bind static trace SVG mouse/click listeners once (always reads live LAP_DUR & sampleAt)
     traceSvg.addEventListener("mousemove", (e) => {{
@@ -1743,9 +2251,19 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       const secRect = tracesSectionEl.getBoundingClientRect();
       const pedStr = hs.brk ? '<span style="color:#ff453a">BRK</span>' : `<span style="color:#30d158">${{Math.round(hs.thr)}}%</span>`;
       const drsStr = hs.drs ? ' · <span style="color:#30d158">DRS</span>' : "";
+      let ghostLineHtml = "";
+      if (compareEnabled && GHOST_DATA) {{
+        const gd = deltaAtTime(hs.t);
+        if (gd) {{
+          const dtCol = gd.dt <= 0 ? "#30d158" : "#ff453a";
+          const dtSign = gd.dt > 0 ? "+" : "";
+          ghostLineHtml = `<div class="tip-sub">vs ${{GHOST_DATA.meta.driver}}: <strong style="color:${{dtCol}}">${{dtSign}}${{gd.dt.toFixed(3)}}s</strong> (${{Math.round(gd.spdB)}} km/h)</div>`;
+        }}
+      }}
       traceTooltip.innerHTML =
         `<div>${{fmtClock(hs.t)}} · <strong>${{Math.round(hs.spd)}} km/h</strong> · G${{hs.gear}}${{drsStr}}</div>` +
-        `<div class="tip-sub">Pedal: ${{pedStr}} · Total G: <strong>${{hs.gmag.toFixed(2)}}g</strong></div>`;
+        `<div class="tip-sub">Pedal: ${{pedStr}} · Total G: <strong>${{hs.gmag.toFixed(2)}}g</strong></div>` +
+        ghostLineHtml;
       const relX = e.clientX - secRect.left;
       const flipLeft = relX > secRect.width - 240;
       traceTooltip.style.left = `${{flipLeft ? Math.max(10, relX - 215) : relX + 14}}px`;
@@ -1807,7 +2325,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       if (lapDistTotalEl) lapDistTotalEl.textContent = Math.round(m.trackLengthM || 0).toLocaleString();
       scrubber.max = String(LAP_DUR);
 
-      // 1. Rebuild G-Force Heatmap & Envelope Scatter
+      // 1. Rebuild G-Force Heatmap & Envelope Scatter (plus Ghost overlay if Compare is active)
       if (gHeatImg && m.gHeatmapUri) {{
         gHeatImg.setAttribute("href", m.gHeatmapUri);
       }}
@@ -1817,6 +2335,29 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         const pt = gToRadar(s.ax, s.ay || 0);
         el("circle", {{ cx: pt.cx.toFixed(1), cy: pt.cy.toFixed(1), r: 0.9, fill: "rgba(255,255,255,0.10)" }}, gEnvGroup);
       }}
+
+      const hasGhost = Boolean(compareEnabled && GHOST_DATA && GHOST_DATA.samples && GHOST_DATA.samples.length);
+      if (hasGhost) {{
+        ghostColor = resolveGhostColor(m, GHOST_DATA.meta);
+        if (ghostLeadBarEl) {{
+          ghostLeadBarEl.style.background = ghostColor;
+          ghostLeadBarEl.style.boxShadow = `0 0 8px ${{ghostColor}}88`;
+        }}
+        if (ghostLapDiffEl) {{
+          const diffTotal = Number(m.lapDurationSec) - Number(GHOST_DATA.meta.lapDurationSec);
+          ghostLapDiffEl.textContent = `Lap Δ ${{diffTotal > 0 ? "+" : ""}}${{diffTotal.toFixed(3)}}s`;
+          ghostLapDiffEl.style.color = diffTotal <= 0 ? "#30d158" : "#ff453a";
+        }}
+        if (ghostLegendItemEl) ghostLegendItemEl.classList.add("show");
+        if (ghostLegendSwatchEl) ghostLegendSwatchEl.style.borderTopColor = ghostColor;
+        if (ghostLegendLblEl) ghostLegendLblEl.textContent = `${{GHOST_DATA.meta.driver}} (${{GHOST_DATA.meta.year}} ${{GHOST_DATA.meta.session}})`;
+      }} else {{
+        if (ghostLapDiffEl) ghostLapDiffEl.textContent = "";
+        if (ghostDeltaPillEl) ghostDeltaPillEl.className = "ghost-delta-pill tabular";
+        if (ghostLegendItemEl) ghostLegendItemEl.classList.remove("show");
+      }}
+      computeGhostAlignment();
+      applyGhostHeatmapMode();
 
       // 2. Rebuild Circuit Stage SVG
       stageSvg.innerHTML = "";
@@ -1916,6 +2457,13 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
       const startX = samples.length ? samples[0].x : 0;
       const startY = samples.length ? samples[0].y : 0;
+      ghostTrailPath = null; ghostGlow = null; ghostCore = null;
+      if (hasGhost) {{
+        const g0 = GHOST_DATA.samples[0];
+        ghostTrailPath = el("polyline", {{ points: "", fill: "none", stroke: ghostColor, "stroke-width": 3.0, "stroke-dasharray": "5 3", "stroke-linecap": "round", "stroke-linejoin": "round", opacity: 0.78 }}, stageSvg);
+        ghostGlow = el("circle", {{ cx: g0.x, cy: g0.y, r: 12, fill: ghostColor, opacity: 0.36 }}, stageSvg);
+        ghostCore = el("circle", {{ cx: g0.x, cy: g0.y, r: 6.2, fill: "#0d0d10", stroke: ghostColor, "stroke-width": 3.0 }}, stageSvg);
+      }}
       carPulse = el("circle", {{ cx: startX, cy: startY, r: 22, fill: teamCol, opacity: 0.22 }}, stageSvg);
       carGlow = el("circle", {{ cx: startX, cy: startY, r: 12, fill: teamCol, opacity: 0.50 }}, stageSvg);
       carCore = el("circle", {{ cx: startX, cy: startY, r: 7, fill: teamCol, stroke: "#ffffff", "stroke-width": 2.5 }}, stageSvg);
@@ -1960,10 +2508,19 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         }};
       }});
 
-      // 4. Rebuild Full-Width Time-Series Traces
+      // 4. Rebuild Full-Width Time-Series Traces (expands cleanly from 222 -> 278 when H2H Delta panel is active)
       traceSvg.innerHTML = "";
+      phDotSpdGhost = null;
+      phDotDelta = null;
+      const showDeltaPanel = hasGhost && ghostAligned.length > 1;
+      const traceBottomY = showDeltaPanel ? 266 : 206;
+      const timeLblY = showDeltaPanel ? 276 : 219;
+      traceSvg.setAttribute("viewBox", showDeltaPanel ? "0 0 960 279" : "0 0 960 222");
+
       if (samples.length > 0) {{
-        const peakSpd = Math.max(...samples.map((s) => s.spd || 0));
+        const peakSpdA = Math.max(...samples.map((s) => s.spd || 0));
+        const peakSpdB = showDeltaPanel ? Math.max(...ghostAligned.map((g) => g.spdB || 0)) : 0;
+        const peakSpd = Math.max(peakSpdA, peakSpdB);
         SPD_MAX = peakSpd > 335 ? Math.ceil((peakSpd + 12) / 10) * 10 : 340;
         const p130 = (130 / SPD_MAX) * 100;
         const p210 = (210 / SPD_MAX) * 100;
@@ -1981,14 +2538,14 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         // Adaptive vertical 15s time gridlines matching exact lap length
         for (let ts = 0; ts <= Math.floor(LAP_DUR); ts += 15) {{
           const gx = tx(ts);
-          el("line", {{ x1: gx, y1: 14, x2: gx, y2: 206, stroke: "rgba(255,255,255,0.05)", "stroke-width": 1 }}, traceSvg);
-          el("text", {{ x: gx, y: 219, "text-anchor": "middle", "font-size": 9.5, "font-weight": 600, fill: "#8e8e93" }}, traceSvg).textContent = ts + "s";
+          el("line", {{ x1: gx, y1: 14, x2: gx, y2: traceBottomY, stroke: "rgba(255,255,255,0.05)", "stroke-width": 1 }}, traceSvg);
+          el("text", {{ x: gx, y: timeLblY, "text-anchor": "middle", "font-size": 9.5, "font-weight": 600, fill: "#8e8e93" }}, traceSvg).textContent = ts + "s";
         }}
 
         // Sector 1 & 2 neutral white dashed boundaries in the open band between PEDAL and TOTAL G
         sectors.filter((sec) => sec.num < 3).forEach((sec) => {{
           const sx = tx(sec.tEnd);
-          el("line", {{ x1: sx, y1: 14, x2: sx, y2: 206, stroke: "rgba(245,245,247,0.42)", "stroke-width": 1.1, "stroke-dasharray": "4 3" }}, traceSvg);
+          el("line", {{ x1: sx, y1: 14, x2: sx, y2: traceBottomY, stroke: "rgba(245,245,247,0.42)", "stroke-width": 1.1, "stroke-dasharray": "4 3" }}, traceSvg);
           el("text", {{ x: sx + 4, y: 143, "font-size": 8.5, "font-weight": 800, fill: "#f5f5f7", opacity: 0.9 }}, traceSvg).textContent = sec.label;
         }});
 
@@ -2022,6 +2579,10 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         const spdArea = `${{tx(samples[0].t).toFixed(1)}},76 ${{spdPts}} ${{tx(samples[samples.length - 1].t).toFixed(1)}},76`;
         el("polygon", {{ points: spdArea, fill: "rgba(255,255,255,0.05)" }}, traceSvg);
         el("polyline", {{ points: spdPts, fill: "none", stroke: "url(#spdTraceGrad)", "stroke-width": 2.0, "stroke-linejoin": "round" }}, traceSvg);
+        if (showDeltaPanel) {{
+          const ghostSpdPts = ghostAligned.map((g) => `${{tx(g.t).toFixed(1)}},${{sy(g.spdB).toFixed(1)}}`).join(" ");
+          el("polyline", {{ points: ghostSpdPts, fill: "none", stroke: ghostColor, "stroke-width": 1.45, "stroke-dasharray": "4 3", opacity: 0.88, "stroke-linejoin": "round" }}, traceSvg);
+        }}
 
         // PANEL 2: PEDALS (y: 92..132)
         el("text", {{ x: 4, y: 115, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "PEDAL";
@@ -2083,8 +2644,41 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         const gmagPts = gDecomp.map((p) => `${{p.x.toFixed(1)}},${{p.yTot.toFixed(1)}}`).join(" ");
         el("polyline", {{ points: gmagPts, fill: "none", stroke: "#f5f5f7", "stroke-width": 1.65, "stroke-linejoin": "round" }}, traceSvg);
 
-        hoverLine = el("line", {{ x1: TP.l, y1: 14, x2: TP.l, y2: 206, stroke: "rgba(255,255,255,0.38)", "stroke-width": 1.1, "stroke-dasharray": "3 3", opacity: 0 }}, traceSvg);
-        playheadLine = el("line", {{ x1: TP.l, y1: 12, x2: TP.l, y2: 206, stroke: "#ffffff", "stroke-width": 1.6, opacity: 0.88 }}, traceSvg);
+        // PANEL 4 (Compare Mode Only): Distance-Aligned ±Delta (s) Curve (y: 218..264, 0.00s centered at y=241)
+        if (showDeltaPanel) {{
+          el("text", {{ x: 4, y: 244, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "DELTA";
+          el("line", {{ x1: TP.l, y1: 219, x2: TW - TP.r, y2: 219, stroke: "rgba(255,255,255,0.05)", "stroke-dasharray": "3 4" }}, traceSvg);
+          el("line", {{ x1: TP.l, y1: 241, x2: TW - TP.r, y2: 241, stroke: "rgba(245,245,247,0.32)", "stroke-width": 1 }}, traceSvg);
+          el("line", {{ x1: TP.l, y1: 263, x2: TW - TP.r, y2: 263, stroke: "rgba(255,255,255,0.05)", "stroke-dasharray": "3 4" }}, traceSvg);
+          el("text", {{ x: TP.l - 8, y: 222, "text-anchor": "end", "font-size": 8, fill: "#ff453a" }}, traceSvg).textContent = `+${{DELTA_MAX.toFixed(2)}}s`;
+          el("text", {{ x: TP.l - 8, y: 244, "text-anchor": "end", "font-size": 8, fill: "#8e8e93" }}, traceSvg).textContent = "0.0s";
+          el("text", {{ x: TP.l - 8, y: 265, "text-anchor": "end", "font-size": 8, fill: "#30d158" }}, traceSvg).textContent = `-${{DELTA_MAX.toFixed(2)}}s`;
+
+          // Green area below 0 (Driver A faster / dt < 0), Red area above 0 (Ghost B faster / dt > 0)
+          let dStart = 0;
+          for (let i = 1; i <= ghostAligned.length; i++) {{
+            const curAhead = i < ghostAligned.length ? ghostAligned[i].dt <= 0 : null;
+            const prevAhead = ghostAligned[dStart].dt <= 0;
+            if (i === ghostAligned.length || curAhead !== prevAhead) {{
+              const seg = ghostAligned.slice(dStart, Math.min(ghostAligned.length, i + 1));
+              if (seg.length >= 2) {{
+                const pts = seg.map((p) => `${{tx(p.t).toFixed(1)}},${{dy(p.dt).toFixed(1)}}`).join(" ");
+                const poly = `${{tx(seg[0].t).toFixed(1)}},241 ${{pts}} ${{tx(seg[seg.length - 1].t).toFixed(1)}},241`;
+                el("polygon", {{ points: poly, fill: prevAhead ? "rgba(48,209,88,0.30)" : "rgba(255,69,58,0.32)" }}, traceSvg);
+              }}
+              dStart = i;
+            }}
+          }}
+          const dtLinePts = ghostAligned.map((p) => `${{tx(p.t).toFixed(1)}},${{dy(p.dt).toFixed(1)}}`).join(" ");
+          el("polyline", {{ points: dtLinePts, fill: "none", stroke: "#f5f5f7", "stroke-width": 1.55, "stroke-linejoin": "round" }}, traceSvg);
+        }}
+
+        hoverLine = el("line", {{ x1: TP.l, y1: 14, x2: TP.l, y2: traceBottomY, stroke: "rgba(255,255,255,0.38)", "stroke-width": 1.1, "stroke-dasharray": "3 3", opacity: 0 }}, traceSvg);
+        playheadLine = el("line", {{ x1: TP.l, y1: 12, x2: TP.l, y2: traceBottomY, stroke: "#ffffff", "stroke-width": 1.6, opacity: 0.88 }}, traceSvg);
+        if (showDeltaPanel) {{
+          phDotSpdGhost = el("circle", {{ cx: TP.l, cy: sy(ghostAligned[0].spdB), r: 3.2, fill: "#0d0d10", stroke: ghostColor, "stroke-width": 1.8 }}, traceSvg);
+          phDotDelta = el("circle", {{ cx: TP.l, cy: dy(ghostAligned[0].dt), r: 3.6, fill: "#ffffff", stroke: "#0d0d10", "stroke-width": 1.4 }}, traceSvg);
+        }}
         phDotSpd = el("circle", {{ cx: TP.l, cy: sy(samples[0].spd), r: 3.8, fill: speedColor(samples[0].spd), stroke: "#ffffff", "stroke-width": 1.4 }}, traceSvg);
         phDotThr = el("circle", {{ cx: TP.l, cy: py(samples[0].thr), r: 3.4, fill: "#30d158", stroke: "#ffffff", "stroke-width": 1.2 }}, traceSvg);
         phDotGmag = el("circle", {{ cx: TP.l, cy: gy(samples[0].gmag || 0), r: 3.8, fill: "#ffffff", stroke: "#0d0d10", "stroke-width": 1.5 }}, traceSvg);
@@ -2183,34 +2777,113 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       return match;
     }}
 
+    async function fetchLapPayload(entry) {{
+      if (lapCache.has(entry.lapId)) return lapCache.get(entry.lapId);
+      const resp = await fetch(`./telemetry/${{entry.path}}`);
+      if (!resp.ok) throw new Error(`HTTP ${{resp.status}}`);
+      const payload = await resp.json();
+      lapCache.set(entry.lapId, payload);
+      return payload;
+    }}
+
+    async function refreshGhostOptions(preferredGhostId = null) {{
+      if (!INDEX_LAPS.length || !selGhostEl) return;
+      const curTrack = (DATA.meta && DATA.meta.track) || selTrack.value;
+      const sameTrack = INDEX_LAPS.filter((l) => l.track === curTrack && l.lapId !== currentLapId);
+      if (!sameTrack.length) {{
+        GHOST_DATA = null;
+        selGhostEl.innerHTML = "";
+        return;
+      }}
+      // Prefer same year & session rival as smart default (e.g. LEC vs VER in 2022 Bahrain Q)
+      const curYr = Number(DATA.meta && DATA.meta.year);
+      const curSess = String((DATA.meta && DATA.meta.session) || "Q");
+      const sorted = [...sameTrack].sort((a, b) => {{
+        const scoreA = (a.year === curYr ? 0 : 2) + (a.session === curSess ? 0 : 1);
+        const scoreB = (b.year === curYr ? 0 : 2) + (b.session === curSess ? 0 : 1);
+        return scoreA - scoreB || a.lapDurationSec - b.lapDurationSec;
+      }});
+      const prevId = preferredGhostId || (GHOST_DATA && GHOST_DATA.meta && GHOST_DATA.meta.lapId);
+      const picked = sorted.find((l) => l.lapId === prevId) || sorted[0];
+      setSelectOptions(
+        selGhostEl,
+        sorted.map((l) => ({{
+          value: l.lapId,
+          label: `${{l.year}} ${{l.session}} · ${{l.driver}} (${{l.lapTime}} · ${{l.compound.slice(0, 1)}})`,
+        }})),
+        picked.lapId
+      );
+      if (compareEnabled) {{
+        try {{
+          GHOST_DATA = await fetchLapPayload(picked);
+        }} catch (err) {{
+          console.error("Failed to load ghost lap:", picked.lapId, err);
+          GHOST_DATA = null;
+        }}
+      }}
+    }}
+
     async function selectLapEntry(entry) {{
       if (!entry) return;
       currentLapId = entry.lapId;
-      if (lapCache.has(entry.lapId)) {{
-        mountLapPayload(lapCache.get(entry.lapId), false);
-      }} else {{
-        if (selectorCardEl) selectorCardEl.classList.add("loading");
-        try {{
-          const resp = await fetch(`./telemetry/${{entry.path}}`);
-          if (!resp.ok) throw new Error(`HTTP ${{resp.status}}`);
-          const payload = await resp.json();
-          lapCache.set(entry.lapId, payload);
-          if (currentLapId === entry.lapId) {{
-            mountLapPayload(payload, false);
+      if (selectorCardEl) selectorCardEl.classList.add("loading");
+      try {{
+        const payload = await fetchLapPayload(entry);
+        if (currentLapId === entry.lapId) {{
+          DATA = payload;
+          if (compareEnabled) {{
+            await refreshGhostOptions();
           }}
-        }} catch (err) {{
-          console.error("Failed to load lap telemetry:", entry.lapId, err);
-        }} finally {{
-          if (selectorCardEl) selectorCardEl.classList.remove("loading");
+          mountLapPayload(payload, false);
         }}
+      }} catch (err) {{
+        console.error("Failed to load lap telemetry:", entry.lapId, err);
+      }} finally {{
+        if (selectorCardEl) selectorCardEl.classList.remove("loading");
       }}
       if (!URL_PARAMS.get("embed")) {{
         try {{
           const u = new URL(window.location.href);
           u.searchParams.set("lap", entry.lapId);
+          if (compareEnabled && GHOST_DATA && GHOST_DATA.meta) u.searchParams.set("compare", GHOST_DATA.meta.lapId);
+          else u.searchParams.delete("compare");
           window.history.replaceState({{}}, "", u.toString());
         }} catch (_) {{}}
       }}
+    }}
+
+    if (btnCompareEl) {{
+      btnCompareEl.addEventListener("click", async () => {{
+        compareEnabled = !compareEnabled;
+        btnCompareEl.classList.toggle("active", compareEnabled);
+        btnCompareEl.setAttribute("aria-pressed", String(compareEnabled));
+        btnCompareEl.textContent = compareEnabled ? "× Compare" : "+ Compare";
+        if (compareDrawerEl) compareDrawerEl.classList.toggle("open", compareEnabled);
+        if (compareEnabled) {{
+          if (selectorCardEl) selectorCardEl.classList.add("loading");
+          await refreshGhostOptions();
+          if (selectorCardEl) selectorCardEl.classList.remove("loading");
+        }} else {{
+          GHOST_DATA = null;
+        }}
+        mountLapPayload(DATA, false);
+      }});
+    }}
+
+    if (selGhostEl) {{
+      selGhostEl.addEventListener("change", async () => {{
+        const hit = INDEX_LAPS.find((l) => l.lapId === selGhostEl.value);
+        if (!hit) return;
+        if (selectorCardEl) selectorCardEl.classList.add("loading");
+        try {{
+          GHOST_DATA = await fetchLapPayload(hit);
+          mountLapPayload(DATA, false);
+        }} catch (err) {{
+          console.error("Failed to switch ghost lap:", hit.lapId, err);
+        }} finally {{
+          if (selectorCardEl) selectorCardEl.classList.remove("loading");
+        }}
+      }});
     }}
 
     function onDropdownChange(changedKey) {{
@@ -2255,6 +2928,16 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         const resolved = resolveCascadingSelection(target);
         if (resolved && resolved.lapId !== (DATA.meta && DATA.meta.lapId)) {{
           await selectLapEntry(resolved);
+        }}
+        const reqCompare = URL_PARAMS.get("compare");
+        if (reqCompare && btnCompareEl) {{
+          compareEnabled = true;
+          btnCompareEl.classList.add("active");
+          btnCompareEl.setAttribute("aria-pressed", "true");
+          btnCompareEl.textContent = "× Compare";
+          if (compareDrawerEl) compareDrawerEl.classList.add("open");
+          await refreshGhostOptions(reqCompare);
+          mountLapPayload(DATA, false);
         }}
       }} catch (_) {{
         // Offline file:// fallback keeps embedded INITIAL_DATA seamlessly
@@ -2423,7 +3106,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         }}
       }});
 
-      // Stage animated car + comet trail
+      // Stage animated car + comet trail (plus animated Ghost B car in H2H Compare mode)
       carCore.setAttribute("cx", s.x); carCore.setAttribute("cy", s.y);
       carGlow.setAttribute("cx", s.x); carGlow.setAttribute("cy", s.y);
       carPulse.setAttribute("cx", s.x); carPulse.setAttribute("cy", s.y);
@@ -2431,6 +3114,32 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       const tPts = samples.slice(trailStart, s.idx + 1).map((p) => `${{p.x}},${{p.y}}`);
       tPts.push(`${{s.x.toFixed(1)}},${{s.y.toFixed(1)}}`);
       trailPath.setAttribute("points", tPts.join(" "));
+
+      if (compareEnabled && GHOST_DATA && ghostCore) {{
+        const gs = sampleGhostAtTime(s.t);
+        if (gs) {{
+          ghostCore.setAttribute("cx", gs.x); ghostCore.setAttribute("cy", gs.y);
+          ghostGlow.setAttribute("cx", gs.x); ghostGlow.setAttribute("cy", gs.y);
+          const gArr = GHOST_DATA.samples;
+          const gStart = Math.max(0, gs.idx - 14);
+          const gtPts = gArr.slice(gStart, gs.idx + 1).map((p) => `${{p.x}},${{p.y}}`);
+          gtPts.push(`${{gs.x.toFixed(1)}},${{gs.y.toFixed(1)}}`);
+          ghostTrailPath.setAttribute("points", gtPts.join(" "));
+          if (gVecLineB && gVecDotB && ghostHeatMode !== "a") {{
+            const gpB = gToRadar(gs.ax, gs.ay || 0);
+            gVecLineB.setAttribute("x2", gpB.cx.toFixed(1));
+            gVecLineB.setAttribute("y2", gpB.cy.toFixed(1));
+            gVecDotB.setAttribute("cx", gpB.cx.toFixed(1));
+            gVecDotB.setAttribute("cy", gpB.cy.toFixed(1));
+          }}
+        }}
+        const gd = deltaAtTime(s.t);
+        if (gd && ghostDeltaPillEl) {{
+          const ahead = gd.dt <= 0;
+          ghostDeltaPillEl.className = `ghost-delta-pill tabular show ${{ahead ? "ahead" : "behind"}}`;
+          ghostDeltaPillEl.textContent = `vs ${{GHOST_DATA.meta.driver}} ${{gd.dt > 0 ? "+" : ""}}${{gd.dt.toFixed(3)}}s`;
+        }}
+      }}
 
       // Active corner ring highlight on circuit map
       const activeC = corners.find((c) => s.t >= c.tStart && s.t <= c.tEnd);
@@ -2446,6 +3155,14 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       phDotSpd.setAttribute("cx", px); phDotSpd.setAttribute("cy", sy(s.spd)); phDotSpd.setAttribute("fill", speedColor(s.spd));
       phDotThr.setAttribute("cx", px); phDotThr.setAttribute("cy", py(s.thr));
       phDotGmag.setAttribute("cx", px); phDotGmag.setAttribute("cy", gy(s.gmag));
+      if (compareEnabled && phDotSpdGhost && phDotDelta) {{
+        const gd = deltaAtTime(s.t);
+        if (gd) {{
+          phDotSpdGhost.setAttribute("cx", px); phDotSpdGhost.setAttribute("cy", sy(gd.spdB));
+          phDotDelta.setAttribute("cx", px); phDotDelta.setAttribute("cy", dy(gd.dt));
+          phDotDelta.setAttribute("fill", gd.dt <= 0 ? "#30d158" : "#ff453a");
+        }}
+      }}
       scrubber.value = s.t.toFixed(2);
 
       // Drive real-time V6 audio synth quietly under Sound ON/OFF toggle
