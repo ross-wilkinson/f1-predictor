@@ -188,7 +188,7 @@ def _build_cached_quali_lap_payload(
     track_len: float,
     cmeta: dict[str, Any],
 ) -> dict[str, Any]:
-    """Convert a cached 2025-2026 OpenF1 quali_laps JSON into a Telemetry Theatre lap payload."""
+    """Convert a cached 2023-2026 OpenF1 quali_laps JSON into a Telemetry Theatre lap payload."""
     year = int(raw_lap["year"])
     dnum = int(raw_lap["driver_number"])
     lnum = int(raw_lap["lap_number"])
@@ -316,7 +316,7 @@ def _build_cached_quali_lap_payload(
 
 
 def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
-    """Ingest cached 2025-2026 Qualifying laps from `data/openf1_cache/quali_laps/` into `web/public/telemetry/`."""
+    """Ingest cached 2023-2026 Qualifying laps from `data/openf1_cache/quali_laps/` into `web/public/telemetry/`."""
     out_root = PATHS.root / "web" / "public" / "telemetry"
     laps_dir = out_root / "laps"
     laps_dir.mkdir(parents=True, exist_ok=True)
@@ -352,7 +352,7 @@ def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
             if raw_lap.get("unavailable"):
                 continue
             yr = int(raw_lap.get("year") or 0)
-            if yr not in (2025, 2026):
+            if yr < 2023:
                 continue
             if len(raw_lap.get("car_data") or []) < 40 or len(raw_lap.get("location") or []) < 40:
                 continue
@@ -411,6 +411,30 @@ def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
             )
             lid = payload["meta"]["lapId"]
             rel = f"laps/{lid}.json"
+            # Deduplicate against any legacy entry for the same (year, track, session, driver)
+            new_key = (
+                int(payload["meta"]["year"]),
+                str(payload["meta"]["track"]),
+                str(payload["meta"]["session"]),
+                str(payload["meta"]["driver"]),
+            )
+            stale_lids = [
+                k
+                for k, v in manifest_by_id.items()
+                if k != lid
+                and (
+                    int(v.get("year", 0)),
+                    str(v.get("track", "")),
+                    str(v.get("session", "")),
+                    str(v.get("driver", "")),
+                )
+                == new_key
+            ]
+            for old_lid in stale_lids:
+                manifest_by_id.pop(old_lid, None)
+                old_file = laps_dir / f"{old_lid}.json"
+                if old_file.exists():
+                    old_file.unlink()
             (laps_dir / f"{lid}.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
             manifest_by_id[lid] = _manifest_entry(payload, rel)
 

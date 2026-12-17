@@ -717,14 +717,20 @@ def _cache_quali_top3(
         return
     q_sk = int(q_hits.iloc[-1]["session_key"])
 
+    existing_quali = list(QUALI_LAPS_DIR.glob(f"sk{q_sk}_drv*.json"))
+    if len(existing_quali) >= 3:
+        stats["quali_cache_hits"] += len(existing_quali)
+        return
+
     try:
         q_res = client._get("session_result", {"session_key": q_sk})
         q_drivers = client.get_drivers(q_sk)
         q_laps = client.get_laps(q_sk)
+        client.get_stints(q_sk)
     except OpenF1Error as exc:
         logger.warning("Could not load Qualifying metadata for %d %s (sk=%d): %s", year, circuit_key, q_sk, exc)
         return
-    if not q_res or len(q_laps) == 0:
+    if len(q_laps) == 0:
         return
 
     dmap = {
@@ -732,18 +738,6 @@ def _cache_quali_top3(
         for _, r in q_drivers.iterrows()
         if pd.notna(r.get("driver_number"))
     }
-    top3_rows = sorted(
-        [
-            r
-            for r in q_res
-            if _safe_pos(r.get("position")) in (1, 2, 3)
-            and _safe_pos(r.get("driver_number")) is not None
-        ],
-        key=lambda r: _safe_pos(r.get("position")) or 999,
-    )
-    if not top3_rows:
-        return
-
     laps = q_laps.copy()
     laps["driver_number"] = pd.to_numeric(laps.get("driver_number"), errors="coerce")
     laps["lap_duration"] = pd.to_numeric(laps.get("lap_duration"), errors="coerce")
@@ -752,6 +746,32 @@ def _cache_quali_top3(
         laps = laps[~laps["is_pit_out_lap"].fillna(False).astype(bool)]
     laps = laps.dropna(subset=["driver_number", "lap_duration", "date_start"])
     laps = laps[(laps["lap_duration"] >= 50.0) & (laps["lap_duration"] <= 170.0)]
+    if len(laps) == 0:
+        return
+
+    top3_rows = sorted(
+        [
+            r
+            for r in (q_res or [])
+            if _safe_pos(r.get("position")) in (1, 2, 3)
+            and _safe_pos(r.get("driver_number")) is not None
+        ],
+        key=lambda r: _safe_pos(r.get("position")) or 999,
+    )
+    if not top3_rows:
+        best_by_drv = (
+            laps.sort_values("lap_duration")
+            .groupby("driver_number", as_index=False)
+            .first()
+            .sort_values("lap_duration")
+            .head(3)
+        )
+        top3_rows = [
+            {"position": i + 1, "driver_number": int(row["driver_number"])}
+            for i, (_, row) in enumerate(best_by_drv.iterrows())
+        ]
+    if not top3_rows:
+        return
 
     fmt = "%Y-%m-%dT%H:%M:%S.%fZ"
     for r in top3_rows:
@@ -938,13 +958,14 @@ def run_pipeline(
     years: list[int],
     circuit_filter: str | None = None,
     also_cache_quali_top3: bool = False,
+    quali_only: bool = False,
     min_interval: float = 0.55,
     out_path: Path = DEFAULT_OUT_PARQUET,
 ) -> pd.DataFrame:
     """Run resumable corner-speed caching & extraction newest-first with per-weekend checkpoints."""
     t_start = time.monotonic()
     client = OpenF1Client(min_interval=min_interval, max_retries=10)
-    geoms = load_circuit_geometries()
+    geoms = {} if quali_only else load_circuit_geometries()
 
     of1_path = PATHS.processed_dir / "f1_openf1_2023_2026.parquet"
     if not of1_path.exists():
@@ -962,7 +983,9 @@ def run_pipeline(
                 continue
             target_pairs.append((int(yr), ckey_str, set(grp["Driver"].astype(str))))
 
-    existing_df = pd.read_parquet(out_path) if out_path.exists() else pd.DataFrame(columns=OUTPUT_COLUMNS)
+    existing_df = pd.DataFrame(columns=OUTPUT_COLUMNS) if quali_only else (
+        pd.read_parquet(out_path) if out_path.exists() else pd.DataFrame(columns=OUTPUT_COLUMNS)
+    )
 
     sessions_by_year: dict[int, pd.DataFrame] = {}
     for yr in years:
@@ -978,16 +1001,17 @@ def run_pipeline(
     stats: dict[str, int] = {"api_calls": 0, "cache_hits": 0, "quali_cache_hits": 0, "quali_cached": 0}
     total_wk = len(target_pairs)
     logger.info(
-        "Starting OpenF1 corner-speed extraction across %d weekend(s) (years=%s, circuit=%s, quali_top3=%s)",
+        "Starting OpenF1 %s across %d weekend(s) (years=%s, circuit=%s, quali_top3=%s)",
+        "quali-only top-3 backfill" if quali_only else "corner-speed extraction",
         total_wk,
         years,
         circuit_filter or "ALL",
-        also_cache_quali_top3,
+        also_cache_quali_top3 or quali_only,
     )
 
     for idx, (yr, ckey, target_drivers) in enumerate(target_pairs, start=1):
-        geom = geoms.get(ckey)
-        if not geom:
+        geom = geoms.get(ckey) if not quali_only else None
+        if not quali_only and not geom:
             logger.warning("[%d/%d] Skipping %d %s (missing circuit geometry)", idx, total_wk, yr, ckey)
             continue
 
@@ -1000,12 +1024,12 @@ def run_pipeline(
             c_sub = c_sub[c_sub["meeting_key"] == q_mkeys[-1]]
 
         calls_before = stats["api_calls"]
-        wk_df = process_weekend(client, yr, ckey, c_sub, target_drivers, geom, stats)
+        wk_df = pd.DataFrame() if quali_only else process_weekend(client, yr, ckey, c_sub, target_drivers, geom, stats)
 
-        if also_cache_quali_top3 and yr >= 2025:
+        if also_cache_quali_top3 or quali_only:
             _cache_quali_top3(client, yr, ckey, c_sub, stats)
 
-        if len(wk_df) > 0:
+        if not quali_only and len(wk_df) > 0:
             if len(existing_df) > 0:
                 keep_mask = ~((existing_df["year"] == yr) & (existing_df["circuit_key"] == ckey))
                 existing_df = pd.concat([existing_df.loc[keep_mask], wk_df], ignore_index=True)
@@ -1016,7 +1040,7 @@ def run_pipeline(
 
         calls_used = stats["api_calls"] - calls_before
         logger.info(
-            "[%d/%d] %d %-20s drivers=%2d | api_calls=%3d (total=%d, cache_hits=%d) | checkpoint_rows=%d",
+            "[%d/%d] %d %-20s drivers=%2d | api_calls=%3d (total=%d, quali_cached=%d, quali_hits=%d) | checkpoint_rows=%d",
             idx,
             total_wk,
             yr,
@@ -1024,7 +1048,8 @@ def run_pipeline(
             len(wk_df),
             calls_used,
             stats["api_calls"],
-            stats["cache_hits"],
+            stats["quali_cached"],
+            stats["quali_cache_hits"],
             len(existing_df),
         )
 
@@ -1036,7 +1061,7 @@ def run_pipeline(
         stats["cache_hits"],
         stats["quali_cached"],
         stats["quali_cache_hits"],
-        out_path,
+        "quali_laps_only" if quali_only else out_path,
     )
     return existing_df
 
@@ -1048,7 +1073,12 @@ def main() -> None:
     parser.add_argument(
         "--also-cache-quali-top3",
         action="store_true",
-        help="Also cache 2025-2026 Qualifying pole/P2/P3 laps into data/openf1_cache/quali_laps/",
+        help="Also cache 2023-2026 Qualifying pole/P2/P3 laps into data/openf1_cache/quali_laps/",
+    )
+    parser.add_argument(
+        "--quali-only",
+        action="store_true",
+        help="Skip corner-speed extraction and only backfill top-3 Qualifying laps into data/openf1_cache/quali_laps/",
     )
     parser.add_argument("--min-interval", type=float, default=0.55, help="Minimum seconds between OpenF1 HTTP requests")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT_PARQUET, help="Output parquet checkpoint path")
@@ -1058,6 +1088,7 @@ def main() -> None:
         years=args.years,
         circuit_filter=args.circuit,
         also_cache_quali_top3=args.also_cache_quali_top3,
+        quali_only=args.quali_only,
         min_interval=args.min_interval,
         out_path=args.out,
     )
