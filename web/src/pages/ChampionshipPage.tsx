@@ -34,6 +34,8 @@ import {
 type ChampionshipMode = 'wdc' | 'wcc';
 type CurveMetricKey = 'brierChampion' | 'loglossChampion' | 'posErrorSum' | 'pointsMae';
 type TrajectoryMode = 'points' | 'odds';
+type GridEvolutionMode = 'title_odds' | 'position';
+type GridScopeMode = 'top10' | 'full';
 type ExecutiveSplitKey = 'primary_2023_2025' | 'stress_2026';
 
 const CURVE_MODEL_META: Record<
@@ -123,6 +125,122 @@ function formatCheckpointLabel(round: number, totalRounds: number): string {
 
 function getEntityKey(row: ChampionshipStandingsForecastRow, mode: ChampionshipMode): string {
   return mode === 'wdc' ? (row.driver ?? row.lineageId) : row.lineageId;
+}
+
+function getShortConstructorLabel(team: string): string {
+  return team
+    .replace(/\s+F1 Team$/i, '')
+    .replace(/\s+Racing$/i, '')
+    .replace(/^Kick\s+/i, '');
+}
+
+interface EvolutionEntityMeta {
+  key: string;
+  label: string;
+  shortLabel: string;
+  team: string;
+  lineageId: string;
+  color: string;
+  dash?: string;
+  peakPChampion: number;
+  finalRank: number;
+  bestProjRank: number;
+  activeRank: number;
+  activePChampionPct: number;
+  lastRound: number;
+  lastPct: number;
+  lastRank: number;
+}
+
+interface EvolutionRoundSnapshot {
+  projRank: number;
+  expectedFinalRank: number;
+  expectedFinalPoints: number;
+  pChampionPct: number;
+  ytdPoints: number;
+}
+
+function EvolutionTooltip({
+  active,
+  payload,
+  evolutionMode,
+  entities,
+  snapshotsByRound,
+  focusedKey,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload?: { round: number; afterEvent: string } }>;
+  evolutionMode: GridEvolutionMode;
+  entities: EvolutionEntityMeta[];
+  snapshotsByRound: Map<number, Map<string, EvolutionRoundSnapshot>>;
+  focusedKey: string | null;
+}) {
+  const row = payload?.[0]?.payload;
+  if (!active || !row) return null;
+  const roundMap = snapshotsByRound.get(row.round);
+  if (!roundMap) return null;
+
+  const present = entities
+    .map((ent) => ({ ent, snap: roundMap.get(ent.key) }))
+    .filter((x): x is { ent: EvolutionEntityMeta; snap: EvolutionRoundSnapshot } => Boolean(x.snap));
+
+  present.sort((a, b) => {
+    if (focusedKey) {
+      if (a.ent.key === focusedKey) return -1;
+      if (b.ent.key === focusedKey) return 1;
+    }
+    return evolutionMode === 'title_odds'
+      ? b.snap.pChampionPct - a.snap.pChampionPct || a.snap.projRank - b.snap.projRank
+      : a.snap.projRank - b.snap.projRank;
+  });
+
+  const shown = present.slice(0, 7);
+
+  return (
+    <div className="min-w-[225px] rounded-xl border border-hairline bg-surface px-3 py-2.5 text-[12px] text-ink-primary shadow-lg tabular-nums">
+      <div className="border-b border-hairline/70 pb-1.5 font-bold text-ink-primary">
+        R{row.round} · {row.afterEvent}
+      </div>
+      <div className="mt-1.5 space-y-1 text-[11.5px]">
+        {shown.map(({ ent, snap }) => {
+          const isFocused = focusedKey === ent.key;
+          return (
+            <div
+              key={ent.key}
+              className={`flex items-center justify-between gap-3 ${
+                isFocused ? 'font-bold text-ink-primary' : 'text-ink-secondary'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <svg width="14" height="4" aria-hidden="true">
+                  <line
+                    x1="0"
+                    y1="2"
+                    x2="14"
+                    y2="2"
+                    stroke={ent.color}
+                    strokeWidth="2.5"
+                    strokeDasharray={ent.dash}
+                  />
+                </svg>
+                <span>{ent.shortLabel}</span>
+              </span>
+              <span className="font-semibold text-ink-primary">
+                {evolutionMode === 'title_odds'
+                  ? `${snap.pChampionPct.toFixed(1)}% · P${snap.projRank}`
+                  : `P${snap.projRank} (${snap.expectedFinalRank.toFixed(1)}) · ${Math.round(snap.expectedFinalPoints)} pts`}
+              </span>
+            </div>
+          );
+        })}
+        {present.length > shown.length && (
+          <div className="pt-0.5 text-[10.5px] text-ink-tertiary">
+            +{present.length - shown.length} more on grid
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
 
 interface TrajectoryPoint {
@@ -424,6 +542,9 @@ export function ChampionshipPage() {
   const [curveMetric, setCurveMetric] = useState<CurveMetricKey>('brierChampion');
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
   const [trajMode, setTrajMode] = useState<TrajectoryMode>('points');
+  const [gridEvolutionMode, setGridEvolutionMode] = useState<GridEvolutionMode>('title_odds');
+  const [gridScope, setGridScope] = useState<GridScopeMode>('top10');
+  const [hoveredEvolutionKey, setHoveredEvolutionKey] = useState<string | null>(null);
   const [execSplit, setExecSplit] = useState<ExecutiveSplitKey>('primary_2023_2025');
 
   const season = seasonsMap[String(selectedYear)] ?? seasonsMap[String(availableYears[0])];
@@ -485,6 +606,184 @@ export function ChampionshipPage() {
   }, [standingsRows, selectedEntityId, mode]);
 
   const activeEntityKey = activeEntityRow ? getEntityKey(activeEntityRow, mode) : '';
+
+  // Whole-Grid Season Evolution (R0 -> Final) dataset for Title Probability (%) & Bump Chart
+  const evolution = useMemo(() => {
+    const snapshotsByRound = new Map<number, Map<string, EvolutionRoundSnapshot>>();
+    const metaAcc = new Map<
+      string,
+      {
+        key: string;
+        label: string;
+        shortLabel: string;
+        team: string;
+        lineageId: string;
+        peakPChampion: number;
+        finalRank: number;
+        bestProjRank: number;
+        activeRank: number;
+        activePChampionPct: number;
+        lastRound: number;
+        lastPct: number;
+        lastRank: number;
+      }
+    >();
+
+    let maxGridSize = 10;
+    const chartRows = checkpoints.map((cp) => {
+      const raw = mode === 'wdc' ? cp.wdc : cp.wcc;
+      const sorted = [...raw].sort(
+        (a, b) =>
+          a.expectedFinalRank - b.expectedFinalRank ||
+          b.expectedFinalPoints - a.expectedFinalPoints ||
+          a.actualFinalRank - b.actualFinalRank
+      );
+      maxGridSize = Math.max(maxGridSize, sorted.length);
+      const rMap = new Map<string, EvolutionRoundSnapshot>();
+      const rowObj: Record<string, number | string | null> & {
+        round: number;
+        afterEvent: string;
+      } = {
+        round: cp.round,
+        afterEvent: cp.afterEvent,
+      };
+
+      sorted.forEach((r, idx) => {
+        const key = getEntityKey(r, mode);
+        const projRank = idx + 1;
+        const pct = Number((r.pChampion * 100).toFixed(1));
+        rMap.set(key, {
+          projRank,
+          expectedFinalRank: r.expectedFinalRank,
+          expectedFinalPoints: r.expectedFinalPoints,
+          pChampionPct: pct,
+          ytdPoints: r.ytdPoints,
+        });
+        rowObj[`odds_${key}`] = pct;
+        rowObj[`rank_${key}`] = projRank;
+
+        const existing = metaAcc.get(key);
+        const label = mode === 'wdc' ? (r.driver ?? r.team) : r.team;
+        const shortLabel = mode === 'wdc' ? (r.driver ?? r.team) : getShortConstructorLabel(r.team);
+        if (!existing) {
+          metaAcc.set(key, {
+            key,
+            label,
+            shortLabel,
+            team: r.team,
+            lineageId: r.lineageId,
+            peakPChampion: r.pChampion,
+            finalRank: r.actualFinalRank,
+            bestProjRank: projRank,
+            activeRank: cp.round === activeCheckpoint.round ? projRank : 99,
+            activePChampionPct: cp.round === activeCheckpoint.round ? pct : 0,
+            lastRound: cp.round,
+            lastPct: pct,
+            lastRank: projRank,
+          });
+        } else {
+          existing.peakPChampion = Math.max(existing.peakPChampion, r.pChampion);
+          existing.bestProjRank = Math.min(existing.bestProjRank, projRank);
+          existing.finalRank = r.actualFinalRank;
+          existing.team = r.team;
+          existing.lineageId = r.lineageId;
+          if (cp.round === activeCheckpoint.round) {
+            existing.activeRank = projRank;
+            existing.activePChampionPct = pct;
+          }
+          if (cp.round >= existing.lastRound) {
+            existing.lastRound = cp.round;
+            existing.lastPct = pct;
+            existing.lastRank = projRank;
+          }
+        }
+      });
+
+      snapshotsByRound.set(cp.round, rMap);
+      return rowObj;
+    });
+
+    // Assign solid vs dashed strokes for teammates sharing the same constructor lineage in WDC
+    const byLineage = new Map<string, string[]>();
+    const allSorted = Array.from(metaAcc.values()).sort(
+      (a, b) => a.finalRank - b.finalRank || b.peakPChampion - a.peakPChampion || a.key.localeCompare(b.key)
+    );
+    allSorted.forEach((m) => {
+      const list = byLineage.get(m.lineageId) ?? [];
+      list.push(m.key);
+      byLineage.set(m.lineageId, list);
+    });
+
+    const allEntities: EvolutionEntityMeta[] = allSorted.map((m) => {
+      const mates = byLineage.get(m.lineageId) ?? [];
+      const mateIdx = mode === 'wdc' ? mates.indexOf(m.key) : 0;
+      return {
+        ...m,
+        color: getTeamColor(m.team),
+        dash: mateIdx === 1 ? '6 3' : mateIdx >= 2 ? '2 3' : undefined,
+      };
+    });
+
+    // Mode A: Title Contenders (peak pChampion >= 2%, or top 4 if fewer than 2 cross 2%)
+    const ge2Pct = allEntities.filter((e) => e.peakPChampion >= 0.02);
+    const titleContenders = (
+      ge2Pct.length >= 2
+        ? ge2Pct
+        : [...allEntities].sort((a, b) => b.peakPChampion - a.peakPChampion).slice(0, 4)
+    ).sort((a, b) => b.lastPct - a.lastPct || b.peakPChampion - a.peakPChampion || a.finalRank - b.finalRank);
+
+    // Mode B: Bump Chart entities (WCC = all teams; WDC = Top 10 default + selectedEntityId, or Full Grid)
+    const bumpEntities =
+      mode === 'wcc' || gridScope === 'full'
+        ? allEntities
+        : allEntities.filter((e, idx) => idx < 10 || e.key === selectedEntityId);
+
+    const visibleBumpKeys = new Set(bumpEntities.map((e) => e.key));
+    let bumpMaxRank = mode === 'wcc' ? allEntities.length : 10;
+    if (mode === 'wdc') {
+      if (gridScope === 'full') {
+        bumpMaxRank = maxGridSize;
+      } else {
+        let maxR = 10;
+        chartRows.forEach((row) => {
+          visibleBumpKeys.forEach((k) => {
+            const v = row[`rank_${k}`];
+            if (typeof v === 'number' && v > maxR) maxR = v;
+          });
+        });
+        bumpMaxRank = maxR;
+      }
+    }
+
+    const top5Keys = new Set(allEntities.slice(0, 5).map((e) => e.key));
+    const directLabelTitleKeys = new Set(
+      titleContenders
+        .filter((e, idx) => e.lastPct >= 1.5 || idx === 0 || e.key === selectedEntityId || e.key === hoveredEvolutionKey)
+        .map((e) => e.key)
+    );
+
+    const bumpTicks =
+      bumpMaxRank <= 12
+        ? Array.from({ length: bumpMaxRank }, (_, i) => i + 1)
+        : [1, 5, 10, 15, 20, bumpMaxRank].filter((v, i, arr) => v <= bumpMaxRank && arr.indexOf(v) === i);
+
+    const roundTicks = [0, 5, 10, 15, 20, season.totalRounds].filter(
+      (v, idx, arr) => v <= season.totalRounds && arr.indexOf(v) === idx
+    );
+
+    return {
+      chartRows,
+      snapshotsByRound,
+      allEntities,
+      titleContenders,
+      bumpEntities,
+      bumpMaxRank,
+      bumpTicks,
+      top5Keys,
+      directLabelTitleKeys,
+      roundTicks,
+    };
+  }, [checkpoints, mode, activeCheckpoint.round, gridScope, selectedEntityId, hoveredEvolutionKey, season.totalRounds]);
 
   // Round-by-round trajectory R0 -> Final for clicked driver / constructor
   const { trajectoryData, trajectoryYMax, trajectoryTicks } = useMemo(() => {
@@ -661,6 +960,7 @@ export function ChampionshipPage() {
                 onClick={() => {
                   setMode(mKey);
                   setSelectedEntityId(null);
+                  setHoveredEvolutionKey(null);
                 }}
                 className={`rounded-full px-3.5 py-1.5 text-center text-[13px] font-semibold whitespace-nowrap transition-colors ${
                   mode === mKey
@@ -697,6 +997,7 @@ export function ChampionshipPage() {
                       onClick={() => {
                         setSelectedYear(yr);
                         setSelectedEntityId(null);
+                        setHoveredEvolutionKey(null);
                         setExecSplit(yr === 2026 ? 'stress_2026' : 'primary_2023_2025');
                       }}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold tabular-nums transition-colors ${
@@ -1087,6 +1388,322 @@ export function ChampionshipPage() {
               })}
             </tbody>
           </table>
+        </div>
+      </section>
+
+      {/* Whole-Grid Season Evolution (R0 -> Final): Title Odds (%) vs Projected Final Position Bump Chart */}
+      <section className="min-w-0 rounded-2xl border border-hairline bg-surface p-5">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+              Whole-Grid Season Evolution (R0 → Final)
+            </h2>
+            <p className="text-[12px] text-ink-secondary">
+              {gridEvolutionMode === 'title_odds'
+                ? `${selectedYear} ${mode.toUpperCase()} title contenders (${evolution.titleContenders.length} with peak ≥ 2% odds) across all ${season.totalRounds} rounds. Click any contender to focus.`
+                : mode === 'wcc'
+                  ? `All ${evolution.bumpEntities.length} constructors' projected final standing trajectories from R0 to Final. Hover or click any team to focus.`
+                  : `${gridScope === 'top10' ? 'Top 10' : 'Full grid'} drivers' projected final standing trajectories (Top 5 + selected highlighted). Click any line or chip to focus.`}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {gridEvolutionMode === 'position' && mode === 'wdc' && (
+              <div
+                role="radiogroup"
+                aria-label="Whole-grid scope"
+                className="inline-flex rounded-full border border-hairline bg-surface-subtle p-0.5 text-[11.5px] font-semibold"
+              >
+                {(
+                  [
+                    ['top10', 'Top 10'],
+                    ['full', 'Full Grid'],
+                  ] as const
+                ).map(([sKey, label]) => (
+                  <button
+                    key={sKey}
+                    type="button"
+                    role="radio"
+                    aria-checked={gridScope === sKey}
+                    onClick={() => setGridScope(sKey)}
+                    className={`rounded-full px-2.5 py-1 transition-colors ${
+                      gridScope === sKey
+                        ? 'bg-accent-fill text-white'
+                        : 'text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div
+              role="radiogroup"
+              aria-label="Whole-grid evolution mode"
+              className="inline-flex rounded-full border border-hairline bg-surface-subtle p-0.5 text-[11.5px] font-semibold"
+            >
+              {(
+                [
+                  ['title_odds', 'Title Probability (%)'],
+                  ['position', 'Projected Final Position'],
+                ] as const
+              ).map(([eKey, label]) => (
+                <button
+                  key={eKey}
+                  type="button"
+                  role="radio"
+                  aria-checked={gridEvolutionMode === eKey}
+                  onClick={() => setGridEvolutionMode(eKey)}
+                  className={`rounded-full px-3 py-1 transition-colors ${
+                    gridEvolutionMode === eKey
+                      ? 'bg-accent-fill text-white'
+                      : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="h-72 w-full sm:h-80">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart
+              data={evolution.chartRows}
+              margin={{ top: 18, right: 92, left: -6, bottom: 4 }}
+            >
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="var(--color-hairline)"
+                opacity={0.45}
+              />
+              <XAxis
+                dataKey="round"
+                ticks={evolution.roundTicks}
+                tickFormatter={(v) => `R${v}`}
+                tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+              />
+              {gridEvolutionMode === 'title_odds' ? (
+                <YAxis
+                  domain={[0, 100]}
+                  tickFormatter={(v) => `${v}%`}
+                  tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                />
+              ) : (
+                <YAxis
+                  reversed
+                  domain={[1, evolution.bumpMaxRank]}
+                  allowDecimals={false}
+                  ticks={evolution.bumpTicks}
+                  tickFormatter={(v) => `P${v}`}
+                  tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                />
+              )}
+              <Tooltip
+                content={
+                  <EvolutionTooltip
+                    evolutionMode={gridEvolutionMode}
+                    entities={
+                      gridEvolutionMode === 'title_odds'
+                        ? evolution.titleContenders
+                        : evolution.bumpEntities
+                    }
+                    snapshotsByRound={evolution.snapshotsByRound}
+                    focusedKey={hoveredEvolutionKey ?? selectedEntityId}
+                  />
+                }
+              />
+              <ReferenceLine
+                x={activeCheckpoint.round}
+                stroke="var(--color-ink-secondary)"
+                strokeDasharray="3 3"
+                strokeWidth={1.5}
+                label={{
+                  value: `R${activeCheckpoint.round}`,
+                  position: 'top',
+                  fontSize: 11,
+                  fill: 'var(--color-ink-primary)',
+                  fontWeight: 700,
+                }}
+              />
+              {(gridEvolutionMode === 'title_odds'
+                ? evolution.titleContenders
+                : evolution.bumpEntities
+              ).map((ent) => {
+                const focusTarget = hoveredEvolutionKey ?? selectedEntityId;
+                const isExplicitFocus = focusTarget === ent.key;
+                const isTop5 = evolution.top5Keys.has(ent.key);
+
+                let strokeOpacity = 1;
+                let strokeWidth = 2;
+
+                if (gridEvolutionMode === 'title_odds') {
+                  if (focusTarget) {
+                    strokeOpacity = isExplicitFocus ? 1 : 0.25;
+                    strokeWidth = isExplicitFocus ? 3 : 1.75;
+                  } else {
+                    strokeOpacity = ent.lastPct >= 1 || ent.peakPChampion >= 0.08 ? 0.95 : 0.65;
+                    strokeWidth = ent.lastPct >= 1 ? 2.5 : 1.9;
+                  }
+                } else if (mode === 'wcc') {
+                  if (focusTarget) {
+                    strokeOpacity = isExplicitFocus ? 1 : 0.2;
+                    strokeWidth = isExplicitFocus ? 3 : 1.75;
+                  } else {
+                    strokeOpacity = 0.9;
+                    strokeWidth = 2.1;
+                  }
+                } else {
+                  if (hoveredEvolutionKey) {
+                    strokeOpacity = isExplicitFocus ? 1 : isTop5 ? 0.4 : 0.22;
+                    strokeWidth = isExplicitFocus ? 3 : 1.6;
+                  } else if (selectedEntityId) {
+                    strokeOpacity = isExplicitFocus ? 1 : isTop5 ? 0.85 : 0.35;
+                    strokeWidth = isExplicitFocus ? 3 : isTop5 ? 2.1 : 1.5;
+                  } else {
+                    strokeOpacity = isTop5 ? 0.95 : 0.35;
+                    strokeWidth = isTop5 ? 2.3 : 1.5;
+                  }
+                }
+
+                const showRightLabel =
+                  gridEvolutionMode === 'title_odds'
+                    ? evolution.directLabelTitleKeys.has(ent.key)
+                    : mode === 'wcc' || gridScope === 'top10'
+                      ? true
+                      : isTop5 || isExplicitFocus;
+
+                const dataKey =
+                  gridEvolutionMode === 'title_odds' ? `odds_${ent.key}` : `rank_${ent.key}`;
+
+                return (
+                  <Line
+                    key={`${gridEvolutionMode}-${ent.key}`}
+                    type="monotone"
+                    dataKey={dataKey}
+                    name={ent.shortLabel}
+                    stroke={ent.color}
+                    strokeWidth={strokeWidth}
+                    strokeOpacity={strokeOpacity}
+                    strokeDasharray={ent.dash}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                    activeDot={{
+                      r: 4.5,
+                      fill: ent.color,
+                      stroke: 'var(--color-surface)',
+                      strokeWidth: 1.5,
+                      onClick: () => setSelectedEntityId(ent.key),
+                    }}
+                    dot={(dotProps) => {
+                      const { cx, cy, payload } = dotProps;
+                      if (
+                        !showRightLabel ||
+                        typeof cx !== 'number' ||
+                        typeof cy !== 'number' ||
+                        !payload ||
+                        payload.round !== ent.lastRound
+                      ) {
+                        return <g key={`empty-${ent.key}-${payload?.round ?? 'x'}`} />;
+                      }
+                      const rightText =
+                        gridEvolutionMode === 'title_odds'
+                          ? `${ent.shortLabel} ${ent.lastPct.toFixed(0)}%`
+                          : `P${ent.lastRank} ${ent.shortLabel}`;
+                      return (
+                        <g
+                          key={`end-${ent.key}`}
+                          style={{ cursor: 'pointer' }}
+                          onClick={() => setSelectedEntityId(ent.key)}
+                        >
+                          <circle
+                            cx={cx}
+                            cy={cy}
+                            r={isExplicitFocus ? 3.8 : 2.8}
+                            fill={ent.color}
+                            opacity={Math.max(0.7, strokeOpacity)}
+                          />
+                          <text
+                            x={cx + 7}
+                            y={cy + 3.5}
+                            fontSize={isExplicitFocus ? 11 : 10}
+                            fontWeight={isExplicitFocus || isTop5 ? 700 : 600}
+                            fill="var(--color-ink-primary)"
+                            opacity={Math.max(0.65, strokeOpacity)}
+                          >
+                            {rightText}
+                          </text>
+                        </g>
+                      );
+                    }}
+                    onMouseEnter={() => setHoveredEvolutionKey(ent.key)}
+                    onMouseLeave={() => setHoveredEvolutionKey(null)}
+                    onClick={() => setSelectedEntityId(ent.key)}
+                  />
+                );
+              })}
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+
+        {/* Interactive Legend Strip Synced with Standings & Trajectory */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(gridEvolutionMode === 'title_odds'
+              ? evolution.titleContenders
+              : evolution.bumpEntities
+            ).map((ent) => {
+              const isSelected = selectedEntityId === ent.key;
+              const isHovered = hoveredEvolutionKey === ent.key;
+              return (
+                <button
+                  key={`leg-${ent.key}`}
+                  type="button"
+                  onMouseEnter={() => setHoveredEvolutionKey(ent.key)}
+                  onMouseLeave={() => setHoveredEvolutionKey(null)}
+                  onClick={() => setSelectedEntityId(isSelected ? null : ent.key)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold tabular-nums transition-colors ${
+                    isSelected
+                      ? 'border-accent bg-accent/12 text-ink-primary'
+                      : isHovered
+                        ? 'border-ink-tertiary bg-surface-subtle text-ink-primary'
+                        : 'border-hairline bg-surface-subtle/60 text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  <svg width="14" height="4" aria-hidden="true">
+                    <line
+                      x1="0"
+                      y1="2"
+                      x2="14"
+                      y2="2"
+                      stroke={ent.color}
+                      strokeWidth="2.5"
+                      strokeDasharray={ent.dash}
+                    />
+                  </svg>
+                  <span>{ent.shortLabel}</span>
+                  <span className="text-ink-tertiary">
+                    {gridEvolutionMode === 'title_odds'
+                      ? `${ent.activePChampionPct.toFixed(0)}%`
+                      : ent.activeRank < 99
+                        ? `P${ent.activeRank}`
+                        : `P${ent.lastRank}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {selectedEntityId && (
+            <button
+              type="button"
+              onClick={() => setSelectedEntityId(null)}
+              className="rounded-full border border-hairline bg-surface-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink-secondary hover:border-accent hover:text-ink-primary"
+            >
+              Clear focus
+            </button>
+          )}
         </div>
       </section>
 

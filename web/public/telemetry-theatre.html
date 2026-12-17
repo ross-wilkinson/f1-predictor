@@ -1070,9 +1070,9 @@
           </div>
 
           <div class="sel-row-driver">
-            <label class="sel-field">
+            <div class="sel-field">
               <span class="sel-lbl-row">
-                <span class="sel-lbl">Driver</span>
+                <label class="sel-lbl" id="lbl-driver" for="sel-driver">Driver</label>
                 <button type="button" id="btn-compare" class="compare-toggle" aria-pressed="false" title="Toggle Head-to-Head Ghost Battle">+ Compare</button>
               </span>
               <span class="sel-wrap has-bar">
@@ -1082,7 +1082,7 @@
                 </select>
                 <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </span>
-            </label>
+            </div>
             <label class="sel-field">
               <span class="sel-lbl">Tyre</span>
               <span class="sel-wrap has-lead">
@@ -1099,7 +1099,7 @@
           <div class="compare-drawer" id="compare-drawer">
             <label class="sel-field">
               <span class="sel-lbl-row">
-                <span class="sel-lbl">Compare Ghost (Same Circuit)</span>
+                <span class="sel-lbl" id="lbl-ghost">Driver B (Compare Ghost)</span>
                 <span class="sel-lbl tabular" id="ghost-lap-diff" style="color:#8e8e93;text-transform:none"></span>
               </span>
               <span class="sel-wrap has-bar">
@@ -1185,23 +1185,18 @@
             <rect id="g-vert-dn" x="26" y="134" width="6" height="0" rx="2" fill="#d1d1d6" />
             <line x1="24" y1="134" x2="34" y2="134" stroke="rgba(245,245,247,0.9)" stroke-width="1.5" />
             <line x1="36" y1="134" x2="64" y2="134" stroke="rgba(255,255,255,0.14)" stroke-width="1" stroke-dasharray="2 3" />
-            <text x="21" y="19" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">5.5</text>
+            <text id="g-vert-lbl-top" x="21" y="19" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">6</text>
             <text x="21" y="137" text-anchor="end" fill="#f5f5f7" font-size="8.5" font-weight="800">0</text>
-            <text x="21" y="256" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">5.5</text>
+            <text id="g-vert-lbl-bot" x="21" y="256" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">6</text>
 
             <!-- MAXIMIZED HERO 360° RADAR CIRCLE (cx=204, cy=134, R=120 -> y=14..254, x=84..324) -->
             <circle cx="204" cy="134" r="120" fill="rgba(0,0,0,0.48)" stroke="rgba(255,255,255,0.16)" stroke-width="1.2" />
             <!-- Track 2-D G-Force Heat Signature (KDE residence-time heatmap) -->
             <image id="g-heatmap-img" x="84" y="14" width="240" height="240" clip-path="url(#radarClip)" opacity="0.84" preserveAspectRatio="none" />
             <image id="g-heatmap-img-b" x="84" y="14" width="240" height="240" clip-path="url(#radarClip)" opacity="0" preserveAspectRatio="none" style="filter:hue-rotate(155deg) saturate(1.25)" />
-            <circle cx="204" cy="134" r="87.3" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1" stroke-dasharray="2 3" />
-            <circle cx="204" cy="134" r="43.6" fill="none" stroke="rgba(255,255,255,0.11)" stroke-width="1" stroke-dasharray="2 3" />
             <line x1="84" y1="134" x2="324" y2="134" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
             <line x1="204" y1="14" x2="204" y2="254" stroke="rgba(255,255,255,0.16)" stroke-width="1" />
-
-            <!-- Ring scale hints -->
-            <text x="208" y="95" fill="rgba(255,255,255,0.34)" font-size="8" font-weight="700">2g</text>
-            <text x="208" y="52" fill="rgba(255,255,255,0.34)" font-size="8" font-weight="700">4g</text>
+            <g id="g-radar-rings"></g>
 
             <!-- Neutral Cardinal Reaction-Force Labels -->
             <text x="204" y="9" text-anchor="middle" fill="#8e8e93" font-size="8.5" font-weight="800" letter-spacing="1.2">BRK</text>
@@ -1226,9 +1221,9 @@
             <rect id="g-horiz-neg" x="204" y="271" width="0" height="6" rx="2" fill="#d1d1d6" />
             <rect id="g-horiz-pos" x="204" y="271" width="0" height="6" rx="2" fill="#d1d1d6" />
             <line x1="204" y1="269" x2="204" y2="279" stroke="rgba(245,245,247,0.9)" stroke-width="1.5" />
-            <text x="84" y="290" text-anchor="start" fill="#636366" font-size="8" font-weight="700" class="tabular">5.5 L</text>
+            <text id="g-horiz-lbl-l" x="84" y="290" text-anchor="start" fill="#636366" font-size="8" font-weight="700" class="tabular">6 L</text>
             <text x="204" y="290" text-anchor="middle" fill="#f5f5f7" font-size="8.5" font-weight="800">0</text>
-            <text x="324" y="290" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">5.5 R</text>
+            <text id="g-horiz-lbl-r" x="324" y="290" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">6 R</text>
 
             <!-- Compact Live Long / Lat Readouts Tucked in Lower-Left Corner with Unambiguous LON/LAT Prefixes -->
             <text x="8" y="274" text-anchor="start" fill="#636366" font-size="7.5" font-weight="800" letter-spacing="0.5">LON</text>
@@ -1869,10 +1864,11 @@
     gaugeBrkFill.setAttribute("stroke-dasharray", pedArcLen.toFixed(2));
     gaugeBrkFill.setAttribute("stroke-dashoffset", pedArcLen.toFixed(2));
 
-    // 2-D 360° Driver Reaction G-Force Radar Geometry + Track Heat Signature
+    // 2-D 360° Driver Reaction G-Force Radar Geometry + Dynamic Track Scale
     // Inertial felt-force frame: longFelt = -ax (UP = Braking/thrown forward), latFelt = -ay (LEFT = thrown left in right turn)
-    const G_LIMIT = 5.5;
+    let G_LIMIT = 6.0;
     const GR_CX = 204, GR_CY = 134, GR_R = 120;
+    const fmtGScale = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
     const gToRadar = (axVal, ayVal) => {
       const longFelt = -axVal;
       const latFelt = -ayVal;
@@ -1885,10 +1881,89 @@
     };
     const gHeatImg = document.getElementById("g-heatmap-img");
     const gHeatImgB = document.getElementById("g-heatmap-img-b");
+    const gRadarRingsEl = document.getElementById("g-radar-rings");
+    const gVertLblTopEl = document.getElementById("g-vert-lbl-top");
+    const gVertLblBotEl = document.getElementById("g-vert-lbl-bot");
+    const gHorizLblLEl = document.getElementById("g-horiz-lbl-l");
+    const gHorizLblREl = document.getElementById("g-horiz-lbl-r");
     const gEnvGroup = document.getElementById("g-envelope");
     const gModePills = document.getElementById("g-mode-pills");
     const gVecLineB = document.getElementById("g-vec-line-b");
     const gVecDotB = document.getElementById("g-vec-dot-b");
+    const lblDriverEl = document.getElementById("lbl-driver");
+
+    function updateDynamicGScale(metaA, metaB, hasGhost) {
+      let peakG = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const s = samples[i];
+        const m = Math.hypot(s.ax || 0, s.ay || 0);
+        if (m > peakG) peakG = m;
+        if (Math.abs(s.ax || 0) > peakG) peakG = Math.abs(s.ax || 0);
+        if (Math.abs(s.ay || 0) > peakG) peakG = Math.abs(s.ay || 0);
+      }
+      if (hasGhost && GHOST_DATA && GHOST_DATA.samples) {
+        const gs = GHOST_DATA.samples;
+        for (let i = 0; i < gs.length; i++) {
+          const s = gs[i];
+          const m = Math.hypot(s.ax || 0, s.ay || 0);
+          if (m > peakG) peakG = m;
+          if (Math.abs(s.ax || 0) > peakG) peakG = Math.abs(s.ax || 0);
+          if (Math.abs(s.ay || 0) > peakG) peakG = Math.abs(s.ay || 0);
+        }
+      }
+      G_LIMIT = peakG > 5.8 ? Math.max(6.0, Math.ceil(peakG * 2) / 2) : 6.0;
+      const gStr = fmtGScale(G_LIMIT);
+      if (gVertLblTopEl) gVertLblTopEl.textContent = gStr;
+      if (gVertLblBotEl) gVertLblBotEl.textContent = gStr;
+      if (gHorizLblLEl) gHorizLblLEl.textContent = `${gStr} L`;
+      if (gHorizLblREl) gHorizLblREl.textContent = `${gStr} R`;
+
+      const scaleHeatmapEl = (imgEl, lapMeta) => {
+        if (!imgEl || !lapMeta) return;
+        const imgLim = Number(lapMeta.gLimit) || 5.5;
+        const rImg = GR_R * (imgLim / G_LIMIT);
+        imgEl.setAttribute("x", (GR_CX - rImg).toFixed(1));
+        imgEl.setAttribute("y", (GR_CY - rImg).toFixed(1));
+        imgEl.setAttribute("width", (2 * rImg).toFixed(1));
+        imgEl.setAttribute("height", (2 * rImg).toFixed(1));
+      };
+      scaleHeatmapEl(gHeatImg, metaA);
+      if (hasGhost && metaB) scaleHeatmapEl(gHeatImgB, metaB);
+
+      if (gRadarRingsEl) {
+        gRadarRingsEl.innerHTML = "";
+        let lastEven = 0;
+        for (let gTick = 2; gTick <= G_LIMIT - 0.35; gTick += 2) {
+          const r = GR_R * (gTick / G_LIMIT);
+          el("circle", {
+            cx: GR_CX,
+            cy: GR_CY,
+            r: r.toFixed(1),
+            fill: "none",
+            stroke: "rgba(255,255,255,0.12)",
+            "stroke-width": 1,
+            "stroke-dasharray": "2 3",
+          }, gRadarRingsEl);
+          el("text", {
+            x: GR_CX + 4,
+            y: (GR_CY - r + 10).toFixed(1),
+            fill: "rgba(255,255,255,0.38)",
+            "font-size": 8,
+            "font-weight": 700,
+          }, gRadarRingsEl).textContent = `${gTick}g`;
+          lastEven = gTick;
+        }
+        if (G_LIMIT - lastEven >= 0.7) {
+          el("text", {
+            x: GR_CX + 4,
+            y: (GR_CY - GR_R + 11).toFixed(1),
+            fill: "rgba(255,255,255,0.44)",
+            "font-size": 8,
+            "font-weight": 700,
+          }, gRadarRingsEl).textContent = `${gStr}g`;
+        }
+      }
+    }
 
     // Stage, Sector & Trace Containers
     const stageSvg = document.getElementById("stage-map");
@@ -1998,18 +2073,28 @@
         return (a.d || 0) + ((b.d || 0) - (a.d || 0)) * f;
       };
 
-      // Anchor distance mapping piecewise at exact FIA timing lines (S/F -> S1 -> S2 -> S/F)
-      // so line-length differences never drift across sectors and S1/S2/S3 deltas match official FIA timing!
-      const anchorsA = [samples[0].d || 0];
-      const anchorsB = [gs[0].d || 0];
+      // Normalize distance mapping piecewise at exact FIA timing lines (S/F -> S1 -> S2 -> S/F)
+      // when both laps have valid strictly-increasing sector distances, falling back smoothly to [0, 1] normalized lap distance.
+      const d0A = Number(samples[0].d || 0);
+      const dEndA = Number(samples[samples.length - 1].d || 1);
+      const d0B = Number(gs[0].d || 0);
+      const dEndB = Number(gs[gs.length - 1].d || 1);
+      let anchorsA = [d0A];
+      let anchorsB = [d0B];
       const secA = (DATA.sectors || []).filter((s) => s.num === 1 || s.num === 2).sort((x, y) => x.num - y.num);
       const secB = (GHOST_DATA.sectors || []).filter((s) => s.num === 1 || s.num === 2).sort((x, y) => x.num - y.num);
       if (secA.length === 2 && secB.length === 2) {
-        anchorsA.push(distAtTime(samples, secA[0].tEnd), distAtTime(samples, secA[1].tEnd));
-        anchorsB.push(distAtTime(gs, secB[0].tEnd), distAtTime(gs, secB[1].tEnd));
+        const aS1 = distAtTime(samples, secA[0].tEnd);
+        const aS2 = distAtTime(samples, secA[1].tEnd);
+        const bS1 = distAtTime(gs, secB[0].tEnd);
+        const bS2 = distAtTime(gs, secB[1].tEnd);
+        if (aS1 > d0A + 50 && aS2 > aS1 + 50 && dEndA > aS2 + 50 && bS1 > d0B + 50 && bS2 > bS1 + 50 && dEndB > bS2 + 50) {
+          anchorsA.push(aS1, aS2);
+          anchorsB.push(bS1, bS2);
+        }
       }
-      anchorsA.push(samples[samples.length - 1].d || 1);
-      anchorsB.push(gs[gs.length - 1].d || 1);
+      anchorsA.push(dEndA);
+      anchorsB.push(dEndB);
 
       const mapDistAToB = (dA) => {
         for (let k = 0; k < anchorsA.length - 1; k++) {
@@ -2022,17 +2107,27 @@
         return anchorsB[anchorsB.length - 1];
       };
 
-      let j = 0;
+      const lookupGhostAtDist = (targetDB) => {
+        const clamped = Math.max(d0B, Math.min(dEndB, targetDB));
+        let lo = 0, hi = gs.length - 1;
+        while (lo < hi - 1) {
+          const mid = (lo + hi) >> 1;
+          if ((gs[mid].d || 0) <= clamped) lo = mid; else hi = mid;
+        }
+        const g0 = gs[lo], g1 = gs[hi];
+        const spanD = Math.max((g1.d || 0) - (g0.d || 0), 1e-4);
+        const f = Math.max(0, Math.min(1, (clamped - (g0.d || 0)) / spanD));
+        return {
+          tB: g0.t + (g1.t - g0.t) * f,
+          spdB: g0.spd + (g1.spd - g0.spd) * f,
+        };
+      };
+
       let maxAbs = 0.25;
       for (let i = 0; i < samples.length; i++) {
         const sA = samples[i];
         const targetDB = mapDistAToB(sA.d || 0);
-        while (j < gs.length - 2 && (gs[j + 1].d || 0) < targetDB) j++;
-        const g0 = gs[j], g1 = gs[Math.min(gs.length - 1, j + 1)];
-        const spanD = Math.max((g1.d || 0) - (g0.d || 0), 1e-3);
-        const f = Math.max(0, Math.min(1, (targetDB - (g0.d || 0)) / spanD));
-        const tB = g0.t + (g1.t - g0.t) * f;
-        const spdB = g0.spd + (g1.spd - g0.spd) * f;
+        const { tB, spdB } = lookupGhostAtDist(targetDB);
         const dt = sA.t - tB; // negative = Driver A is faster / ahead!
         if (Math.abs(dt) > maxAbs) maxAbs = Math.abs(dt);
         ghostAligned.push({ t: sA.t, dt, spdB });
@@ -2188,18 +2283,11 @@
       if (lapDistTotalEl) lapDistTotalEl.textContent = Math.round(m.trackLengthM || 0).toLocaleString();
       scrubber.max = String(LAP_DUR);
 
-      // 1. Rebuild G-Force Heatmap & Envelope Scatter (plus Ghost overlay if Compare is active)
-      if (gHeatImg && m.gHeatmapUri) {
-        gHeatImg.setAttribute("href", m.gHeatmapUri);
-      }
-      gEnvGroup.innerHTML = "";
-      for (let i = 0; i < samples.length; i += 4) {
-        const s = samples[i];
-        const pt = gToRadar(s.ax, s.ay || 0);
-        el("circle", { cx: pt.cx.toFixed(1), cy: pt.cy.toFixed(1), r: 0.9, fill: "rgba(255,255,255,0.10)" }, gEnvGroup);
-      }
+      if (traceTooltip) traceTooltip.classList.remove("show");
+      if (mapTooltip) mapTooltip.classList.remove("show");
 
       const hasGhost = Boolean(compareEnabled && GHOST_DATA && GHOST_DATA.samples && GHOST_DATA.samples.length);
+      if (lblDriverEl) lblDriverEl.textContent = compareEnabled ? "Driver A (Baseline)" : "Driver";
       if (hasGhost) {
         ghostColor = resolveGhostColor(m, GHOST_DATA.meta);
         if (ghostLeadBarEl) {
@@ -2218,6 +2306,18 @@
         if (ghostLapDiffEl) ghostLapDiffEl.textContent = "";
         if (ghostDeltaPillEl) ghostDeltaPillEl.className = "ghost-delta-pill tabular";
         if (ghostLegendItemEl) ghostLegendItemEl.classList.remove("show");
+      }
+
+      // 1. Update dynamic G scale across active lap(s), then rebuild Heatmap, Rings & Envelope Scatter
+      updateDynamicGScale(m, hasGhost ? GHOST_DATA.meta : null, hasGhost);
+      if (gHeatImg && m.gHeatmapUri) {
+        gHeatImg.setAttribute("href", m.gHeatmapUri);
+      }
+      gEnvGroup.innerHTML = "";
+      for (let i = 0; i < samples.length; i += 4) {
+        const s = samples[i];
+        const pt = gToRadar(s.ax, s.ay || 0);
+        el("circle", { cx: pt.cx.toFixed(1), cy: pt.cy.toFixed(1), r: 0.9, fill: "rgba(255,255,255,0.10)" }, gEnvGroup);
       }
       computeGhostAlignment();
       applyGhostHeatmapMode();
@@ -2464,13 +2564,19 @@
         el("polygon", { points: brkArea, fill: "rgba(255,69,58,0.18)" }, traceSvg);
         el("polyline", { points: brkPts, fill: "none", stroke: "#ff453a", "stroke-width": 1.55 }, traceSvg);
 
-        // PANEL 3: TOTAL G (y: 148..204)
+        // PANEL 3: TOTAL G (y: 148..204, dynamically scaled to G_LIMIT)
         el("text", { x: 4, y: 179, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }, traceSvg).textContent = "TOTAL G";
-        [4, 2].forEach((gRef) => {
+        let lastGLabelY = 204;
+        for (let gRef = 2; gRef <= G_LIMIT + 1e-6; gRef += 2) {
           const yRef = gy(gRef);
           el("line", { x1: TP.l, y1: yRef, x2: TW - TP.r, y2: yRef, stroke: "rgba(255,255,255,0.07)", "stroke-dasharray": "3 4" }, traceSvg);
           el("text", { x: TP.l - 8, y: yRef + 3, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }, traceSvg).textContent = gRef + "g";
-        });
+          lastGLabelY = yRef;
+        }
+        if (Math.abs(148 - lastGLabelY) >= 9) {
+          el("line", { x1: TP.l, y1: 148, x2: TW - TP.r, y2: 148, stroke: "rgba(255,255,255,0.05)", "stroke-dasharray": "3 4" }, traceSvg);
+          el("text", { x: TP.l - 8, y: 151, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }, traceSvg).textContent = `${fmtGScale(G_LIMIT)}g`;
+        }
         el("text", { x: TP.l - 8, y: 206, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }, traceSvg).textContent = "0g";
         el("line", { x1: TP.l, y1: 204, x2: TW - TP.r, y2: 204, stroke: "rgba(255,255,255,0.14)" }, traceSvg);
 
@@ -2664,7 +2770,20 @@
       return payload;
     }
 
-    async function refreshGhostOptions(preferredGhostId = null) {
+    let activeRequestSeq = 0;
+
+    function syncUrlParams() {
+      if (URL_PARAMS.get("embed")) return;
+      try {
+        const u = new URL(window.location.href);
+        if (currentLapId) u.searchParams.set("lap", currentLapId);
+        if (compareEnabled && GHOST_DATA && GHOST_DATA.meta) u.searchParams.set("compare", GHOST_DATA.meta.lapId);
+        else u.searchParams.delete("compare");
+        window.history.replaceState({}, "", u.toString());
+      } catch (_) {}
+    }
+
+    async function refreshGhostOptions(preferredGhostId = null, prevBaselineEntry = null) {
       if (!INDEX_LAPS.length || !selGhostEl) return;
       const curTrack = (DATA.meta && DATA.meta.track) || selTrack.value;
       const sameTrack = INDEX_LAPS.filter((l) => l.track === curTrack && l.lapId !== currentLapId);
@@ -2681,8 +2800,24 @@
         const scoreB = (b.year === curYr ? 0 : 2) + (b.session === curSess ? 0 : 1);
         return scoreA - scoreB || a.lapDurationSec - b.lapDurationSec;
       });
-      const prevId = preferredGhostId || (GHOST_DATA && GHOST_DATA.meta && GHOST_DATA.meta.lapId);
-      const picked = sorted.find((l) => l.lapId === prevId) || sorted[0];
+      const curGhostId = GHOST_DATA && GHOST_DATA.meta && GHOST_DATA.meta.lapId;
+      const yearOrTrackChanged = Boolean(
+        prevBaselineEntry && (prevBaselineEntry.year !== curYr || prevBaselineEntry.track !== curTrack)
+      );
+      let picked = null;
+      if (preferredGhostId) {
+        picked = sorted.find((l) => l.lapId === preferredGhostId) || null;
+      }
+      // If user switched Driver A onto the current Driver B lap, swap Driver B to previous Driver A cleanly
+      if (!picked && curGhostId && curGhostId === currentLapId && prevBaselineEntry && prevBaselineEntry.lapId) {
+        picked = sorted.find((l) => l.lapId === prevBaselineEntry.lapId) || null;
+      }
+      if (!picked && !yearOrTrackChanged && curGhostId) {
+        picked = sorted.find((l) => l.lapId === curGhostId) || null;
+      }
+      if (!picked) {
+        picked = sorted[0];
+      }
       setSelectOptions(
         selGhostEl,
         sorted.map((l) => ({
@@ -2693,7 +2828,11 @@
       );
       if (compareEnabled) {
         try {
-          GHOST_DATA = await fetchLapPayload(picked);
+          const ghostPayload = await fetchLapPayload(picked);
+          if (picked.lapId !== selGhostEl.value && INDEX_LAPS.some((l) => l.lapId === selGhostEl.value)) {
+            return;
+          }
+          GHOST_DATA = ghostPayload;
         } catch (err) {
           console.error("Failed to load ghost lap:", picked.lapId, err);
           GHOST_DATA = null;
@@ -2703,35 +2842,34 @@
 
     async function selectLapEntry(entry) {
       if (!entry) return;
+      const reqSeq = ++activeRequestSeq;
+      const prevBaselineEntry = {
+        lapId: currentLapId,
+        year: Number(DATA.meta && DATA.meta.year),
+        track: (DATA.meta && DATA.meta.track) || selTrack.value,
+      };
       currentLapId = entry.lapId;
       if (selectorCardEl) selectorCardEl.classList.add("loading");
       try {
         const payload = await fetchLapPayload(entry);
-        if (currentLapId === entry.lapId) {
-          DATA = payload;
-          if (compareEnabled) {
-            await refreshGhostOptions();
-          }
-          mountLapPayload(payload, false);
+        if (reqSeq !== activeRequestSeq || currentLapId !== entry.lapId) return;
+        DATA = payload;
+        if (compareEnabled) {
+          await refreshGhostOptions(null, prevBaselineEntry);
+          if (reqSeq !== activeRequestSeq || currentLapId !== entry.lapId) return;
         }
+        mountLapPayload(payload, false);
+        syncUrlParams();
       } catch (err) {
         console.error("Failed to load lap telemetry:", entry.lapId, err);
       } finally {
-        if (selectorCardEl) selectorCardEl.classList.remove("loading");
-      }
-      if (!URL_PARAMS.get("embed")) {
-        try {
-          const u = new URL(window.location.href);
-          u.searchParams.set("lap", entry.lapId);
-          if (compareEnabled && GHOST_DATA && GHOST_DATA.meta) u.searchParams.set("compare", GHOST_DATA.meta.lapId);
-          else u.searchParams.delete("compare");
-          window.history.replaceState({}, "", u.toString());
-        } catch (_) {}
+        if (reqSeq === activeRequestSeq && selectorCardEl) selectorCardEl.classList.remove("loading");
       }
     }
 
     if (btnCompareEl) {
       btnCompareEl.addEventListener("click", async () => {
+        const reqSeq = ++activeRequestSeq;
         compareEnabled = !compareEnabled;
         btnCompareEl.classList.toggle("active", compareEnabled);
         btnCompareEl.setAttribute("aria-pressed", String(compareEnabled));
@@ -2740,26 +2878,32 @@
         if (compareEnabled) {
           if (selectorCardEl) selectorCardEl.classList.add("loading");
           await refreshGhostOptions();
+          if (reqSeq !== activeRequestSeq) return;
           if (selectorCardEl) selectorCardEl.classList.remove("loading");
         } else {
           GHOST_DATA = null;
         }
         mountLapPayload(DATA, false);
+        syncUrlParams();
       });
     }
 
     if (selGhostEl) {
       selGhostEl.addEventListener("change", async () => {
+        const reqSeq = ++activeRequestSeq;
         const hit = INDEX_LAPS.find((l) => l.lapId === selGhostEl.value);
         if (!hit) return;
         if (selectorCardEl) selectorCardEl.classList.add("loading");
         try {
-          GHOST_DATA = await fetchLapPayload(hit);
+          const ghostPayload = await fetchLapPayload(hit);
+          if (reqSeq !== activeRequestSeq) return;
+          GHOST_DATA = ghostPayload;
           mountLapPayload(DATA, false);
+          syncUrlParams();
         } catch (err) {
           console.error("Failed to switch ghost lap:", hit.lapId, err);
         } finally {
-          if (selectorCardEl) selectorCardEl.classList.remove("loading");
+          if (reqSeq === activeRequestSeq && selectorCardEl) selectorCardEl.classList.remove("loading");
         }
       });
     }

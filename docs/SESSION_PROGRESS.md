@@ -165,4 +165,11 @@ cd C:\repos\f1-track-predictor\web; npm run typecheck; npm test -- --run; npm ru
   - `.\.venv\Scripts\python.exe -m pytest -v`: **49/49 passed**.
   - `npm run typecheck`: **exit 0** · `npm test -- --run`: **5/5 passed** · `npm run build`: **exit 0**.
   - Headless Chromium smoke check against `http://127.0.0.1:5174/` (`#/`, `#/championship`, `#/circuits`, `#/validation` at `1440×900` & `390×844`): **0 console errors, 0 page errors, 0 horizontal overflow** across all 8 views (`Default Retained: lateral_g`, `97 weekends recomputed · 885 corners classified`), alongside 34 Phase 4 QA captures in `artifacts/qa_phase4/` (local-only, uncommitted).
+
+---
+
+## 7. Phase 6 Polish & Telemetry Bug-Fix Pass (2026-12-17)
+- **Parked Audio Synth Clips (Next Quota Cycle):** The 4 uploaded Ferrari onboard audio clips (`2023–2026`) are parked for the next quota cycle; `F1V6Synth` v4 DSP in `scripts/generate_telemetry_overlay.py` remained 100% untouched.
+- **Race Predictor & Championship UI (`RacePredictorPage.tsx`, `ChampionshipPage.tsx`):** Verified default model `pooled_hierarchical_elasticnet` with subtle `Recommended` pills and added the **Whole-Grid Season Evolution (`R0 → Final`)** card with `Title Probability (%)` contender filtering + `Projected Final Position` Bump Chart (`Top 10`/`Full Grid` & WCC focus).
+- **Telemetry Theatre Bugs Resolved (`exporter.py`, `generate_telemetry_overlay.py`, `telemetry-theatre.html`):** Removed the `6.0G` lateral clip and hardcoded `5.5G` radar/trace cap in favor of dynamic per-lap `G_LIMIT` scaling, repaired dropped/frozen OpenF1 `car_data` segments (`throttle/brake=104`, e.g., `2026_suzuka_Q_ANT_SOFT`) via `location` velocity + normalized H2H distance alignment, and fixed `<label>`/`<button>` nesting, async request races, and Driver A/B swap sync in baseline selection.
 ```

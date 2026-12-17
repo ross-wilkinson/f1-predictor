@@ -17,6 +17,7 @@ describe('Within-Track F1 Predictor Web App', () => {
 
     const modelSelect = screen.getByLabelText(/Prediction Model/i) as HTMLSelectElement;
     expect(modelSelect.value).toBe('pooled_hierarchical_elasticnet');
+    expect(screen.getAllByText('Recommended').length).toBeGreaterThanOrEqual(1);
     expect(
       within(modelSelect).getByRole('option', { name: 'Pooled Hierarchical EN' })
     ).toBeInTheDocument();
@@ -124,11 +125,29 @@ describe('Within-Track F1 Predictor Web App', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Title & Top-3 %/i }));
     expect(screen.getByText(/Sequential championship win \(%\) and top-3 \(%\)/i)).toBeInTheDocument();
 
-    // Switch WDC -> WCC
+    // Whole-Grid Season Evolution (R0 -> Final) card: Title Probability (%) + Projected Final Position Bump Chart
+    expect(
+      screen.getByText(/Whole-Grid Season Evolution \(R0 → Final\)/i)
+    ).toBeInTheDocument();
+    const evoModeGroup = screen.getByRole('radiogroup', { name: /Whole-grid evolution mode/i });
+    expect(
+      within(evoModeGroup).getByRole('radio', { name: /Title Probability \(%\)/i })
+    ).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText(/title contenders \(/i)).toBeInTheDocument();
+
+    fireEvent.click(within(evoModeGroup).getByRole('radio', { name: /Projected Final Position/i }));
+    const scopeGroup = screen.getByRole('radiogroup', { name: /Whole-grid scope/i });
+    expect(within(scopeGroup).getByRole('radio', { name: /Top 10/i })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(within(scopeGroup).getByRole('radio', { name: /Full Grid/i }));
+    expect(screen.getByText(/Full grid drivers' projected final standing trajectories/i)).toBeInTheDocument();
+
+    // Switch WDC -> WCC (Whole-grid scope toggle hides and shows all constructors)
     fireEvent.click(screen.getByRole('radio', { name: /Constructors \(WCC\)/i }));
     expect(
       screen.getByText(/Projected Final Constructors’ \(WCC\) Standings/i)
     ).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: /Whole-grid scope/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/constructors' projected final standing trajectories/i)).toBeInTheDocument();
 
     // Calibration curve toggle includes Pos Sum Err
     fireEvent.click(screen.getByRole('radio', { name: /Pos Sum Err/i }));

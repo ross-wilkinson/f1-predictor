@@ -356,15 +356,17 @@ def _build_core_payload(
         [[True], np.diff(t_arr) > 1e-4]
     )
     if int(pos_mask.sum()) >= 10:
-        x_g = CubicSpline(t_arr[pos_mask], xs[pos_mask])(t_grid)
-        y_g = CubicSpline(t_arr[pos_mask], ys[pos_mask])(t_grid)
+        t_pos = t_arr[pos_mask]
+        t_spline = np.clip(t_grid, float(t_pos[0]), float(t_pos[-1]))
+        x_g = CubicSpline(t_pos, xs[pos_mask])(t_spline)
+        y_g = CubicSpline(t_pos, ys[pos_mask])(t_spline)
         xs_s = gaussian_filter1d(x_g, sigma=6.0)
         ys_s = gaussian_filter1d(y_g, sigma=6.0)
         dx_dt = np.gradient(xs_s, t_grid)
         dy_dt = np.gradient(ys_s, t_grid)
         psi_unwrapped = np.unwrap(np.arctan2(dy_dt, dx_dt))
         dpsi_dt = gaussian_filter1d(np.gradient(psi_unwrapped, t_grid), sigma=3.6)
-        ay_g = np.clip(-(v_mps_g * dpsi_dt) / G_ACCEL, -6.0, 6.0)
+        ay_g = np.clip(-(v_mps_g * dpsi_dt) / G_ACCEL, -8.0, 8.0)
     else:
         x_g = np.interp(t_grid, t_arr, xs)
         y_g = np.interp(t_grid, t_arr, ys)
@@ -644,13 +646,20 @@ def _build_core_payload(
             }
         )
 
-    g_heatmap_uri = _build_g_heatmap_data_uri(ax_g, ay_g, g_limit=5.5, size=160)
+    peak_g = max(
+        float(np.max(g_mag_g)) if len(g_mag_g) else 0.0,
+        float(np.max(np.abs(ax_g))) if len(ax_g) else 0.0,
+        float(np.max(np.abs(ay_g))) if len(ay_g) else 0.0,
+    )
+    g_limit = max(6.0, round(math.ceil(peak_g * 2.0) / 2.0, 1))
+    g_heatmap_uri = _build_g_heatmap_data_uri(ax_g, ay_g, g_limit=g_limit, size=160)
 
     meta_out = {
         **meta_in,
         "numTurns": len(corners_list),
         "trackLengthM": round(float(d_arr[-1]), 1),
         "gearRatios": {str(k): v for k, v in sorted(gear_ratios.items())},
+        "gLimit": g_limit,
         "gHeatmapUri": g_heatmap_uri,
     }
     return {
@@ -793,6 +802,181 @@ def build_lap_payload_from_fastf1(
     )
 
 
+def build_openf1_telemetry_df(
+    cd_rows: list[dict[str, Any]],
+    loc_rows: list[dict[str, Any]],
+    t0: pd.Timestamp,
+    lap_time_s: float,
+    track_len: float,
+) -> pd.DataFrame:
+    """Assemble and repair OpenF1 car_data + location into a clean lap telemetry DataFrame.
+
+    Reconstructs dropped/frozen OpenF1 car_data frames (e.g. sentinel throttle/brake=104
+    or stuck telemetry packets) from continuous 3-D location velocity so neither speed nor
+    cumulative distance flat-lines toward the end of a lap.
+    """
+    cd = pd.DataFrame(cd_rows)
+    cd["ts"] = pd.to_datetime(cd["date"], utc=True, format="ISO8601", errors="coerce")
+    cd = cd.dropna(subset=["ts"]).sort_values("ts").reset_index(drop=True)
+    cd["t_sec"] = (cd["ts"] - t0).dt.total_seconds()
+    cd = cd[(cd["t_sec"] >= -0.35) & (cd["t_sec"] <= lap_time_s + 0.35)].reset_index(drop=True)
+    if len(cd) < 40:
+        raise OpenF1Error("Too few in-lap car_data points")
+    cd = cd.drop_duplicates(subset=["t_sec"]).reset_index(drop=True)
+
+    loc = pd.DataFrame(loc_rows)
+    loc["ts"] = pd.to_datetime(loc["date"], utc=True, format="ISO8601", errors="coerce")
+    loc["x"] = pd.to_numeric(loc["x"], errors="coerce")
+    loc["y"] = pd.to_numeric(loc["y"], errors="coerce")
+    loc["z"] = pd.to_numeric(loc.get("z", 0.0), errors="coerce").fillna(0.0)
+    loc = loc.dropna(subset=["ts", "x", "y"]).sort_values("ts").reset_index(drop=True)
+    loc["t_sec"] = (loc["ts"] - t0).dt.total_seconds()
+    loc = loc[(loc["t_sec"] >= -1.0) & (loc["t_sec"] <= lap_time_s + 1.0)].drop_duplicates(subset=["t_sec"]).reset_index(drop=True)
+
+    t_loc = loc["t_sec"].to_numpy(dtype=float)
+    x_loc = loc["x"].to_numpy(dtype=float)
+    y_loc = loc["y"].to_numpy(dtype=float)
+    z_loc = loc["z"].to_numpy(dtype=float)
+
+    t_cd_raw = cd["t_sec"].to_numpy(dtype=float)
+    spd_raw = pd.to_numeric(cd["speed"], errors="coerce").to_numpy(dtype=float)
+    thr_raw = pd.to_numeric(cd.get("throttle", 0), errors="coerce").fillna(0.0).to_numpy(dtype=float)
+    brk_raw = pd.to_numeric(cd.get("brake", 0), errors="coerce").fillna(0.0).to_numpy(dtype=float)
+    drs_raw = pd.to_numeric(cd.get("drs", 0), errors="coerce").fillna(0.0).to_numpy(dtype=float)
+    gear_raw = pd.to_numeric(cd.get("n_gear", 1), errors="coerce").fillna(1).to_numpy(dtype=int)
+    rpm_raw = pd.to_numeric(cd.get("rpm", 0), errors="coerce").fillna(0.0).to_numpy(dtype=float)
+
+    # Derive continuous GPS/location speed curve for repairing dropped OpenF1 car_data packets
+    if len(t_loc) >= 5:
+        dt_loc = np.diff(t_loc)
+        ds_loc = np.sqrt(np.diff(x_loc) ** 2 + np.diff(y_loc) ** 2 + np.diff(z_loc) ** 2)
+        valid_step = dt_loc >= 0.04
+        t_mid = 0.5 * (t_loc[:-1] + t_loc[1:])
+        v_raw_loc = np.where(valid_step, ds_loc / np.maximum(dt_loc, 1e-3), np.nan)
+        v_raw_loc = pd.Series(v_raw_loc).interpolate().bfill().ffill().to_numpy(dtype=float)
+        clean_cd = (thr_raw <= 100.0) & (brk_raw <= 100.0) & np.isfinite(spd_raw) & (spd_raw > 50.0)
+        scale_kmh = 0.36
+        if int(clean_cd.sum()) >= 20:
+            v_loc_at_clean = np.interp(t_cd_raw[clean_cd], t_mid, v_raw_loc)
+            ratios = spd_raw[clean_cd] / np.maximum(v_loc_at_clean, 1e-3)
+            med_ratio = float(np.nanmedian(ratios))
+            if 0.30 <= med_ratio <= 0.44:
+                scale_kmh = med_ratio
+        v_loc_kmh = gaussian_filter1d(np.clip(v_raw_loc * scale_kmh, 35.0, 365.0), sigma=1.6)
+        v_loc_on_cd = np.interp(t_cd_raw, t_mid, v_loc_kmh)
+    else:
+        t_mid = t_cd_raw
+        v_loc_kmh = np.nan_to_num(spd_raw, nan=200.0)
+        v_loc_on_cd = v_loc_kmh.copy()
+
+    # Flag sentinel error packets (throttle/brake > 100) and frozen sensor runs diverging from GPS
+    bad_mask = (thr_raw > 100.0) | (brk_raw > 100.0) | ~np.isfinite(spd_raw)
+    n_cd = len(t_cd_raw)
+    run_start = 0
+    while run_start < n_cd:
+        run_end = run_start + 1
+        while (
+            run_end < n_cd
+            and spd_raw[run_end] == spd_raw[run_start]
+            and rpm_raw[run_end] == rpm_raw[run_start]
+            and thr_raw[run_end] == thr_raw[run_start]
+            and brk_raw[run_end] == brk_raw[run_start]
+        ):
+            run_end += 1
+        if run_end - run_start >= 8:
+            if float(np.nanmedian(np.abs(v_loc_on_cd[run_start:run_end] - spd_raw[run_start:run_end]))) > 12.0:
+                bad_mask[run_start:run_end] = True
+        run_start = run_end
+
+    spd = spd_raw.copy()
+    thr = np.clip(thr_raw, 0.0, 100.0)
+    brk = np.where(brk_raw > 0.0, 1.0, 0.0)
+    gear = gear_raw.copy()
+    rpm = rpm_raw.copy()
+
+    if np.any(bad_mask):
+        spd[bad_mask] = v_loc_on_cd[bad_mask]
+        spd = pd.Series(spd).interpolate().bfill().ffill().to_numpy(dtype=float)
+        dv_dt = np.gradient(spd / 3.6, t_cd_raw) if n_cd >= 3 else np.zeros(n_cd)
+
+        # Estimate gear ratios from valid samples for plausible RPM/gear reconstruction
+        default_ratios = {1: 108.0, 2: 87.86, 3: 76.96, 4: 64.26, 5: 54.02, 6: 46.16, 7: 40.32, 8: 35.63}
+        valid_gr = (~bad_mask) & (spd > 40.0) & (gear > 0) & (gear <= 8) & (rpm > 3000.0)
+        est_ratios = dict(default_ratios)
+        if np.any(valid_gr):
+            for gk in range(1, 9):
+                m_gk = valid_gr & (gear == gk)
+                if int(m_gk.sum()) >= 3:
+                    est_ratios[gk] = float(np.median(rpm[m_gk] / spd[m_gk]))
+
+        for idx_b in np.where(bad_mask)[0]:
+            is_brk = dv_dt[idx_b] < (-1.1 * G_ACCEL)
+            brk[idx_b] = 1.0 if is_brk else 0.0
+            thr[idx_b] = 0.0 if is_brk else (100.0 if dv_dt[idx_b] > (-0.25 * G_ACCEL) else 35.0)
+            spd_b = max(40.0, float(spd[idx_b]))
+            best_g = min(
+                range(1, 9),
+                key=lambda gk: abs(spd_b * est_ratios[gk] - 10800.0) if 5500.0 <= spd_b * est_ratios[gk] <= 12500.0 else 50000.0 + abs(spd_b * est_ratios[gk] - 10500.0),
+            )
+            gear[idx_b] = best_g
+            rpm[idx_b] = float(np.clip(spd_b * est_ratios[best_g], 5200.0, 12500.0))
+
+    # Ensure boundary points cover 0.0 and lap_time_s smoothly without flat tail/head clamping
+    if len(t_loc) >= 5:
+        if t_cd_raw[0] > 0.05:
+            t_cd_raw = np.insert(t_cd_raw, 0, 0.0)
+            spd = np.insert(spd, 0, float(np.interp(0.0, t_mid, v_loc_kmh)))
+            thr = np.insert(thr, 0, thr[0])
+            brk = np.insert(brk, 0, brk[0])
+            drs_raw = np.insert(drs_raw, 0, drs_raw[0])
+            gear = np.insert(gear, 0, gear[0])
+            rpm = np.insert(rpm, 0, rpm[0])
+        if t_cd_raw[-1] < lap_time_s - 0.05:
+            t_cd_raw = np.append(t_cd_raw, lap_time_s)
+            spd = np.append(spd, float(np.interp(lap_time_s, t_mid, v_loc_kmh)))
+            thr = np.append(thr, thr[-1])
+            brk = np.append(brk, brk[-1])
+            drs_raw = np.append(drs_raw, drs_raw[-1])
+            gear = np.append(gear, gear[-1])
+            rpm = np.append(rpm, rpm[-1])
+
+    # Interpolate everything cleanly onto exact [0.0, lap_time_s] bounds
+    t_clipped = np.clip(t_cd_raw, 0.0, lap_time_s)
+    _, uniq_idx = np.unique(t_clipped, return_index=True)
+    t_cd = t_clipped[uniq_idx]
+    spd = spd[uniq_idx]
+    thr = thr[uniq_idx]
+    brk = brk[uniq_idx]
+    drs_raw = drs_raw[uniq_idx]
+    gear = gear[uniq_idx]
+    rpm = rpm[uniq_idx]
+
+    dt = np.diff(t_cd, prepend=t_cd[0])
+    dist = np.cumsum((spd / 3.6) * np.clip(dt, 0.0, 1.5))
+    dist = np.maximum.accumulate(dist - dist[0])
+    if dist[-1] > 1000.0 and track_len > 1000.0:
+        dist = dist * (track_len / dist[-1])
+
+    x_interp = np.interp(t_cd, t_loc, x_loc)
+    y_interp = np.interp(t_cd, t_loc, y_loc)
+
+    return pd.DataFrame(
+        {
+            "t_sec": t_cd,
+            "Distance": dist,
+            "Speed": spd,
+            "Throttle": thr,
+            "Brake": brk > 0.5,
+            "BrakeNum": (brk > 0.5).astype(int),
+            "DRSNum": (drs_raw >= 10.0).astype(int),
+            "nGear": gear.astype(int),
+            "RPM": rpm,
+            "X": x_interp,
+            "Y": y_interp,
+        }
+    )
+
+
 def build_lap_payload_from_openf1(
     *,
     client: OpenF1Client,
@@ -843,49 +1027,12 @@ def build_lap_payload_from_openf1(
     if len(cd_rows) < 40 or len(loc_rows) < 40:
         raise OpenF1Error(f"Incomplete OpenF1 telemetry for {year} {track_key} {drv_code}: cd={len(cd_rows)}, loc={len(loc_rows)}")
 
-    cd = pd.DataFrame(cd_rows)
-    cd["ts"] = pd.to_datetime(cd["date"], utc=True, errors="coerce")
-    cd = cd.dropna(subset=["ts"]).sort_values("ts").reset_index(drop=True)
-    cd["t_sec"] = (cd["ts"] - t0).dt.total_seconds()
-    cd = cd[(cd["t_sec"] >= -0.3) & (cd["t_sec"] <= lap_time_s + 0.3)].reset_index(drop=True)
-    if len(cd) < 40:
-        raise OpenF1Error("Too few in-lap car_data points")
-    cd["t_sec"] = cd["t_sec"].clip(lower=0.0, upper=lap_time_s)
-    cd = cd.drop_duplicates(subset=["t_sec"]).reset_index(drop=True)
-
-    loc = pd.DataFrame(loc_rows)
-    loc["ts"] = pd.to_datetime(loc["date"], utc=True, errors="coerce")
-    loc["x"] = pd.to_numeric(loc["x"], errors="coerce")
-    loc["y"] = pd.to_numeric(loc["y"], errors="coerce")
-    loc = loc.dropna(subset=["ts", "x", "y"]).sort_values("ts").reset_index(drop=True)
-    loc["t_sec"] = (loc["ts"] - t0).dt.total_seconds()
-    loc = loc.drop_duplicates(subset=["t_sec"]).reset_index(drop=True)
-
-    t_cd = cd["t_sec"].to_numpy(dtype=float)
-    spd = pd.to_numeric(cd["speed"], errors="coerce").interpolate().bfill().ffill().to_numpy(dtype=float)
-    dt = np.diff(t_cd, prepend=t_cd[0])
-    dist = np.cumsum((spd / 3.6) * np.clip(dt, 0.0, 1.5))
-    if dist[-1] > 1000.0 and track_len > 1000.0:
-        dist = dist * (track_len / dist[-1])
-
-    x_interp = np.interp(t_cd, loc["t_sec"].to_numpy(dtype=float), loc["x"].to_numpy(dtype=float))
-    y_interp = np.interp(t_cd, loc["t_sec"].to_numpy(dtype=float), loc["y"].to_numpy(dtype=float))
-    brk_raw = pd.to_numeric(cd.get("brake", 0), errors="coerce").fillna(0.0).to_numpy(dtype=float)
-
-    tel = pd.DataFrame(
-        {
-            "t_sec": t_cd,
-            "Distance": dist,
-            "Speed": spd,
-            "Throttle": pd.to_numeric(cd.get("throttle", 0), errors="coerce").fillna(0.0).to_numpy(dtype=float),
-            "Brake": brk_raw > 0,
-            "BrakeNum": (brk_raw > 0).astype(int),
-            "DRSNum": (pd.to_numeric(cd.get("drs", 0), errors="coerce").fillna(0.0).to_numpy(dtype=float) >= 10).astype(int),
-            "nGear": pd.to_numeric(cd.get("n_gear", 1), errors="coerce").fillna(1).astype(int).to_numpy(),
-            "RPM": pd.to_numeric(cd.get("rpm", 0), errors="coerce").fillna(0.0).to_numpy(dtype=float),
-            "X": x_interp,
-            "Y": y_interp,
-        }
+    tel = build_openf1_telemetry_df(
+        cd_rows=cd_rows,
+        loc_rows=loc_rows,
+        t0=t0,
+        lap_time_s=lap_time_s,
+        track_len=track_len,
     )
 
     # Sector splits + prior OB/PB deltas from OpenF1 session laps

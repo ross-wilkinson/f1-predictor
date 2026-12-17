@@ -824,8 +824,13 @@ export function RacePredictorPage() {
             </label>
 
             <label className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
-              <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                Prediction Model (Causal Forward-Chaining)
+              <span className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
+                <span>Prediction Model (Causal Forward-Chaining)</span>
+                {!sandboxEnabled && effectiveModelKey === 'pooled_hierarchical_elasticnet' && (
+                  <span className="rounded-full bg-regime-fast-bg px-2 py-0.5 text-[9.5px] font-bold tracking-normal text-regime-fast normal-case">
+                    Recommended
+                  </span>
+                )}
               </span>
               <select
                 aria-label="Prediction Model"
@@ -1013,8 +1018,13 @@ export function RacePredictorPage() {
                   )}
                 </p>
               </div>
-              <span className="rounded-full bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-ink-secondary">
-                {sandboxEnabled ? 'Live What-If Weights' : MODEL_LABELS[effectiveModelKey]}
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-ink-secondary">
+                <span>{sandboxEnabled ? 'Live What-If Weights' : MODEL_LABELS[effectiveModelKey]}</span>
+                {!sandboxEnabled && effectiveModelKey === 'pooled_hierarchical_elasticnet' && (
+                  <span className="rounded-full bg-regime-fast-bg px-1.5 py-0.5 text-[10px] font-bold text-regime-fast">
+                    Recommended
+                  </span>
+                )}
               </span>
             </div>
 
