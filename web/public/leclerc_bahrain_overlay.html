@@ -1053,7 +1053,7 @@
               <span class="sel-lbl">Track</span>
               <span class="sel-wrap">
                 <select id="sel-track" aria-label="Circuit">
-                  <option value="Bahrain Grand Prix" selected>Bahrain</option>
+                  <option value="Bahrain" selected>Bahrain</option>
                 </select>
                 <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </span>
@@ -1185,9 +1185,9 @@
             <rect id="g-vert-dn" x="26" y="134" width="6" height="0" rx="2" fill="#d1d1d6" />
             <line x1="24" y1="134" x2="34" y2="134" stroke="rgba(245,245,247,0.9)" stroke-width="1.5" />
             <line x1="36" y1="134" x2="64" y2="134" stroke="rgba(255,255,255,0.14)" stroke-width="1" stroke-dasharray="2 3" />
-            <text id="g-vert-lbl-top" x="21" y="19" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">6</text>
+            <text id="g-vert-lbl-top" x="21" y="19" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">9</text>
             <text x="21" y="137" text-anchor="end" fill="#f5f5f7" font-size="8.5" font-weight="800">0</text>
-            <text id="g-vert-lbl-bot" x="21" y="256" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">6</text>
+            <text id="g-vert-lbl-bot" x="21" y="256" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">9</text>
 
             <!-- MAXIMIZED HERO 360° RADAR CIRCLE (cx=204, cy=134, R=120 -> y=14..254, x=84..324) -->
             <circle cx="204" cy="134" r="120" fill="rgba(0,0,0,0.48)" stroke="rgba(255,255,255,0.16)" stroke-width="1.2" />
@@ -1221,9 +1221,9 @@
             <rect id="g-horiz-neg" x="204" y="271" width="0" height="6" rx="2" fill="#d1d1d6" />
             <rect id="g-horiz-pos" x="204" y="271" width="0" height="6" rx="2" fill="#d1d1d6" />
             <line x1="204" y1="269" x2="204" y2="279" stroke="rgba(245,245,247,0.9)" stroke-width="1.5" />
-            <text id="g-horiz-lbl-l" x="84" y="290" text-anchor="start" fill="#636366" font-size="8" font-weight="700" class="tabular">6 L</text>
+            <text id="g-horiz-lbl-l" x="84" y="290" text-anchor="start" fill="#636366" font-size="8" font-weight="700" class="tabular">9 L</text>
             <text x="204" y="290" text-anchor="middle" fill="#f5f5f7" font-size="8.5" font-weight="800">0</text>
-            <text id="g-horiz-lbl-r" x="324" y="290" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">6 R</text>
+            <text id="g-horiz-lbl-r" x="324" y="290" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">9 R</text>
 
             <!-- Compact Live Long / Lat Readouts Tucked in Lower-Left Corner with Unambiguous LON/LAT Prefixes -->
             <text x="8" y="274" text-anchor="start" fill="#636366" font-size="7.5" font-weight="800" letter-spacing="0.5">LON</text>
@@ -1864,9 +1864,11 @@
     gaugeBrkFill.setAttribute("stroke-dasharray", pedArcLen.toFixed(2));
     gaugeBrkFill.setAttribute("stroke-dashoffset", pedArcLen.toFixed(2));
 
-    // 2-D 360° Driver Reaction G-Force Radar Geometry + Dynamic Track Scale
+    // 2-D 360° Driver Reaction G-Force Radar Geometry + Fixed Catalog-Wide Global G Scale
     // Inertial felt-force frame: longFelt = -ax (UP = Braking/thrown forward), latFelt = -ay (LEFT = thrown left in right turn)
-    let G_LIMIT = 6.0;
+    const DEFAULT_GLOBAL_G_LIMIT = 9.0;
+    let GLOBAL_G_LIMIT = DEFAULT_GLOBAL_G_LIMIT;
+    let G_LIMIT = GLOBAL_G_LIMIT;
     const GR_CX = 204, GR_CY = 134, GR_R = 120;
     const fmtGScale = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
     const gToRadar = (axVal, ayVal) => {
@@ -1893,25 +1895,11 @@
     const lblDriverEl = document.getElementById("lbl-driver");
 
     function updateDynamicGScale(metaA, metaB, hasGhost) {
-      let peakG = 0;
-      for (let i = 0; i < samples.length; i++) {
-        const s = samples[i];
-        const m = Math.hypot(s.ax || 0, s.ay || 0);
-        if (m > peakG) peakG = m;
-        if (Math.abs(s.ax || 0) > peakG) peakG = Math.abs(s.ax || 0);
-        if (Math.abs(s.ay || 0) > peakG) peakG = Math.abs(s.ay || 0);
-      }
-      if (hasGhost && GHOST_DATA && GHOST_DATA.samples) {
-        const gs = GHOST_DATA.samples;
-        for (let i = 0; i < gs.length; i++) {
-          const s = gs[i];
-          const m = Math.hypot(s.ax || 0, s.ay || 0);
-          if (m > peakG) peakG = m;
-          if (Math.abs(s.ax || 0) > peakG) peakG = Math.abs(s.ax || 0);
-          if (Math.abs(s.ay || 0) > peakG) peakG = Math.abs(s.ay || 0);
-        }
-      }
-      G_LIMIT = peakG > 5.8 ? Math.max(6.0, Math.ceil(peakG * 2) / 2) : 6.0;
+      const metaMaxG = Math.max(
+        Number(metaA && metaA.gLimit) || 0,
+        hasGhost && metaB ? (Number(metaB.gLimit) || 0) : 0
+      );
+      G_LIMIT = Math.max(GLOBAL_G_LIMIT, metaMaxG);
       const gStr = fmtGScale(G_LIMIT);
       if (gVertLblTopEl) gVertLblTopEl.textContent = gStr;
       if (gVertLblBotEl) gVertLblBotEl.textContent = gStr;
@@ -1920,7 +1908,7 @@
 
       const scaleHeatmapEl = (imgEl, lapMeta) => {
         if (!imgEl || !lapMeta) return;
-        const imgLim = Number(lapMeta.gLimit) || 5.5;
+        const imgLim = Number(lapMeta.gLimit) || 6.0;
         const rImg = GR_R * (imgLim / G_LIMIT);
         imgEl.setAttribute("x", (GR_CX - rImg).toFixed(1));
         imgEl.setAttribute("y", (GR_CY - rImg).toFixed(1));
@@ -2564,7 +2552,7 @@
         el("polygon", { points: brkArea, fill: "rgba(255,69,58,0.18)" }, traceSvg);
         el("polyline", { points: brkPts, fill: "none", stroke: "#ff453a", "stroke-width": 1.55 }, traceSvg);
 
-        // PANEL 3: TOTAL G (y: 148..204, dynamically scaled to G_LIMIT)
+        // PANEL 3: TOTAL G (y: 148..204, locked to catalog-wide global G_LIMIT)
         el("text", { x: 4, y: 179, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }, traceSvg).textContent = "TOTAL G";
         let lastGLabelY = 204;
         for (let gRef = 2; gRef <= G_LIMIT + 1e-6; gRef += 2) {
@@ -2573,9 +2561,11 @@
           el("text", { x: TP.l - 8, y: yRef + 3, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }, traceSvg).textContent = gRef + "g";
           lastGLabelY = yRef;
         }
-        if (Math.abs(148 - lastGLabelY) >= 9) {
+        if (Math.abs(148 - lastGLabelY) >= 4) {
           el("line", { x1: TP.l, y1: 148, x2: TW - TP.r, y2: 148, stroke: "rgba(255,255,255,0.05)", "stroke-dasharray": "3 4" }, traceSvg);
-          el("text", { x: TP.l - 8, y: 151, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }, traceSvg).textContent = `${fmtGScale(G_LIMIT)}g`;
+          if (Math.abs(148 - lastGLabelY) >= 9) {
+            el("text", { x: TP.l - 8, y: 151, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }, traceSvg).textContent = `${fmtGScale(G_LIMIT)}g`;
+          }
         }
         el("text", { x: TP.l - 8, y: 206, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }, traceSvg).textContent = "0g";
         el("line", { x1: TP.l, y1: 204, x2: TW - TP.r, y2: 204, stroke: "rgba(255,255,255,0.14)" }, traceSvg);
@@ -2713,20 +2703,31 @@
     function resolveCascadingSelection(pref) {
       if (!INDEX_LAPS.length) return null;
       const years = [...new Set(INDEX_LAPS.map((l) => l.year))];
-      const year = years.includes(Number(pref.year)) ? Number(pref.year) : years[0];
+      const year = years.includes(Number(pref.year)) ? Number(pref.year) : years[years.length - 1];
       const byYear = INDEX_LAPS.filter((l) => l.year === year);
 
-      const tracks = [...new Set(byYear.map((l) => l.track))];
-      const track = tracks.includes(pref.track) ? pref.track : tracks[0];
+      // Preserve championship calendar roundNum order within each season
+      const trackRoundMap = new Map();
+      byYear.forEach((l) => {
+        const rn = Number.isFinite(Number(l.roundNum)) ? Number(l.roundNum) : 999;
+        if (!trackRoundMap.has(l.track) || rn < trackRoundMap.get(l.track)) {
+          trackRoundMap.set(l.track, rn);
+        }
+      });
+      const tracks = [...trackRoundMap.keys()].sort((a, b) => trackRoundMap.get(a) - trackRoundMap.get(b));
+      const track = tracks.includes(pref.track) ? pref.track : tracks[tracks.length - 1];
       const byTrack = byYear.filter((l) => l.track === track);
 
       const sessions = [...new Set(byTrack.map((l) => l.session))];
-      const session = sessions.includes(pref.session)
+      const session = (pref.session && sessions.includes(pref.session))
         ? pref.session
         : (sessions.includes("Q") ? "Q" : sessions[0]);
-      const bySession = byTrack.filter((l) => l.session === session);
+      // Sort session laps by fastest lapDurationSec so drivers[0] is always Pole / fastest lap
+      const bySession = byTrack
+        .filter((l) => l.session === session)
+        .sort((a, b) => (a.lapDurationSec || 999) - (b.lapDurationSec || 999));
 
-      // Unique drivers in fastest-lap order
+      // Unique drivers in fastest-lap order (index 0 = Pole / fastest driver)
       const seenDrv = new Set();
       const drivers = [];
       bySession.forEach((l) => {
@@ -2735,11 +2736,11 @@
           drivers.push(l);
         }
       });
-      const driver = seenDrv.has(pref.driver) ? pref.driver : drivers[0].driver;
+      const driver = (pref.driver && seenDrv.has(pref.driver)) ? pref.driver : drivers[0].driver;
       const byDriver = bySession.filter((l) => l.driver === driver);
 
       const tyres = [...new Set(byDriver.map((l) => l.compound))];
-      const compound = tyres.includes(pref.compound) ? pref.compound : tyres[0];
+      const compound = (pref.compound && tyres.includes(pref.compound)) ? pref.compound : tyres[0];
       const match = byDriver.find((l) => l.compound === compound) || byDriver[0];
 
       setSelectOptions(selYear, years.map((y) => ({ value: y, label: String(y) })), year);
@@ -2792,12 +2793,13 @@
         selGhostEl.innerHTML = "";
         return;
       }
-      // Prefer same year & session rival as smart default (e.g. LEC vs VER in 2022 Bahrain Q)
+      // Prefer same year & session P2 rival as smart default (never picking same driver over P2)
       const curYr = Number(DATA.meta && DATA.meta.year);
       const curSess = String((DATA.meta && DATA.meta.session) || "Q");
+      const curDrv = String((DATA.meta && DATA.meta.driver) || "");
       const sorted = [...sameTrack].sort((a, b) => {
-        const scoreA = (a.year === curYr ? 0 : 2) + (a.session === curSess ? 0 : 1);
-        const scoreB = (b.year === curYr ? 0 : 2) + (b.session === curSess ? 0 : 1);
+        const scoreA = (a.year === curYr ? 0 : 2) + (a.session === curSess ? 0 : 1) + (a.driver === curDrv ? 0.5 : 0);
+        const scoreB = (b.year === curYr ? 0 : 2) + (b.session === curSess ? 0 : 1) + (b.driver === curDrv ? 0.5 : 0);
         return scoreA - scoreB || a.lapDurationSec - b.lapDurationSec;
       });
       const curGhostId = GHOST_DATA && GHOST_DATA.meta && GHOST_DATA.meta.lapId;
@@ -2808,8 +2810,8 @@
       if (preferredGhostId) {
         picked = sorted.find((l) => l.lapId === preferredGhostId) || null;
       }
-      // If user switched Driver A onto the current Driver B lap, swap Driver B to previous Driver A cleanly
-      if (!picked && curGhostId && curGhostId === currentLapId && prevBaselineEntry && prevBaselineEntry.lapId) {
+      // If user switched Driver A onto the current Driver B lap (within same year & track), swap Driver B cleanly
+      if (!picked && !yearOrTrackChanged && curGhostId && curGhostId === currentLapId && prevBaselineEntry && prevBaselineEntry.lapId) {
         picked = sorted.find((l) => l.lapId === prevBaselineEntry.lapId) || null;
       }
       if (!picked && !yearOrTrackChanged && curGhostId) {
@@ -2916,9 +2918,16 @@
         driver: selDriver.value,
         compound: selTyre.value,
       };
-      // When switching Track or Year, prefer Qualifying / fastest driver cleanly
+      // Switching Track or Year always resets Driver A to the Pole / fastest Q lap (and Compound)
       if (changedKey === "year" || changedKey === "track") {
-        // Keep current session/driver if available, else fall back cleanly via resolveCascadingSelection
+        pref.session = "Q";
+        pref.driver = null;
+        pref.compound = null;
+      } else if (changedKey === "session") {
+        pref.driver = null;
+        pref.compound = null;
+      } else if (changedKey === "driver") {
+        pref.compound = null;
       }
       const match = resolveCascadingSelection(pref);
       if (match) selectLapEntry(match);
@@ -2930,6 +2939,17 @@
     selDriver.addEventListener("change", () => onDropdownChange("driver"));
     selTyre.addEventListener("change", () => onDropdownChange("tyre"));
 
+    function pickDefaultLatestLap(laps) {
+      if (!laps || !laps.length) return null;
+      const maxYear = Math.max(...laps.map((l) => Number(l.year) || 0));
+      const byYear = laps.filter((l) => Number(l.year) === maxYear);
+      const maxRound = Math.max(...byYear.map((l) => Number(l.roundNum) || 0));
+      const byRound = byYear.filter((l) => (Number(l.roundNum) || 0) === maxRound);
+      const qPool = byRound.filter((l) => l.session === "Q");
+      const pool = qPool.length ? qPool : byRound;
+      return [...pool].sort((a, b) => (a.lapDurationSec || 999) - (b.lapDurationSec || 999))[0] || laps[0];
+    }
+
     async function initTelemetryIndex() {
       try {
         const resp = await fetch("./telemetry/index.json");
@@ -2937,19 +2957,58 @@
         const idx = await resp.json();
         if (!idx || !Array.isArray(idx.laps) || !idx.laps.length) return;
         INDEX_LAPS = idx.laps;
+        if (Number.isFinite(Number(idx.globalGLimit)) && Number(idx.globalGLimit) > 0) {
+          GLOBAL_G_LIMIT = Number(idx.globalGLimit);
+        }
         const requestedId = URL_PARAMS.get("lap");
+        const requestedYear = URL_PARAMS.get("year");
         const requestedTrack = URL_PARAMS.get("track");
+        const requestedDriver = URL_PARAMS.get("driver");
+        const requestedSession = URL_PARAMS.get("session");
         let target = requestedId ? INDEX_LAPS.find((l) => l.lapId === requestedId) : null;
-        if (!target && requestedTrack) {
-          target = INDEX_LAPS.find((l) => l.track.toLowerCase() === requestedTrack.toLowerCase() && l.session === "Q")
-            || INDEX_LAPS.find((l) => l.track.toLowerCase() === requestedTrack.toLowerCase());
+        if (!target && (requestedYear || requestedTrack || requestedDriver || requestedSession)) {
+          let pool = INDEX_LAPS;
+          if (requestedYear) {
+            const yrNum = Number(requestedYear);
+            const yrHits = pool.filter((l) => Number(l.year) === yrNum);
+            if (yrHits.length) pool = yrHits;
+          }
+          if (requestedTrack) {
+            const tkNorm = requestedTrack.trim().toLowerCase();
+            const tkHits = pool.filter((l) => {
+              const t = String(l.track || "").toLowerCase();
+              const cf = String(l.circuitFull || "").toLowerCase();
+              const ev = String(l.eventName || "").toLowerCase();
+              return t === tkNorm || cf.includes(tkNorm) || ev.includes(tkNorm);
+            });
+            if (tkHits.length) pool = tkHits;
+          }
+          if (requestedSession) {
+            const sNorm = requestedSession.trim().toUpperCase();
+            const sHits = pool.filter((l) => String(l.session || "").toUpperCase() === sNorm);
+            if (sHits.length) pool = sHits;
+          }
+          if (requestedDriver) {
+            const dNorm = requestedDriver.trim().toUpperCase();
+            const dHits = pool.filter((l) => String(l.driver || "").toUpperCase() === dNorm);
+            if (dHits.length) pool = dHits;
+          }
+          const bestYr = Math.max(...pool.map((l) => Number(l.year) || 0));
+          const yrPool = pool.filter((l) => Number(l.year) === bestYr);
+          const bestRnd = Math.max(...yrPool.map((l) => Number(l.roundNum) || 0));
+          const rndPool = yrPool.filter((l) => (Number(l.roundNum) || 0) === bestRnd);
+          const qPool = !requestedSession ? rndPool.filter((l) => l.session === "Q") : [];
+          const finalPool = qPool.length ? qPool : rndPool;
+          target = [...finalPool].sort((a, b) => (a.lapDurationSec || 999) - (b.lapDurationSec || 999))[0] || pool[0];
         }
         if (!target) {
-          target = INDEX_LAPS.find((l) => l.lapId === idx.defaultLapId) || INDEX_LAPS[0];
+          target = pickDefaultLatestLap(INDEX_LAPS) || INDEX_LAPS.find((l) => l.lapId === idx.defaultLapId) || INDEX_LAPS[0];
         }
         const resolved = resolveCascadingSelection(target);
         if (resolved && resolved.lapId !== (DATA.meta && DATA.meta.lapId)) {
           await selectLapEntry(resolved);
+        } else if (G_LIMIT !== GLOBAL_G_LIMIT) {
+          mountLapPayload(DATA, false);
         }
         const reqCompare = URL_PARAMS.get("compare");
         if (reqCompare && btnCompareEl) {

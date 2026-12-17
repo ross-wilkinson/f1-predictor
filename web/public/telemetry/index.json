@@ -1,5 +1,6 @@
 {
-  "defaultLapId": "2022_bahrain_Q_LEC_SOFT",
+  "defaultLapId": "2026_abu_dhabi_Q_HAD_SOFT",
+  "globalGLimit": 9.0,
   "lapCount": 371,
   "years": [
     2022,
@@ -9,24 +10,22 @@
     2026
   ],
   "tracks": [
-    "Bahrain",
-    "Jeddah",
     "Melbourne",
     "Shanghai",
     "Suzuka",
-    "Baku",
     "Miami",
-    "Imola",
+    "Montreal",
     "Monaco",
     "Barcelona",
-    "Montreal",
     "Austria",
     "Silverstone",
-    "Budapest",
     "Spa",
+    "Budapest",
     "Zandvoort",
     "Monza",
     "Madrid",
+    "Baku",
+    "Sepang",
     "Singapore",
     "Austin",
     "Mexico City",
@@ -34,7 +33,9 @@
     "Las Vegas",
     "Lusail",
     "Abu Dhabi",
-    "Sepang"
+    "Bahrain",
+    "Jeddah",
+    "Imola"
   ],
   "laps": [
     {
@@ -53,7 +54,9 @@
       "lapTime": "1:30.558",
       "lapDurationSec": 90.558,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_Q_LEC_SOFT.json"
+      "path": "laps/2022_bahrain_Q_LEC_SOFT.json",
+      "roundNum": 1,
+      "isPole": true
     },
     {
       "lapId": "2022_bahrain_Q_VER_SOFT",
@@ -71,7 +74,9 @@
       "lapTime": "1:30.681",
       "lapDurationSec": 90.681,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_Q_VER_SOFT.json"
+      "path": "laps/2022_bahrain_Q_VER_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_Q_SAI_SOFT",
@@ -89,7 +94,9 @@
       "lapTime": "1:30.687",
       "lapDurationSec": 90.687,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_Q_SAI_SOFT.json"
+      "path": "laps/2022_bahrain_Q_SAI_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_Q_PER_SOFT",
@@ -107,7 +114,9 @@
       "lapTime": "1:30.921",
       "lapDurationSec": 90.921,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_Q_PER_SOFT.json"
+      "path": "laps/2022_bahrain_Q_PER_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_Q_HAM_SOFT",
@@ -125,7 +134,9 @@
       "lapTime": "1:31.048",
       "lapDurationSec": 91.048,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_Q_HAM_SOFT.json"
+      "path": "laps/2022_bahrain_Q_HAM_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_Q_RUS_SOFT",
@@ -143,7 +154,9 @@
       "lapTime": "1:31.252",
       "lapDurationSec": 91.252,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_Q_RUS_SOFT.json"
+      "path": "laps/2022_bahrain_Q_RUS_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_Q_MAG_SOFT",
@@ -161,7 +174,9 @@
       "lapTime": "1:31.461",
       "lapDurationSec": 91.461,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_Q_MAG_SOFT.json"
+      "path": "laps/2022_bahrain_Q_MAG_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_Q_BOT_SOFT",
@@ -179,7 +194,9 @@
       "lapTime": "1:31.560",
       "lapDurationSec": 91.56,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_Q_BOT_SOFT.json"
+      "path": "laps/2022_bahrain_Q_BOT_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP3_VER_SOFT",
@@ -197,7 +214,9 @@
       "lapTime": "1:32.544",
       "lapDurationSec": 92.544,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP3_VER_SOFT.json"
+      "path": "laps/2022_bahrain_FP3_VER_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP3_LEC_SOFT",
@@ -215,7 +234,9 @@
       "lapTime": "1:32.640",
       "lapDurationSec": 92.64,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP3_LEC_SOFT.json"
+      "path": "laps/2022_bahrain_FP3_LEC_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP3_PER_SOFT",
@@ -233,7 +254,9 @@
       "lapTime": "1:32.791",
       "lapDurationSec": 92.791,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP3_PER_SOFT.json"
+      "path": "laps/2022_bahrain_FP3_PER_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP3_RUS_SOFT",
@@ -251,7 +274,9 @@
       "lapTime": "1:32.935",
       "lapDurationSec": 92.935,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP3_RUS_SOFT.json"
+      "path": "laps/2022_bahrain_FP3_RUS_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP2_VER_SOFT",
@@ -269,7 +294,9 @@
       "lapTime": "1:31.936",
       "lapDurationSec": 91.936,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP2_VER_SOFT.json"
+      "path": "laps/2022_bahrain_FP2_VER_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP2_LEC_SOFT",
@@ -287,7 +314,9 @@
       "lapTime": "1:32.023",
       "lapDurationSec": 92.023,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP2_LEC_SOFT.json"
+      "path": "laps/2022_bahrain_FP2_LEC_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP2_SAI_SOFT",
@@ -305,7 +334,9 @@
       "lapTime": "1:32.520",
       "lapDurationSec": 92.52,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP2_SAI_SOFT.json"
+      "path": "laps/2022_bahrain_FP2_SAI_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP2_RUS_SOFT",
@@ -323,7 +354,9 @@
       "lapTime": "1:32.529",
       "lapDurationSec": 92.529,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP2_RUS_SOFT.json"
+      "path": "laps/2022_bahrain_FP2_RUS_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP2_ALO_SOFT",
@@ -341,7 +374,9 @@
       "lapTime": "1:32.877",
       "lapDurationSec": 92.877,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP2_ALO_SOFT.json"
+      "path": "laps/2022_bahrain_FP2_ALO_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP2_LEC_MEDIUM",
@@ -359,7 +394,9 @@
       "lapTime": "1:33.121",
       "lapDurationSec": 93.121,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP2_LEC_MEDIUM.json"
+      "path": "laps/2022_bahrain_FP2_LEC_MEDIUM.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP2_VER_MEDIUM",
@@ -377,7 +414,9 @@
       "lapTime": "1:33.621",
       "lapDurationSec": 93.621,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP2_VER_MEDIUM.json"
+      "path": "laps/2022_bahrain_FP2_VER_MEDIUM.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP2_SAI_MEDIUM",
@@ -395,7 +434,9 @@
       "lapTime": "1:33.837",
       "lapDurationSec": 93.837,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP2_SAI_MEDIUM.json"
+      "path": "laps/2022_bahrain_FP2_SAI_MEDIUM.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP2_ALO_MEDIUM",
@@ -413,7 +454,9 @@
       "lapTime": "1:34.372",
       "lapDurationSec": 94.372,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP2_ALO_MEDIUM.json"
+      "path": "laps/2022_bahrain_FP2_ALO_MEDIUM.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP2_RUS_MEDIUM",
@@ -431,7 +474,9 @@
       "lapTime": "1:34.860",
       "lapDurationSec": 94.86,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP2_RUS_MEDIUM.json"
+      "path": "laps/2022_bahrain_FP2_RUS_MEDIUM.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP1_GAS_SOFT",
@@ -449,7 +494,9 @@
       "lapTime": "1:34.193",
       "lapDurationSec": 94.193,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP1_GAS_SOFT.json"
+      "path": "laps/2022_bahrain_FP1_GAS_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP1_LEC_MEDIUM",
@@ -467,7 +514,9 @@
       "lapTime": "1:34.557",
       "lapDurationSec": 94.557,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP1_LEC_MEDIUM.json"
+      "path": "laps/2022_bahrain_FP1_LEC_MEDIUM.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP1_SAI_MEDIUM",
@@ -485,7 +534,9 @@
       "lapTime": "1:34.611",
       "lapDurationSec": 94.611,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP1_SAI_MEDIUM.json"
+      "path": "laps/2022_bahrain_FP1_SAI_MEDIUM.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP1_RUS_SOFT",
@@ -503,7 +554,9 @@
       "lapTime": "1:34.629",
       "lapDurationSec": 94.629,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP1_RUS_SOFT.json"
+      "path": "laps/2022_bahrain_FP1_RUS_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP1_LEC_HARD",
@@ -521,7 +574,9 @@
       "lapTime": "1:36.157",
       "lapDurationSec": 96.157,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP1_LEC_HARD.json"
+      "path": "laps/2022_bahrain_FP1_LEC_HARD.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP1_SAI_HARD",
@@ -539,7 +594,9 @@
       "lapTime": "1:36.319",
       "lapDurationSec": 96.319,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP1_SAI_HARD.json"
+      "path": "laps/2022_bahrain_FP1_SAI_HARD.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP1_RUS_MEDIUM",
@@ -557,7 +614,9 @@
       "lapTime": "1:36.487",
       "lapDurationSec": 96.487,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP1_RUS_MEDIUM.json"
+      "path": "laps/2022_bahrain_FP1_RUS_MEDIUM.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_bahrain_FP1_GAS_HARD",
@@ -575,7 +634,9 @@
       "lapTime": "1:36.621",
       "lapDurationSec": 96.621,
       "dataSource": "FastF1",
-      "path": "laps/2022_bahrain_FP1_GAS_HARD.json"
+      "path": "laps/2022_bahrain_FP1_GAS_HARD.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP3_PER_SOFT",
@@ -593,7 +654,9 @@
       "lapTime": "1:12.476",
       "lapDurationSec": 72.476,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP3_PER_SOFT.json"
+      "path": "laps/2022_monaco_FP3_PER_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP3_LEC_SOFT",
@@ -611,7 +674,9 @@
       "lapTime": "1:12.517",
       "lapDurationSec": 72.517,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP3_LEC_SOFT.json"
+      "path": "laps/2022_monaco_FP3_LEC_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP3_SAI_SOFT",
@@ -629,7 +694,9 @@
       "lapTime": "1:12.846",
       "lapDurationSec": 72.846,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP3_SAI_SOFT.json"
+      "path": "laps/2022_monaco_FP3_SAI_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP3_VER_SOFT",
@@ -647,7 +714,9 @@
       "lapTime": "1:12.881",
       "lapDurationSec": 72.881,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP3_VER_SOFT.json"
+      "path": "laps/2022_monaco_FP3_VER_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP3_GAS_SOFT",
@@ -665,7 +734,9 @@
       "lapTime": "1:13.210",
       "lapDurationSec": 73.21,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP3_GAS_SOFT.json"
+      "path": "laps/2022_monaco_FP3_GAS_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP2_LEC_SOFT",
@@ -683,7 +754,9 @@
       "lapTime": "1:12.656",
       "lapDurationSec": 72.656,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP2_LEC_SOFT.json"
+      "path": "laps/2022_monaco_FP2_LEC_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP2_SAI_SOFT",
@@ -701,7 +774,9 @@
       "lapTime": "1:12.700",
       "lapDurationSec": 72.7,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP2_SAI_SOFT.json"
+      "path": "laps/2022_monaco_FP2_SAI_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP2_PER_SOFT",
@@ -719,7 +794,9 @@
       "lapTime": "1:13.035",
       "lapDurationSec": 73.035,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP2_PER_SOFT.json"
+      "path": "laps/2022_monaco_FP2_PER_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP2_VER_SOFT",
@@ -737,7 +814,9 @@
       "lapTime": "1:13.103",
       "lapDurationSec": 73.103,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP2_VER_SOFT.json"
+      "path": "laps/2022_monaco_FP2_VER_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP2_PER_MEDIUM",
@@ -755,7 +834,9 @@
       "lapTime": "1:14.001",
       "lapDurationSec": 74.001,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP2_PER_MEDIUM.json"
+      "path": "laps/2022_monaco_FP2_PER_MEDIUM.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP2_VER_MEDIUM",
@@ -773,7 +854,9 @@
       "lapTime": "1:14.255",
       "lapDurationSec": 74.255,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP2_VER_MEDIUM.json"
+      "path": "laps/2022_monaco_FP2_VER_MEDIUM.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP2_LEC_HARD",
@@ -791,7 +874,9 @@
       "lapTime": "1:14.255",
       "lapDurationSec": 74.255,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP2_LEC_HARD.json"
+      "path": "laps/2022_monaco_FP2_LEC_HARD.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_monaco_FP2_SAI_HARD",
@@ -809,241 +894,9 @@
       "lapTime": "1:14.274",
       "lapDurationSec": 74.274,
       "dataSource": "FastF1",
-      "path": "laps/2022_monaco_FP2_SAI_HARD.json"
-    },
-    {
-      "lapId": "2022_austria_S_LEC_MEDIUM",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "S",
-      "sessionLabel": "Sprint",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#ed1c24",
-      "compound": "MEDIUM",
-      "lapTime": "1:08.321",
-      "lapDurationSec": 68.321,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_S_LEC_MEDIUM.json"
-    },
-    {
-      "lapId": "2022_austria_S_SAI_MEDIUM",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "S",
-      "sessionLabel": "Sprint",
-      "driver": "SAI",
-      "driverFull": "Carlos Sainz",
-      "team": "Ferrari",
-      "teamColor": "#ed1c24",
-      "compound": "MEDIUM",
-      "lapTime": "1:08.409",
-      "lapDurationSec": 68.409,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_S_SAI_MEDIUM.json"
-    },
-    {
-      "lapId": "2022_austria_S_VER_MEDIUM",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "S",
-      "sessionLabel": "Sprint",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#1e5bc6",
-      "compound": "MEDIUM",
-      "lapTime": "1:08.455",
-      "lapDurationSec": 68.455,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_S_VER_MEDIUM.json"
-    },
-    {
-      "lapId": "2022_austria_S_RUS_MEDIUM",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "S",
-      "sessionLabel": "Sprint",
-      "driver": "RUS",
-      "driverFull": "George Russell",
-      "team": "Mercedes",
-      "teamColor": "#6cd3bf",
-      "compound": "MEDIUM",
-      "lapTime": "1:08.979",
-      "lapDurationSec": 68.979,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_S_RUS_MEDIUM.json"
-    },
-    {
-      "lapId": "2022_austria_S_PER_MEDIUM",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "S",
-      "sessionLabel": "Sprint",
-      "driver": "PER",
-      "driverFull": "Sergio Perez",
-      "team": "Red Bull Racing",
-      "teamColor": "#1e5bc6",
-      "compound": "MEDIUM",
-      "lapTime": "1:09.085",
-      "lapDurationSec": 69.085,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_S_PER_MEDIUM.json"
-    },
-    {
-      "lapId": "2022_austria_FP1_VER_SOFT",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "FP1",
-      "sessionLabel": "Practice 1",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#1e5bc6",
-      "compound": "SOFT",
-      "lapTime": "1:06.302",
-      "lapDurationSec": 66.302,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_FP1_VER_SOFT.json"
-    },
-    {
-      "lapId": "2022_austria_FP1_LEC_SOFT",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "FP1",
-      "sessionLabel": "Practice 1",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#ed1c24",
-      "compound": "SOFT",
-      "lapTime": "1:06.557",
-      "lapDurationSec": 66.557,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_FP1_LEC_SOFT.json"
-    },
-    {
-      "lapId": "2022_austria_FP1_RUS_SOFT",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "FP1",
-      "sessionLabel": "Practice 1",
-      "driver": "RUS",
-      "driverFull": "George Russell",
-      "team": "Mercedes",
-      "teamColor": "#6cd3bf",
-      "compound": "SOFT",
-      "lapTime": "1:06.702",
-      "lapDurationSec": 66.702,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_FP1_RUS_SOFT.json"
-    },
-    {
-      "lapId": "2022_austria_FP1_PER_SOFT",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "FP1",
-      "sessionLabel": "Practice 1",
-      "driver": "PER",
-      "driverFull": "Sergio Perez",
-      "team": "Red Bull Racing",
-      "teamColor": "#1e5bc6",
-      "compound": "SOFT",
-      "lapTime": "1:06.839",
-      "lapDurationSec": 66.839,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_FP1_PER_SOFT.json"
-    },
-    {
-      "lapId": "2022_austria_FP1_VER_MEDIUM",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "FP1",
-      "sessionLabel": "Practice 1",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#1e5bc6",
-      "compound": "MEDIUM",
-      "lapTime": "1:07.496",
-      "lapDurationSec": 67.496,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_FP1_VER_MEDIUM.json"
-    },
-    {
-      "lapId": "2022_austria_FP1_RUS_MEDIUM",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "FP1",
-      "sessionLabel": "Practice 1",
-      "driver": "RUS",
-      "driverFull": "George Russell",
-      "team": "Mercedes",
-      "teamColor": "#6cd3bf",
-      "compound": "MEDIUM",
-      "lapTime": "1:07.852",
-      "lapDurationSec": 67.852,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_FP1_RUS_MEDIUM.json"
-    },
-    {
-      "lapId": "2022_austria_FP1_LEC_MEDIUM",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "FP1",
-      "sessionLabel": "Practice 1",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#ed1c24",
-      "compound": "MEDIUM",
-      "lapTime": "1:08.064",
-      "lapDurationSec": 68.064,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_FP1_LEC_MEDIUM.json"
-    },
-    {
-      "lapId": "2022_austria_FP1_PER_MEDIUM",
-      "year": 2022,
-      "track": "Austria",
-      "eventName": "Austrian Grand Prix",
-      "circuitFull": "Red Bull Ring",
-      "session": "FP1",
-      "sessionLabel": "Practice 1",
-      "driver": "PER",
-      "driverFull": "Sergio Perez",
-      "team": "Red Bull Racing",
-      "teamColor": "#1e5bc6",
-      "compound": "MEDIUM",
-      "lapTime": "1:08.274",
-      "lapDurationSec": 68.274,
-      "dataSource": "FastF1",
-      "path": "laps/2022_austria_FP1_PER_MEDIUM.json"
+      "path": "laps/2022_monaco_FP2_SAI_HARD.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP3_VER_SOFT",
@@ -1061,7 +914,9 @@
       "lapTime": "1:27.901",
       "lapDurationSec": 87.901,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP3_VER_SOFT.json"
+      "path": "laps/2022_silverstone_FP3_VER_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP3_PER_SOFT",
@@ -1079,7 +934,9 @@
       "lapTime": "1:28.311",
       "lapDurationSec": 88.311,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP3_PER_SOFT.json"
+      "path": "laps/2022_silverstone_FP3_PER_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP3_LEC_SOFT",
@@ -1097,7 +954,9 @@
       "lapTime": "1:28.348",
       "lapDurationSec": 88.348,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP3_LEC_SOFT.json"
+      "path": "laps/2022_silverstone_FP3_LEC_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP3_RUS_SOFT",
@@ -1115,7 +974,9 @@
       "lapTime": "1:28.426",
       "lapDurationSec": 88.426,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP3_RUS_SOFT.json"
+      "path": "laps/2022_silverstone_FP3_RUS_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP3_HAM_SOFT",
@@ -1133,7 +994,9 @@
       "lapTime": "1:28.488",
       "lapDurationSec": 88.488,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP3_HAM_SOFT.json"
+      "path": "laps/2022_silverstone_FP3_HAM_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP2_SAI_SOFT",
@@ -1151,7 +1014,9 @@
       "lapTime": "1:28.942",
       "lapDurationSec": 88.942,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP2_SAI_SOFT.json"
+      "path": "laps/2022_silverstone_FP2_SAI_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP2_HAM_SOFT",
@@ -1169,7 +1034,9 @@
       "lapTime": "1:29.105",
       "lapDurationSec": 89.105,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP2_HAM_SOFT.json"
+      "path": "laps/2022_silverstone_FP2_HAM_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP2_NOR_SOFT",
@@ -1187,7 +1054,9 @@
       "lapTime": "1:29.118",
       "lapDurationSec": 89.118,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP2_NOR_SOFT.json"
+      "path": "laps/2022_silverstone_FP2_NOR_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP2_VER_SOFT",
@@ -1205,7 +1074,9 @@
       "lapTime": "1:29.149",
       "lapDurationSec": 89.149,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP2_VER_SOFT.json"
+      "path": "laps/2022_silverstone_FP2_VER_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP2_SAI_MEDIUM",
@@ -1223,7 +1094,9 @@
       "lapTime": "1:29.543",
       "lapDurationSec": 89.543,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP2_SAI_MEDIUM.json"
+      "path": "laps/2022_silverstone_FP2_SAI_MEDIUM.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP2_VER_MEDIUM",
@@ -1241,7 +1114,9 @@
       "lapTime": "1:29.885",
       "lapDurationSec": 89.885,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP2_VER_MEDIUM.json"
+      "path": "laps/2022_silverstone_FP2_VER_MEDIUM.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP2_HAM_MEDIUM",
@@ -1259,7 +1134,9 @@
       "lapTime": "1:30.416",
       "lapDurationSec": 90.416,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP2_HAM_MEDIUM.json"
+      "path": "laps/2022_silverstone_FP2_HAM_MEDIUM.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2022_silverstone_FP2_NOR_HARD",
@@ -1277,7 +1154,269 @@
       "lapTime": "1:31.325",
       "lapDurationSec": 91.325,
       "dataSource": "FastF1",
-      "path": "laps/2022_silverstone_FP2_NOR_HARD.json"
+      "path": "laps/2022_silverstone_FP2_NOR_HARD.json",
+      "roundNum": 3,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_S_LEC_MEDIUM",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "S",
+      "sessionLabel": "Sprint",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#ed1c24",
+      "compound": "MEDIUM",
+      "lapTime": "1:08.321",
+      "lapDurationSec": 68.321,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_S_LEC_MEDIUM.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_S_SAI_MEDIUM",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "S",
+      "sessionLabel": "Sprint",
+      "driver": "SAI",
+      "driverFull": "Carlos Sainz",
+      "team": "Ferrari",
+      "teamColor": "#ed1c24",
+      "compound": "MEDIUM",
+      "lapTime": "1:08.409",
+      "lapDurationSec": 68.409,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_S_SAI_MEDIUM.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_S_VER_MEDIUM",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "S",
+      "sessionLabel": "Sprint",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#1e5bc6",
+      "compound": "MEDIUM",
+      "lapTime": "1:08.455",
+      "lapDurationSec": 68.455,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_S_VER_MEDIUM.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_S_RUS_MEDIUM",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "S",
+      "sessionLabel": "Sprint",
+      "driver": "RUS",
+      "driverFull": "George Russell",
+      "team": "Mercedes",
+      "teamColor": "#6cd3bf",
+      "compound": "MEDIUM",
+      "lapTime": "1:08.979",
+      "lapDurationSec": 68.979,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_S_RUS_MEDIUM.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_S_PER_MEDIUM",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "S",
+      "sessionLabel": "Sprint",
+      "driver": "PER",
+      "driverFull": "Sergio Perez",
+      "team": "Red Bull Racing",
+      "teamColor": "#1e5bc6",
+      "compound": "MEDIUM",
+      "lapTime": "1:09.085",
+      "lapDurationSec": 69.085,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_S_PER_MEDIUM.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_FP1_VER_SOFT",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "FP1",
+      "sessionLabel": "Practice 1",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#1e5bc6",
+      "compound": "SOFT",
+      "lapTime": "1:06.302",
+      "lapDurationSec": 66.302,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_FP1_VER_SOFT.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_FP1_LEC_SOFT",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "FP1",
+      "sessionLabel": "Practice 1",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#ed1c24",
+      "compound": "SOFT",
+      "lapTime": "1:06.557",
+      "lapDurationSec": 66.557,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_FP1_LEC_SOFT.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_FP1_RUS_SOFT",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "FP1",
+      "sessionLabel": "Practice 1",
+      "driver": "RUS",
+      "driverFull": "George Russell",
+      "team": "Mercedes",
+      "teamColor": "#6cd3bf",
+      "compound": "SOFT",
+      "lapTime": "1:06.702",
+      "lapDurationSec": 66.702,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_FP1_RUS_SOFT.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_FP1_PER_SOFT",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "FP1",
+      "sessionLabel": "Practice 1",
+      "driver": "PER",
+      "driverFull": "Sergio Perez",
+      "team": "Red Bull Racing",
+      "teamColor": "#1e5bc6",
+      "compound": "SOFT",
+      "lapTime": "1:06.839",
+      "lapDurationSec": 66.839,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_FP1_PER_SOFT.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_FP1_VER_MEDIUM",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "FP1",
+      "sessionLabel": "Practice 1",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#1e5bc6",
+      "compound": "MEDIUM",
+      "lapTime": "1:07.496",
+      "lapDurationSec": 67.496,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_FP1_VER_MEDIUM.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_FP1_RUS_MEDIUM",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "FP1",
+      "sessionLabel": "Practice 1",
+      "driver": "RUS",
+      "driverFull": "George Russell",
+      "team": "Mercedes",
+      "teamColor": "#6cd3bf",
+      "compound": "MEDIUM",
+      "lapTime": "1:07.852",
+      "lapDurationSec": 67.852,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_FP1_RUS_MEDIUM.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_FP1_LEC_MEDIUM",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "FP1",
+      "sessionLabel": "Practice 1",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#ed1c24",
+      "compound": "MEDIUM",
+      "lapTime": "1:08.064",
+      "lapDurationSec": 68.064,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_FP1_LEC_MEDIUM.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2022_austria_FP1_PER_MEDIUM",
+      "year": 2022,
+      "track": "Austria",
+      "eventName": "Austrian Grand Prix",
+      "circuitFull": "Red Bull Ring",
+      "session": "FP1",
+      "sessionLabel": "Practice 1",
+      "driver": "PER",
+      "driverFull": "Sergio Perez",
+      "team": "Red Bull Racing",
+      "teamColor": "#1e5bc6",
+      "compound": "MEDIUM",
+      "lapTime": "1:08.274",
+      "lapDurationSec": 68.274,
+      "dataSource": "FastF1",
+      "path": "laps/2022_austria_FP1_PER_MEDIUM.json",
+      "roundNum": 4,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP3_VER_SOFT",
@@ -1295,7 +1434,9 @@
       "lapTime": "1:21.252",
       "lapDurationSec": 81.252,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP3_VER_SOFT.json"
+      "path": "laps/2022_monza_FP3_VER_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP3_LEC_SOFT",
@@ -1313,7 +1454,9 @@
       "lapTime": "1:21.599",
       "lapDurationSec": 81.599,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP3_LEC_SOFT.json"
+      "path": "laps/2022_monza_FP3_LEC_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP3_PER_SOFT",
@@ -1331,7 +1474,9 @@
       "lapTime": "1:21.848",
       "lapDurationSec": 81.848,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP3_PER_SOFT.json"
+      "path": "laps/2022_monza_FP3_PER_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP3_VER_MEDIUM",
@@ -1349,7 +1494,9 @@
       "lapTime": "1:21.872",
       "lapDurationSec": 81.872,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP3_VER_MEDIUM.json"
+      "path": "laps/2022_monza_FP3_VER_MEDIUM.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP3_SAI_SOFT",
@@ -1367,7 +1514,9 @@
       "lapTime": "1:21.897",
       "lapDurationSec": 81.897,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP3_SAI_SOFT.json"
+      "path": "laps/2022_monza_FP3_SAI_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP3_LEC_MEDIUM",
@@ -1385,7 +1534,9 @@
       "lapTime": "1:21.944",
       "lapDurationSec": 81.944,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP3_LEC_MEDIUM.json"
+      "path": "laps/2022_monza_FP3_LEC_MEDIUM.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP3_PER_MEDIUM",
@@ -1403,7 +1554,9 @@
       "lapTime": "1:22.148",
       "lapDurationSec": 82.148,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP3_PER_MEDIUM.json"
+      "path": "laps/2022_monza_FP3_PER_MEDIUM.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP3_ALO_SOFT",
@@ -1421,7 +1574,9 @@
       "lapTime": "1:22.306",
       "lapDurationSec": 82.306,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP3_ALO_SOFT.json"
+      "path": "laps/2022_monza_FP3_ALO_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP3_SAI_MEDIUM",
@@ -1439,7 +1594,9 @@
       "lapTime": "1:22.653",
       "lapDurationSec": 82.653,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP3_SAI_MEDIUM.json"
+      "path": "laps/2022_monza_FP3_SAI_MEDIUM.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP3_ALO_MEDIUM",
@@ -1457,7 +1614,9 @@
       "lapTime": "1:23.196",
       "lapDurationSec": 83.196,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP3_ALO_MEDIUM.json"
+      "path": "laps/2022_monza_FP3_ALO_MEDIUM.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP2_SAI_SOFT",
@@ -1475,7 +1634,9 @@
       "lapTime": "1:21.664",
       "lapDurationSec": 81.664,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP2_SAI_SOFT.json"
+      "path": "laps/2022_monza_FP2_SAI_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP2_VER_SOFT",
@@ -1493,7 +1654,9 @@
       "lapTime": "1:21.807",
       "lapDurationSec": 81.807,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP2_VER_SOFT.json"
+      "path": "laps/2022_monza_FP2_VER_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP2_LEC_SOFT",
@@ -1511,7 +1674,9 @@
       "lapTime": "1:21.857",
       "lapDurationSec": 81.857,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP2_LEC_SOFT.json"
+      "path": "laps/2022_monza_FP2_LEC_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP2_VER_MEDIUM",
@@ -1529,7 +1694,9 @@
       "lapTime": "1:22.303",
       "lapDurationSec": 82.303,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP2_VER_MEDIUM.json"
+      "path": "laps/2022_monza_FP2_VER_MEDIUM.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP2_LEC_MEDIUM",
@@ -1547,7 +1714,9 @@
       "lapTime": "1:22.307",
       "lapDurationSec": 82.307,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP2_LEC_MEDIUM.json"
+      "path": "laps/2022_monza_FP2_LEC_MEDIUM.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP2_NOR_SOFT",
@@ -1565,7 +1734,9 @@
       "lapTime": "1:22.338",
       "lapDurationSec": 82.338,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP2_NOR_SOFT.json"
+      "path": "laps/2022_monza_FP2_NOR_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP2_SAI_MEDIUM",
@@ -1583,7 +1754,9 @@
       "lapTime": "1:22.483",
       "lapDurationSec": 82.483,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP2_SAI_MEDIUM.json"
+      "path": "laps/2022_monza_FP2_SAI_MEDIUM.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2022_monza_FP2_NOR_MEDIUM",
@@ -1601,7 +1774,9 @@
       "lapTime": "1:23.689",
       "lapDurationSec": 83.689,
       "dataSource": "FastF1",
-      "path": "laps/2022_monza_FP2_NOR_MEDIUM.json"
+      "path": "laps/2022_monza_FP2_NOR_MEDIUM.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2023_bahrain_Q_VER_SOFT",
@@ -1619,7 +1794,9 @@
       "lapTime": "1:29.708",
       "lapDurationSec": 89.708,
       "dataSource": "OpenF1",
-      "path": "laps/2023_bahrain_Q_VER_SOFT.json"
+      "path": "laps/2023_bahrain_Q_VER_SOFT.json",
+      "roundNum": 1,
+      "isPole": true
     },
     {
       "lapId": "2023_bahrain_Q_PER_SOFT",
@@ -1637,7 +1814,9 @@
       "lapTime": "1:29.846",
       "lapDurationSec": 89.846,
       "dataSource": "OpenF1",
-      "path": "laps/2023_bahrain_Q_PER_SOFT.json"
+      "path": "laps/2023_bahrain_Q_PER_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2023_bahrain_Q_LEC_SOFT",
@@ -1655,7 +1834,9 @@
       "lapTime": "1:30.000",
       "lapDurationSec": 90.0,
       "dataSource": "OpenF1",
-      "path": "laps/2023_bahrain_Q_LEC_SOFT.json"
+      "path": "laps/2023_bahrain_Q_LEC_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2023_bahrain_Q_SAI_SOFT",
@@ -1673,7 +1854,9 @@
       "lapTime": "1:30.154",
       "lapDurationSec": 90.154,
       "dataSource": "OpenF1",
-      "path": "laps/2023_bahrain_Q_SAI_SOFT.json"
+      "path": "laps/2023_bahrain_Q_SAI_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2023_bahrain_Q_ALO_SOFT",
@@ -1691,7 +1874,9 @@
       "lapTime": "1:30.336",
       "lapDurationSec": 90.336,
       "dataSource": "OpenF1",
-      "path": "laps/2023_bahrain_Q_ALO_SOFT.json"
+      "path": "laps/2023_bahrain_Q_ALO_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2023_jeddah_Q_PER_SOFT",
@@ -1709,7 +1894,9 @@
       "lapTime": "1:28.265",
       "lapDurationSec": 88.265,
       "dataSource": "OpenF1",
-      "path": "laps/2023_jeddah_Q_PER_SOFT.json"
+      "path": "laps/2023_jeddah_Q_PER_SOFT.json",
+      "roundNum": 2,
+      "isPole": true
     },
     {
       "lapId": "2023_jeddah_Q_LEC_SOFT",
@@ -1727,7 +1914,9 @@
       "lapTime": "1:28.420",
       "lapDurationSec": 88.42,
       "dataSource": "OpenF1",
-      "path": "laps/2023_jeddah_Q_LEC_SOFT.json"
+      "path": "laps/2023_jeddah_Q_LEC_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2023_jeddah_Q_ALO_SOFT",
@@ -1745,7 +1934,9 @@
       "lapTime": "1:28.730",
       "lapDurationSec": 88.73,
       "dataSource": "OpenF1",
-      "path": "laps/2023_jeddah_Q_ALO_SOFT.json"
+      "path": "laps/2023_jeddah_Q_ALO_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2023_melbourne_Q_VER_SOFT",
@@ -1763,7 +1954,9 @@
       "lapTime": "1:16.732",
       "lapDurationSec": 76.732,
       "dataSource": "OpenF1",
-      "path": "laps/2023_melbourne_Q_VER_SOFT.json"
+      "path": "laps/2023_melbourne_Q_VER_SOFT.json",
+      "roundNum": 3,
+      "isPole": true
     },
     {
       "lapId": "2023_melbourne_Q_RUS_SOFT",
@@ -1781,7 +1974,9 @@
       "lapTime": "1:16.968",
       "lapDurationSec": 76.968,
       "dataSource": "OpenF1",
-      "path": "laps/2023_melbourne_Q_RUS_SOFT.json"
+      "path": "laps/2023_melbourne_Q_RUS_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2023_melbourne_Q_HAM_SOFT",
@@ -1799,61 +1994,9 @@
       "lapTime": "1:17.104",
       "lapDurationSec": 77.104,
       "dataSource": "OpenF1",
-      "path": "laps/2023_melbourne_Q_HAM_SOFT.json"
-    },
-    {
-      "lapId": "2023_suzuka_Q_VER_SOFT",
-      "year": 2023,
-      "track": "Suzuka",
-      "eventName": "Japanese Grand Prix",
-      "circuitFull": "Suzuka International Racing Course",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#3671c6",
-      "compound": "SOFT",
-      "lapTime": "1:28.877",
-      "lapDurationSec": 88.877,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_suzuka_Q_VER_SOFT.json"
-    },
-    {
-      "lapId": "2023_suzuka_Q_PIA_SOFT",
-      "year": 2023,
-      "track": "Suzuka",
-      "eventName": "Japanese Grand Prix",
-      "circuitFull": "Suzuka International Racing Course",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "PIA",
-      "driverFull": "Oscar Piastri",
-      "team": "McLaren",
-      "teamColor": "#f58020",
-      "compound": "SOFT",
-      "lapTime": "1:29.458",
-      "lapDurationSec": 89.458,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_suzuka_Q_PIA_SOFT.json"
-    },
-    {
-      "lapId": "2023_suzuka_Q_NOR_SOFT",
-      "year": 2023,
-      "track": "Suzuka",
-      "eventName": "Japanese Grand Prix",
-      "circuitFull": "Suzuka International Racing Course",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "NOR",
-      "driverFull": "Lando Norris",
-      "team": "McLaren",
-      "teamColor": "#f58020",
-      "compound": "SOFT",
-      "lapTime": "1:29.493",
-      "lapDurationSec": 89.493,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_suzuka_Q_NOR_SOFT.json"
+      "path": "laps/2023_melbourne_Q_HAM_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2023_baku_Q_LEC_SOFT",
@@ -1871,7 +2014,9 @@
       "lapTime": "1:40.203",
       "lapDurationSec": 100.203,
       "dataSource": "OpenF1",
-      "path": "laps/2023_baku_Q_LEC_SOFT.json"
+      "path": "laps/2023_baku_Q_LEC_SOFT.json",
+      "roundNum": 4,
+      "isPole": true
     },
     {
       "lapId": "2023_baku_Q_VER_SOFT",
@@ -1889,7 +2034,9 @@
       "lapTime": "1:40.391",
       "lapDurationSec": 100.391,
       "dataSource": "OpenF1",
-      "path": "laps/2023_baku_Q_VER_SOFT.json"
+      "path": "laps/2023_baku_Q_VER_SOFT.json",
+      "roundNum": 4,
+      "isPole": false
     },
     {
       "lapId": "2023_baku_Q_PER_SOFT",
@@ -1907,7 +2054,9 @@
       "lapTime": "1:40.495",
       "lapDurationSec": 100.495,
       "dataSource": "OpenF1",
-      "path": "laps/2023_baku_Q_PER_SOFT.json"
+      "path": "laps/2023_baku_Q_PER_SOFT.json",
+      "roundNum": 4,
+      "isPole": false
     },
     {
       "lapId": "2023_miami_Q_PER_SOFT",
@@ -1925,7 +2074,9 @@
       "lapTime": "1:26.841",
       "lapDurationSec": 86.841,
       "dataSource": "OpenF1",
-      "path": "laps/2023_miami_Q_PER_SOFT.json"
+      "path": "laps/2023_miami_Q_PER_SOFT.json",
+      "roundNum": 5,
+      "isPole": true
     },
     {
       "lapId": "2023_miami_Q_ALO_SOFT",
@@ -1943,7 +2094,9 @@
       "lapTime": "1:27.097",
       "lapDurationSec": 87.097,
       "dataSource": "OpenF1",
-      "path": "laps/2023_miami_Q_ALO_SOFT.json"
+      "path": "laps/2023_miami_Q_ALO_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2023_miami_Q_SAI_SOFT",
@@ -1961,7 +2114,9 @@
       "lapTime": "1:27.148",
       "lapDurationSec": 87.148,
       "dataSource": "OpenF1",
-      "path": "laps/2023_miami_Q_SAI_SOFT.json"
+      "path": "laps/2023_miami_Q_SAI_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2023_monaco_Q_VER_SOFT",
@@ -1979,7 +2134,9 @@
       "lapTime": "1:11.365",
       "lapDurationSec": 71.365,
       "dataSource": "OpenF1",
-      "path": "laps/2023_monaco_Q_VER_SOFT.json"
+      "path": "laps/2023_monaco_Q_VER_SOFT.json",
+      "roundNum": 6,
+      "isPole": true
     },
     {
       "lapId": "2023_monaco_Q_ALO_SOFT",
@@ -1997,7 +2154,9 @@
       "lapTime": "1:11.449",
       "lapDurationSec": 71.449,
       "dataSource": "OpenF1",
-      "path": "laps/2023_monaco_Q_ALO_SOFT.json"
+      "path": "laps/2023_monaco_Q_ALO_SOFT.json",
+      "roundNum": 6,
+      "isPole": false
     },
     {
       "lapId": "2023_monaco_Q_LEC_SOFT",
@@ -2015,7 +2174,9 @@
       "lapTime": "1:11.471",
       "lapDurationSec": 71.471,
       "dataSource": "OpenF1",
-      "path": "laps/2023_monaco_Q_LEC_SOFT.json"
+      "path": "laps/2023_monaco_Q_LEC_SOFT.json",
+      "roundNum": 6,
+      "isPole": false
     },
     {
       "lapId": "2023_monaco_Q_OCO_SOFT",
@@ -2033,7 +2194,9 @@
       "lapTime": "1:11.553",
       "lapDurationSec": 71.553,
       "dataSource": "OpenF1",
-      "path": "laps/2023_monaco_Q_OCO_SOFT.json"
+      "path": "laps/2023_monaco_Q_OCO_SOFT.json",
+      "roundNum": 6,
+      "isPole": false
     },
     {
       "lapId": "2023_barcelona_Q_VER_SOFT",
@@ -2051,7 +2214,9 @@
       "lapTime": "1:12.272",
       "lapDurationSec": 72.272,
       "dataSource": "OpenF1",
-      "path": "laps/2023_barcelona_Q_VER_SOFT.json"
+      "path": "laps/2023_barcelona_Q_VER_SOFT.json",
+      "roundNum": 7,
+      "isPole": true
     },
     {
       "lapId": "2023_barcelona_Q_SAI_SOFT",
@@ -2069,7 +2234,9 @@
       "lapTime": "1:12.734",
       "lapDurationSec": 72.734,
       "dataSource": "OpenF1",
-      "path": "laps/2023_barcelona_Q_SAI_SOFT.json"
+      "path": "laps/2023_barcelona_Q_SAI_SOFT.json",
+      "roundNum": 7,
+      "isPole": false
     },
     {
       "lapId": "2023_barcelona_Q_NOR_SOFT",
@@ -2087,7 +2254,9 @@
       "lapTime": "1:12.776",
       "lapDurationSec": 72.776,
       "dataSource": "OpenF1",
-      "path": "laps/2023_barcelona_Q_NOR_SOFT.json"
+      "path": "laps/2023_barcelona_Q_NOR_SOFT.json",
+      "roundNum": 7,
+      "isPole": false
     },
     {
       "lapId": "2023_montreal_Q_VER_SOFT",
@@ -2105,7 +2274,9 @@
       "lapTime": "1:19.092",
       "lapDurationSec": 79.092,
       "dataSource": "OpenF1",
-      "path": "laps/2023_montreal_Q_VER_SOFT.json"
+      "path": "laps/2023_montreal_Q_VER_SOFT.json",
+      "roundNum": 8,
+      "isPole": true
     },
     {
       "lapId": "2023_montreal_Q_ALO_INTERMEDIATE",
@@ -2123,7 +2294,9 @@
       "lapTime": "1:19.776",
       "lapDurationSec": 79.776,
       "dataSource": "OpenF1",
-      "path": "laps/2023_montreal_Q_ALO_INTERMEDIATE.json"
+      "path": "laps/2023_montreal_Q_ALO_INTERMEDIATE.json",
+      "roundNum": 8,
+      "isPole": false
     },
     {
       "lapId": "2023_montreal_Q_HUL_SOFT",
@@ -2141,7 +2314,9 @@
       "lapTime": "1:20.305",
       "lapDurationSec": 80.305,
       "dataSource": "OpenF1",
-      "path": "laps/2023_montreal_Q_HUL_SOFT.json"
+      "path": "laps/2023_montreal_Q_HUL_SOFT.json",
+      "roundNum": 8,
+      "isPole": false
     },
     {
       "lapId": "2023_austria_Q_VER_SOFT",
@@ -2159,7 +2334,9 @@
       "lapTime": "1:04.391",
       "lapDurationSec": 64.391,
       "dataSource": "OpenF1",
-      "path": "laps/2023_austria_Q_VER_SOFT.json"
+      "path": "laps/2023_austria_Q_VER_SOFT.json",
+      "roundNum": 9,
+      "isPole": true
     },
     {
       "lapId": "2023_austria_Q_LEC_SOFT",
@@ -2177,7 +2354,9 @@
       "lapTime": "1:04.439",
       "lapDurationSec": 64.439,
       "dataSource": "OpenF1",
-      "path": "laps/2023_austria_Q_LEC_SOFT.json"
+      "path": "laps/2023_austria_Q_LEC_SOFT.json",
+      "roundNum": 9,
+      "isPole": false
     },
     {
       "lapId": "2023_austria_Q_SAI_SOFT",
@@ -2195,7 +2374,9 @@
       "lapTime": "1:04.581",
       "lapDurationSec": 64.581,
       "dataSource": "OpenF1",
-      "path": "laps/2023_austria_Q_SAI_SOFT.json"
+      "path": "laps/2023_austria_Q_SAI_SOFT.json",
+      "roundNum": 9,
+      "isPole": false
     },
     {
       "lapId": "2023_austria_Q_NOR_SOFT",
@@ -2213,7 +2394,9 @@
       "lapTime": "1:04.658",
       "lapDurationSec": 64.658,
       "dataSource": "OpenF1",
-      "path": "laps/2023_austria_Q_NOR_SOFT.json"
+      "path": "laps/2023_austria_Q_NOR_SOFT.json",
+      "roundNum": 9,
+      "isPole": false
     },
     {
       "lapId": "2023_silverstone_Q_VER_SOFT",
@@ -2231,7 +2414,9 @@
       "lapTime": "1:26.720",
       "lapDurationSec": 86.72,
       "dataSource": "OpenF1",
-      "path": "laps/2023_silverstone_Q_VER_SOFT.json"
+      "path": "laps/2023_silverstone_Q_VER_SOFT.json",
+      "roundNum": 10,
+      "isPole": true
     },
     {
       "lapId": "2023_silverstone_Q_NOR_SOFT",
@@ -2249,7 +2434,9 @@
       "lapTime": "1:26.961",
       "lapDurationSec": 86.961,
       "dataSource": "OpenF1",
-      "path": "laps/2023_silverstone_Q_NOR_SOFT.json"
+      "path": "laps/2023_silverstone_Q_NOR_SOFT.json",
+      "roundNum": 10,
+      "isPole": false
     },
     {
       "lapId": "2023_silverstone_Q_PIA_SOFT",
@@ -2267,7 +2454,9 @@
       "lapTime": "1:27.092",
       "lapDurationSec": 87.092,
       "dataSource": "OpenF1",
-      "path": "laps/2023_silverstone_Q_PIA_SOFT.json"
+      "path": "laps/2023_silverstone_Q_PIA_SOFT.json",
+      "roundNum": 10,
+      "isPole": false
     },
     {
       "lapId": "2023_silverstone_Q_LEC_SOFT",
@@ -2285,7 +2474,9 @@
       "lapTime": "1:27.136",
       "lapDurationSec": 87.136,
       "dataSource": "OpenF1",
-      "path": "laps/2023_silverstone_Q_LEC_SOFT.json"
+      "path": "laps/2023_silverstone_Q_LEC_SOFT.json",
+      "roundNum": 10,
+      "isPole": false
     },
     {
       "lapId": "2023_budapest_Q_HAM_SOFT",
@@ -2303,7 +2494,9 @@
       "lapTime": "1:16.609",
       "lapDurationSec": 76.609,
       "dataSource": "OpenF1",
-      "path": "laps/2023_budapest_Q_HAM_SOFT.json"
+      "path": "laps/2023_budapest_Q_HAM_SOFT.json",
+      "roundNum": 11,
+      "isPole": true
     },
     {
       "lapId": "2023_budapest_Q_VER_SOFT",
@@ -2321,7 +2514,9 @@
       "lapTime": "1:16.612",
       "lapDurationSec": 76.612,
       "dataSource": "OpenF1",
-      "path": "laps/2023_budapest_Q_VER_SOFT.json"
+      "path": "laps/2023_budapest_Q_VER_SOFT.json",
+      "roundNum": 11,
+      "isPole": false
     },
     {
       "lapId": "2023_budapest_Q_NOR_SOFT",
@@ -2339,7 +2534,9 @@
       "lapTime": "1:16.694",
       "lapDurationSec": 76.694,
       "dataSource": "OpenF1",
-      "path": "laps/2023_budapest_Q_NOR_SOFT.json"
+      "path": "laps/2023_budapest_Q_NOR_SOFT.json",
+      "roundNum": 11,
+      "isPole": false
     },
     {
       "lapId": "2023_spa_Q_VER_SOFT",
@@ -2357,7 +2554,9 @@
       "lapTime": "1:46.168",
       "lapDurationSec": 106.168,
       "dataSource": "OpenF1",
-      "path": "laps/2023_spa_Q_VER_SOFT.json"
+      "path": "laps/2023_spa_Q_VER_SOFT.json",
+      "roundNum": 12,
+      "isPole": true
     },
     {
       "lapId": "2023_spa_Q_LEC_SOFT",
@@ -2375,7 +2574,9 @@
       "lapTime": "1:46.988",
       "lapDurationSec": 106.988,
       "dataSource": "OpenF1",
-      "path": "laps/2023_spa_Q_LEC_SOFT.json"
+      "path": "laps/2023_spa_Q_LEC_SOFT.json",
+      "roundNum": 12,
+      "isPole": false
     },
     {
       "lapId": "2023_spa_Q_PER_SOFT",
@@ -2393,7 +2594,9 @@
       "lapTime": "1:47.045",
       "lapDurationSec": 107.045,
       "dataSource": "OpenF1",
-      "path": "laps/2023_spa_Q_PER_SOFT.json"
+      "path": "laps/2023_spa_Q_PER_SOFT.json",
+      "roundNum": 12,
+      "isPole": false
     },
     {
       "lapId": "2023_zandvoort_Q_VER_SOFT",
@@ -2411,7 +2614,9 @@
       "lapTime": "1:10.567",
       "lapDurationSec": 70.567,
       "dataSource": "OpenF1",
-      "path": "laps/2023_zandvoort_Q_VER_SOFT.json"
+      "path": "laps/2023_zandvoort_Q_VER_SOFT.json",
+      "roundNum": 13,
+      "isPole": true
     },
     {
       "lapId": "2023_zandvoort_Q_NOR_SOFT",
@@ -2429,7 +2634,9 @@
       "lapTime": "1:11.104",
       "lapDurationSec": 71.104,
       "dataSource": "OpenF1",
-      "path": "laps/2023_zandvoort_Q_NOR_SOFT.json"
+      "path": "laps/2023_zandvoort_Q_NOR_SOFT.json",
+      "roundNum": 13,
+      "isPole": false
     },
     {
       "lapId": "2023_zandvoort_Q_RUS_SOFT",
@@ -2447,7 +2654,9 @@
       "lapTime": "1:11.294",
       "lapDurationSec": 71.294,
       "dataSource": "OpenF1",
-      "path": "laps/2023_zandvoort_Q_RUS_SOFT.json"
+      "path": "laps/2023_zandvoort_Q_RUS_SOFT.json",
+      "roundNum": 13,
+      "isPole": false
     },
     {
       "lapId": "2023_monza_Q_SAI_SOFT",
@@ -2465,7 +2674,9 @@
       "lapTime": "1:20.294",
       "lapDurationSec": 80.294,
       "dataSource": "OpenF1",
-      "path": "laps/2023_monza_Q_SAI_SOFT.json"
+      "path": "laps/2023_monza_Q_SAI_SOFT.json",
+      "roundNum": 14,
+      "isPole": true
     },
     {
       "lapId": "2023_monza_Q_VER_SOFT",
@@ -2483,7 +2694,9 @@
       "lapTime": "1:20.307",
       "lapDurationSec": 80.307,
       "dataSource": "OpenF1",
-      "path": "laps/2023_monza_Q_VER_SOFT.json"
+      "path": "laps/2023_monza_Q_VER_SOFT.json",
+      "roundNum": 14,
+      "isPole": false
     },
     {
       "lapId": "2023_monza_Q_LEC_SOFT",
@@ -2501,7 +2714,9 @@
       "lapTime": "1:20.361",
       "lapDurationSec": 80.361,
       "dataSource": "OpenF1",
-      "path": "laps/2023_monza_Q_LEC_SOFT.json"
+      "path": "laps/2023_monza_Q_LEC_SOFT.json",
+      "roundNum": 14,
+      "isPole": false
     },
     {
       "lapId": "2023_monza_Q_RUS_SOFT",
@@ -2519,7 +2734,9 @@
       "lapTime": "1:20.671",
       "lapDurationSec": 80.671,
       "dataSource": "OpenF1",
-      "path": "laps/2023_monza_Q_RUS_SOFT.json"
+      "path": "laps/2023_monza_Q_RUS_SOFT.json",
+      "roundNum": 14,
+      "isPole": false
     },
     {
       "lapId": "2023_singapore_Q_SAI_SOFT",
@@ -2537,7 +2754,9 @@
       "lapTime": "1:30.984",
       "lapDurationSec": 90.984,
       "dataSource": "OpenF1",
-      "path": "laps/2023_singapore_Q_SAI_SOFT.json"
+      "path": "laps/2023_singapore_Q_SAI_SOFT.json",
+      "roundNum": 15,
+      "isPole": true
     },
     {
       "lapId": "2023_singapore_Q_RUS_SOFT",
@@ -2555,7 +2774,9 @@
       "lapTime": "1:31.056",
       "lapDurationSec": 91.056,
       "dataSource": "OpenF1",
-      "path": "laps/2023_singapore_Q_RUS_SOFT.json"
+      "path": "laps/2023_singapore_Q_RUS_SOFT.json",
+      "roundNum": 15,
+      "isPole": false
     },
     {
       "lapId": "2023_singapore_Q_LEC_SOFT",
@@ -2573,32 +2794,56 @@
       "lapTime": "1:31.063",
       "lapDurationSec": 91.063,
       "dataSource": "OpenF1",
-      "path": "laps/2023_singapore_Q_LEC_SOFT.json"
+      "path": "laps/2023_singapore_Q_LEC_SOFT.json",
+      "roundNum": 15,
+      "isPole": false
     },
     {
-      "lapId": "2023_austin_Q_LEC_SOFT",
+      "lapId": "2023_suzuka_Q_VER_SOFT",
       "year": 2023,
-      "track": "Austin",
-      "eventName": "United States Grand Prix",
-      "circuitFull": "Circuit of the Americas",
+      "track": "Suzuka",
+      "eventName": "Japanese Grand Prix",
+      "circuitFull": "Suzuka International Racing Course",
       "session": "Q",
       "sessionLabel": "Qualifying",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#f91536",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#3671c6",
       "compound": "SOFT",
-      "lapTime": "1:34.723",
-      "lapDurationSec": 94.723,
+      "lapTime": "1:28.877",
+      "lapDurationSec": 88.877,
       "dataSource": "OpenF1",
-      "path": "laps/2023_austin_Q_LEC_SOFT.json"
+      "path": "laps/2023_suzuka_Q_VER_SOFT.json",
+      "roundNum": 16,
+      "isPole": true
     },
     {
-      "lapId": "2023_austin_Q_NOR_SOFT",
+      "lapId": "2023_suzuka_Q_PIA_SOFT",
       "year": 2023,
-      "track": "Austin",
-      "eventName": "United States Grand Prix",
-      "circuitFull": "Circuit of the Americas",
+      "track": "Suzuka",
+      "eventName": "Japanese Grand Prix",
+      "circuitFull": "Suzuka International Racing Course",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "PIA",
+      "driverFull": "Oscar Piastri",
+      "team": "McLaren",
+      "teamColor": "#f58020",
+      "compound": "SOFT",
+      "lapTime": "1:29.458",
+      "lapDurationSec": 89.458,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_suzuka_Q_PIA_SOFT.json",
+      "roundNum": 16,
+      "isPole": false
+    },
+    {
+      "lapId": "2023_suzuka_Q_NOR_SOFT",
+      "year": 2023,
+      "track": "Suzuka",
+      "eventName": "Japanese Grand Prix",
+      "circuitFull": "Suzuka International Racing Course",
       "session": "Q",
       "sessionLabel": "Qualifying",
       "driver": "NOR",
@@ -2606,190 +2851,12 @@
       "team": "McLaren",
       "teamColor": "#f58020",
       "compound": "SOFT",
-      "lapTime": "1:34.853",
-      "lapDurationSec": 94.853,
+      "lapTime": "1:29.493",
+      "lapDurationSec": 89.493,
       "dataSource": "OpenF1",
-      "path": "laps/2023_austin_Q_NOR_SOFT.json"
-    },
-    {
-      "lapId": "2023_austin_Q_HAM_SOFT",
-      "year": 2023,
-      "track": "Austin",
-      "eventName": "United States Grand Prix",
-      "circuitFull": "Circuit of the Americas",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "HAM",
-      "driverFull": "Lewis Hamilton",
-      "team": "Mercedes",
-      "teamColor": "#6cd3bf",
-      "compound": "SOFT",
-      "lapTime": "1:34.862",
-      "lapDurationSec": 94.862,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_austin_Q_HAM_SOFT.json"
-    },
-    {
-      "lapId": "2023_mexico_city_Q_LEC_SOFT",
-      "year": 2023,
-      "track": "Mexico City",
-      "eventName": "Mexico City Grand Prix",
-      "circuitFull": "Aut\u00f3dromo Hermanos Rodr\u00edguez",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#f91536",
-      "compound": "SOFT",
-      "lapTime": "1:17.166",
-      "lapDurationSec": 77.166,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_mexico_city_Q_LEC_SOFT.json"
-    },
-    {
-      "lapId": "2023_mexico_city_Q_SAI_SOFT",
-      "year": 2023,
-      "track": "Mexico City",
-      "eventName": "Mexico City Grand Prix",
-      "circuitFull": "Aut\u00f3dromo Hermanos Rodr\u00edguez",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "SAI",
-      "driverFull": "Carlos Sainz",
-      "team": "Ferrari",
-      "teamColor": "#f91536",
-      "compound": "SOFT",
-      "lapTime": "1:17.233",
-      "lapDurationSec": 77.233,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_mexico_city_Q_SAI_SOFT.json"
-    },
-    {
-      "lapId": "2023_mexico_city_Q_VER_SOFT",
-      "year": 2023,
-      "track": "Mexico City",
-      "eventName": "Mexico City Grand Prix",
-      "circuitFull": "Aut\u00f3dromo Hermanos Rodr\u00edguez",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#3671c6",
-      "compound": "SOFT",
-      "lapTime": "1:17.263",
-      "lapDurationSec": 77.263,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_mexico_city_Q_VER_SOFT.json"
-    },
-    {
-      "lapId": "2023_interlagos_Q_VER_SOFT",
-      "year": 2023,
-      "track": "Interlagos",
-      "eventName": "S\u00e3o Paulo Grand Prix",
-      "circuitFull": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#3671c6",
-      "compound": "SOFT",
-      "lapTime": "1:10.162",
-      "lapDurationSec": 70.162,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_interlagos_Q_VER_SOFT.json"
-    },
-    {
-      "lapId": "2023_interlagos_Q_LEC_SOFT",
-      "year": 2023,
-      "track": "Interlagos",
-      "eventName": "S\u00e3o Paulo Grand Prix",
-      "circuitFull": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#f91536",
-      "compound": "SOFT",
-      "lapTime": "1:10.303",
-      "lapDurationSec": 70.303,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_interlagos_Q_LEC_SOFT.json"
-    },
-    {
-      "lapId": "2023_interlagos_Q_STR_SOFT",
-      "year": 2023,
-      "track": "Interlagos",
-      "eventName": "S\u00e3o Paulo Grand Prix",
-      "circuitFull": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "STR",
-      "driverFull": "Lance Stroll",
-      "team": "Aston Martin",
-      "teamColor": "#358c75",
-      "compound": "SOFT",
-      "lapTime": "1:10.375",
-      "lapDurationSec": 70.375,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_interlagos_Q_STR_SOFT.json"
-    },
-    {
-      "lapId": "2023_las_vegas_Q_LEC_SOFT",
-      "year": 2023,
-      "track": "Las Vegas",
-      "eventName": "Las Vegas Grand Prix",
-      "circuitFull": "Las Vegas Strip Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#f91536",
-      "compound": "SOFT",
-      "lapTime": "1:32.726",
-      "lapDurationSec": 92.726,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_las_vegas_Q_LEC_SOFT.json"
-    },
-    {
-      "lapId": "2023_las_vegas_Q_SAI_SOFT",
-      "year": 2023,
-      "track": "Las Vegas",
-      "eventName": "Las Vegas Grand Prix",
-      "circuitFull": "Las Vegas Strip Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "SAI",
-      "driverFull": "Carlos Sainz",
-      "team": "Ferrari",
-      "teamColor": "#f91536",
-      "compound": "SOFT",
-      "lapTime": "1:32.770",
-      "lapDurationSec": 92.77,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_las_vegas_Q_SAI_SOFT.json"
-    },
-    {
-      "lapId": "2023_las_vegas_Q_VER_SOFT",
-      "year": 2023,
-      "track": "Las Vegas",
-      "eventName": "Las Vegas Grand Prix",
-      "circuitFull": "Las Vegas Strip Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#3671c6",
-      "compound": "SOFT",
-      "lapTime": "1:33.104",
-      "lapDurationSec": 93.104,
-      "dataSource": "OpenF1",
-      "path": "laps/2023_las_vegas_Q_VER_SOFT.json"
+      "path": "laps/2023_suzuka_Q_NOR_SOFT.json",
+      "roundNum": 16,
+      "isPole": false
     },
     {
       "lapId": "2023_lusail_Q_VER_SOFT",
@@ -2807,7 +2874,9 @@
       "lapTime": "1:23.778",
       "lapDurationSec": 83.778,
       "dataSource": "OpenF1",
-      "path": "laps/2023_lusail_Q_VER_SOFT.json"
+      "path": "laps/2023_lusail_Q_VER_SOFT.json",
+      "roundNum": 17,
+      "isPole": true
     },
     {
       "lapId": "2023_lusail_Q_RUS_SOFT",
@@ -2825,7 +2894,9 @@
       "lapTime": "1:24.219",
       "lapDurationSec": 84.219,
       "dataSource": "OpenF1",
-      "path": "laps/2023_lusail_Q_RUS_SOFT.json"
+      "path": "laps/2023_lusail_Q_RUS_SOFT.json",
+      "roundNum": 17,
+      "isPole": false
     },
     {
       "lapId": "2023_lusail_Q_HAM_SOFT",
@@ -2843,7 +2914,249 @@
       "lapTime": "1:24.305",
       "lapDurationSec": 84.305,
       "dataSource": "OpenF1",
-      "path": "laps/2023_lusail_Q_HAM_SOFT.json"
+      "path": "laps/2023_lusail_Q_HAM_SOFT.json",
+      "roundNum": 17,
+      "isPole": false
+    },
+    {
+      "lapId": "2023_austin_Q_LEC_SOFT",
+      "year": 2023,
+      "track": "Austin",
+      "eventName": "United States Grand Prix",
+      "circuitFull": "Circuit of the Americas",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#f91536",
+      "compound": "SOFT",
+      "lapTime": "1:34.723",
+      "lapDurationSec": 94.723,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_austin_Q_LEC_SOFT.json",
+      "roundNum": 18,
+      "isPole": true
+    },
+    {
+      "lapId": "2023_austin_Q_NOR_SOFT",
+      "year": 2023,
+      "track": "Austin",
+      "eventName": "United States Grand Prix",
+      "circuitFull": "Circuit of the Americas",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "NOR",
+      "driverFull": "Lando Norris",
+      "team": "McLaren",
+      "teamColor": "#f58020",
+      "compound": "SOFT",
+      "lapTime": "1:34.853",
+      "lapDurationSec": 94.853,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_austin_Q_NOR_SOFT.json",
+      "roundNum": 18,
+      "isPole": false
+    },
+    {
+      "lapId": "2023_austin_Q_HAM_SOFT",
+      "year": 2023,
+      "track": "Austin",
+      "eventName": "United States Grand Prix",
+      "circuitFull": "Circuit of the Americas",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "HAM",
+      "driverFull": "Lewis Hamilton",
+      "team": "Mercedes",
+      "teamColor": "#6cd3bf",
+      "compound": "SOFT",
+      "lapTime": "1:34.862",
+      "lapDurationSec": 94.862,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_austin_Q_HAM_SOFT.json",
+      "roundNum": 18,
+      "isPole": false
+    },
+    {
+      "lapId": "2023_mexico_city_Q_LEC_SOFT",
+      "year": 2023,
+      "track": "Mexico City",
+      "eventName": "Mexico City Grand Prix",
+      "circuitFull": "Aut\u00f3dromo Hermanos Rodr\u00edguez",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#f91536",
+      "compound": "SOFT",
+      "lapTime": "1:17.166",
+      "lapDurationSec": 77.166,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_mexico_city_Q_LEC_SOFT.json",
+      "roundNum": 19,
+      "isPole": true
+    },
+    {
+      "lapId": "2023_mexico_city_Q_SAI_SOFT",
+      "year": 2023,
+      "track": "Mexico City",
+      "eventName": "Mexico City Grand Prix",
+      "circuitFull": "Aut\u00f3dromo Hermanos Rodr\u00edguez",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "SAI",
+      "driverFull": "Carlos Sainz",
+      "team": "Ferrari",
+      "teamColor": "#f91536",
+      "compound": "SOFT",
+      "lapTime": "1:17.233",
+      "lapDurationSec": 77.233,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_mexico_city_Q_SAI_SOFT.json",
+      "roundNum": 19,
+      "isPole": false
+    },
+    {
+      "lapId": "2023_mexico_city_Q_VER_SOFT",
+      "year": 2023,
+      "track": "Mexico City",
+      "eventName": "Mexico City Grand Prix",
+      "circuitFull": "Aut\u00f3dromo Hermanos Rodr\u00edguez",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#3671c6",
+      "compound": "SOFT",
+      "lapTime": "1:17.263",
+      "lapDurationSec": 77.263,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_mexico_city_Q_VER_SOFT.json",
+      "roundNum": 19,
+      "isPole": false
+    },
+    {
+      "lapId": "2023_interlagos_Q_VER_SOFT",
+      "year": 2023,
+      "track": "Interlagos",
+      "eventName": "S\u00e3o Paulo Grand Prix",
+      "circuitFull": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#3671c6",
+      "compound": "SOFT",
+      "lapTime": "1:10.162",
+      "lapDurationSec": 70.162,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_interlagos_Q_VER_SOFT.json",
+      "roundNum": 20,
+      "isPole": true
+    },
+    {
+      "lapId": "2023_interlagos_Q_LEC_SOFT",
+      "year": 2023,
+      "track": "Interlagos",
+      "eventName": "S\u00e3o Paulo Grand Prix",
+      "circuitFull": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#f91536",
+      "compound": "SOFT",
+      "lapTime": "1:10.303",
+      "lapDurationSec": 70.303,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_interlagos_Q_LEC_SOFT.json",
+      "roundNum": 20,
+      "isPole": false
+    },
+    {
+      "lapId": "2023_interlagos_Q_STR_SOFT",
+      "year": 2023,
+      "track": "Interlagos",
+      "eventName": "S\u00e3o Paulo Grand Prix",
+      "circuitFull": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "STR",
+      "driverFull": "Lance Stroll",
+      "team": "Aston Martin",
+      "teamColor": "#358c75",
+      "compound": "SOFT",
+      "lapTime": "1:10.375",
+      "lapDurationSec": 70.375,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_interlagos_Q_STR_SOFT.json",
+      "roundNum": 20,
+      "isPole": false
+    },
+    {
+      "lapId": "2023_las_vegas_Q_LEC_SOFT",
+      "year": 2023,
+      "track": "Las Vegas",
+      "eventName": "Las Vegas Grand Prix",
+      "circuitFull": "Las Vegas Strip Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#f91536",
+      "compound": "SOFT",
+      "lapTime": "1:32.726",
+      "lapDurationSec": 92.726,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_las_vegas_Q_LEC_SOFT.json",
+      "roundNum": 21,
+      "isPole": true
+    },
+    {
+      "lapId": "2023_las_vegas_Q_SAI_SOFT",
+      "year": 2023,
+      "track": "Las Vegas",
+      "eventName": "Las Vegas Grand Prix",
+      "circuitFull": "Las Vegas Strip Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "SAI",
+      "driverFull": "Carlos Sainz",
+      "team": "Ferrari",
+      "teamColor": "#f91536",
+      "compound": "SOFT",
+      "lapTime": "1:32.770",
+      "lapDurationSec": 92.77,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_las_vegas_Q_SAI_SOFT.json",
+      "roundNum": 21,
+      "isPole": false
+    },
+    {
+      "lapId": "2023_las_vegas_Q_VER_SOFT",
+      "year": 2023,
+      "track": "Las Vegas",
+      "eventName": "Las Vegas Grand Prix",
+      "circuitFull": "Las Vegas Strip Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#3671c6",
+      "compound": "SOFT",
+      "lapTime": "1:33.104",
+      "lapDurationSec": 93.104,
+      "dataSource": "OpenF1",
+      "path": "laps/2023_las_vegas_Q_VER_SOFT.json",
+      "roundNum": 21,
+      "isPole": false
     },
     {
       "lapId": "2023_abu_dhabi_Q_VER_SOFT",
@@ -2861,7 +3174,9 @@
       "lapTime": "1:23.445",
       "lapDurationSec": 83.445,
       "dataSource": "OpenF1",
-      "path": "laps/2023_abu_dhabi_Q_VER_SOFT.json"
+      "path": "laps/2023_abu_dhabi_Q_VER_SOFT.json",
+      "roundNum": 22,
+      "isPole": true
     },
     {
       "lapId": "2023_abu_dhabi_Q_LEC_SOFT",
@@ -2879,7 +3194,9 @@
       "lapTime": "1:23.584",
       "lapDurationSec": 83.584,
       "dataSource": "OpenF1",
-      "path": "laps/2023_abu_dhabi_Q_LEC_SOFT.json"
+      "path": "laps/2023_abu_dhabi_Q_LEC_SOFT.json",
+      "roundNum": 22,
+      "isPole": false
     },
     {
       "lapId": "2023_abu_dhabi_Q_PIA_SOFT",
@@ -2897,7 +3214,9 @@
       "lapTime": "1:23.782",
       "lapDurationSec": 83.782,
       "dataSource": "OpenF1",
-      "path": "laps/2023_abu_dhabi_Q_PIA_SOFT.json"
+      "path": "laps/2023_abu_dhabi_Q_PIA_SOFT.json",
+      "roundNum": 22,
+      "isPole": false
     },
     {
       "lapId": "2024_bahrain_Q_LEC_SOFT",
@@ -2915,7 +3234,9 @@
       "lapTime": "1:29.165",
       "lapDurationSec": 89.165,
       "dataSource": "OpenF1",
-      "path": "laps/2024_bahrain_Q_LEC_SOFT.json"
+      "path": "laps/2024_bahrain_Q_LEC_SOFT.json",
+      "roundNum": 1,
+      "isPole": true
     },
     {
       "lapId": "2024_bahrain_Q_VER_SOFT",
@@ -2933,7 +3254,9 @@
       "lapTime": "1:29.179",
       "lapDurationSec": 89.179,
       "dataSource": "OpenF1",
-      "path": "laps/2024_bahrain_Q_VER_SOFT.json"
+      "path": "laps/2024_bahrain_Q_VER_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2024_bahrain_Q_RUS_SOFT",
@@ -2951,7 +3274,9 @@
       "lapTime": "1:29.485",
       "lapDurationSec": 89.485,
       "dataSource": "OpenF1",
-      "path": "laps/2024_bahrain_Q_RUS_SOFT.json"
+      "path": "laps/2024_bahrain_Q_RUS_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2024_bahrain_Q_SAI_SOFT",
@@ -2969,7 +3294,9 @@
       "lapTime": "1:29.507",
       "lapDurationSec": 89.507,
       "dataSource": "OpenF1",
-      "path": "laps/2024_bahrain_Q_SAI_SOFT.json"
+      "path": "laps/2024_bahrain_Q_SAI_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2024_bahrain_Q_PER_SOFT",
@@ -2987,7 +3314,9 @@
       "lapTime": "1:29.537",
       "lapDurationSec": 89.537,
       "dataSource": "OpenF1",
-      "path": "laps/2024_bahrain_Q_PER_SOFT.json"
+      "path": "laps/2024_bahrain_Q_PER_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2024_jeddah_Q_VER_SOFT",
@@ -3005,7 +3334,9 @@
       "lapTime": "1:27.472",
       "lapDurationSec": 87.472,
       "dataSource": "OpenF1",
-      "path": "laps/2024_jeddah_Q_VER_SOFT.json"
+      "path": "laps/2024_jeddah_Q_VER_SOFT.json",
+      "roundNum": 2,
+      "isPole": true
     },
     {
       "lapId": "2024_jeddah_Q_LEC_SOFT",
@@ -3023,7 +3354,9 @@
       "lapTime": "1:27.791",
       "lapDurationSec": 87.791,
       "dataSource": "OpenF1",
-      "path": "laps/2024_jeddah_Q_LEC_SOFT.json"
+      "path": "laps/2024_jeddah_Q_LEC_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2024_jeddah_Q_PER_SOFT",
@@ -3041,7 +3374,9 @@
       "lapTime": "1:27.807",
       "lapDurationSec": 87.807,
       "dataSource": "OpenF1",
-      "path": "laps/2024_jeddah_Q_PER_SOFT.json"
+      "path": "laps/2024_jeddah_Q_PER_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2024_melbourne_Q_VER_SOFT",
@@ -3059,7 +3394,9 @@
       "lapTime": "1:15.915",
       "lapDurationSec": 75.915,
       "dataSource": "OpenF1",
-      "path": "laps/2024_melbourne_Q_VER_SOFT.json"
+      "path": "laps/2024_melbourne_Q_VER_SOFT.json",
+      "roundNum": 3,
+      "isPole": true
     },
     {
       "lapId": "2024_melbourne_Q_SAI_SOFT",
@@ -3077,7 +3414,9 @@
       "lapTime": "1:16.185",
       "lapDurationSec": 76.185,
       "dataSource": "OpenF1",
-      "path": "laps/2024_melbourne_Q_SAI_SOFT.json"
+      "path": "laps/2024_melbourne_Q_SAI_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2024_melbourne_Q_PER_SOFT",
@@ -3095,61 +3434,9 @@
       "lapTime": "1:16.274",
       "lapDurationSec": 76.274,
       "dataSource": "OpenF1",
-      "path": "laps/2024_melbourne_Q_PER_SOFT.json"
-    },
-    {
-      "lapId": "2024_shanghai_Q_VER_SOFT",
-      "year": 2024,
-      "track": "Shanghai",
-      "eventName": "Chinese Grand Prix",
-      "circuitFull": "Shanghai International Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#3671c6",
-      "compound": "SOFT",
-      "lapTime": "1:33.660",
-      "lapDurationSec": 93.66,
-      "dataSource": "OpenF1",
-      "path": "laps/2024_shanghai_Q_VER_SOFT.json"
-    },
-    {
-      "lapId": "2024_shanghai_Q_PER_SOFT",
-      "year": 2024,
-      "track": "Shanghai",
-      "eventName": "Chinese Grand Prix",
-      "circuitFull": "Shanghai International Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "PER",
-      "driverFull": "Sergio Perez",
-      "team": "Red Bull Racing",
-      "teamColor": "#3671c6",
-      "compound": "SOFT",
-      "lapTime": "1:33.982",
-      "lapDurationSec": 93.982,
-      "dataSource": "OpenF1",
-      "path": "laps/2024_shanghai_Q_PER_SOFT.json"
-    },
-    {
-      "lapId": "2024_shanghai_Q_ALO_SOFT",
-      "year": 2024,
-      "track": "Shanghai",
-      "eventName": "Chinese Grand Prix",
-      "circuitFull": "Shanghai International Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "ALO",
-      "driverFull": "Fernando Alonso",
-      "team": "Aston Martin",
-      "teamColor": "#229971",
-      "compound": "SOFT",
-      "lapTime": "1:34.148",
-      "lapDurationSec": 94.148,
-      "dataSource": "OpenF1",
-      "path": "laps/2024_shanghai_Q_ALO_SOFT.json"
+      "path": "laps/2024_melbourne_Q_PER_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2024_suzuka_Q_VER_SOFT",
@@ -3167,7 +3454,9 @@
       "lapTime": "1:28.197",
       "lapDurationSec": 88.197,
       "dataSource": "OpenF1",
-      "path": "laps/2024_suzuka_Q_VER_SOFT.json"
+      "path": "laps/2024_suzuka_Q_VER_SOFT.json",
+      "roundNum": 4,
+      "isPole": true
     },
     {
       "lapId": "2024_suzuka_Q_PER_SOFT",
@@ -3185,7 +3474,9 @@
       "lapTime": "1:28.263",
       "lapDurationSec": 88.263,
       "dataSource": "OpenF1",
-      "path": "laps/2024_suzuka_Q_PER_SOFT.json"
+      "path": "laps/2024_suzuka_Q_PER_SOFT.json",
+      "roundNum": 4,
+      "isPole": false
     },
     {
       "lapId": "2024_suzuka_Q_NOR_SOFT",
@@ -3203,61 +3494,69 @@
       "lapTime": "1:28.489",
       "lapDurationSec": 88.489,
       "dataSource": "OpenF1",
-      "path": "laps/2024_suzuka_Q_NOR_SOFT.json"
+      "path": "laps/2024_suzuka_Q_NOR_SOFT.json",
+      "roundNum": 4,
+      "isPole": false
     },
     {
-      "lapId": "2024_baku_Q_LEC_SOFT",
+      "lapId": "2024_shanghai_Q_VER_SOFT",
       "year": 2024,
-      "track": "Baku",
-      "eventName": "Azerbaijan Grand Prix",
-      "circuitFull": "Baku City Circuit",
+      "track": "Shanghai",
+      "eventName": "Chinese Grand Prix",
+      "circuitFull": "Shanghai International Circuit",
       "session": "Q",
       "sessionLabel": "Qualifying",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#e80020",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#3671c6",
       "compound": "SOFT",
-      "lapTime": "1:41.365",
-      "lapDurationSec": 101.365,
+      "lapTime": "1:33.660",
+      "lapDurationSec": 93.66,
       "dataSource": "OpenF1",
-      "path": "laps/2024_baku_Q_LEC_SOFT.json"
+      "path": "laps/2024_shanghai_Q_VER_SOFT.json",
+      "roundNum": 5,
+      "isPole": true
     },
     {
-      "lapId": "2024_baku_Q_PIA_SOFT",
+      "lapId": "2024_shanghai_Q_PER_SOFT",
       "year": 2024,
-      "track": "Baku",
-      "eventName": "Azerbaijan Grand Prix",
-      "circuitFull": "Baku City Circuit",
+      "track": "Shanghai",
+      "eventName": "Chinese Grand Prix",
+      "circuitFull": "Shanghai International Circuit",
       "session": "Q",
       "sessionLabel": "Qualifying",
-      "driver": "PIA",
-      "driverFull": "Oscar Piastri",
-      "team": "McLaren",
-      "teamColor": "#ff8000",
+      "driver": "PER",
+      "driverFull": "Sergio Perez",
+      "team": "Red Bull Racing",
+      "teamColor": "#3671c6",
       "compound": "SOFT",
-      "lapTime": "1:41.686",
-      "lapDurationSec": 101.686,
+      "lapTime": "1:33.982",
+      "lapDurationSec": 93.982,
       "dataSource": "OpenF1",
-      "path": "laps/2024_baku_Q_PIA_SOFT.json"
+      "path": "laps/2024_shanghai_Q_PER_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
-      "lapId": "2024_baku_Q_SAI_SOFT",
+      "lapId": "2024_shanghai_Q_ALO_SOFT",
       "year": 2024,
-      "track": "Baku",
-      "eventName": "Azerbaijan Grand Prix",
-      "circuitFull": "Baku City Circuit",
+      "track": "Shanghai",
+      "eventName": "Chinese Grand Prix",
+      "circuitFull": "Shanghai International Circuit",
       "session": "Q",
       "sessionLabel": "Qualifying",
-      "driver": "SAI",
-      "driverFull": "Carlos Sainz",
-      "team": "Ferrari",
-      "teamColor": "#e80020",
+      "driver": "ALO",
+      "driverFull": "Fernando Alonso",
+      "team": "Aston Martin",
+      "teamColor": "#229971",
       "compound": "SOFT",
-      "lapTime": "1:41.805",
-      "lapDurationSec": 101.805,
+      "lapTime": "1:34.148",
+      "lapDurationSec": 94.148,
       "dataSource": "OpenF1",
-      "path": "laps/2024_baku_Q_SAI_SOFT.json"
+      "path": "laps/2024_shanghai_Q_ALO_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2024_miami_Q_VER_SOFT",
@@ -3275,7 +3574,9 @@
       "lapTime": "1:27.241",
       "lapDurationSec": 87.241,
       "dataSource": "OpenF1",
-      "path": "laps/2024_miami_Q_VER_SOFT.json"
+      "path": "laps/2024_miami_Q_VER_SOFT.json",
+      "roundNum": 6,
+      "isPole": true
     },
     {
       "lapId": "2024_miami_Q_LEC_SOFT",
@@ -3293,7 +3594,9 @@
       "lapTime": "1:27.382",
       "lapDurationSec": 87.382,
       "dataSource": "OpenF1",
-      "path": "laps/2024_miami_Q_LEC_SOFT.json"
+      "path": "laps/2024_miami_Q_LEC_SOFT.json",
+      "roundNum": 6,
+      "isPole": false
     },
     {
       "lapId": "2024_miami_Q_SAI_SOFT",
@@ -3311,7 +3614,9 @@
       "lapTime": "1:27.455",
       "lapDurationSec": 87.455,
       "dataSource": "OpenF1",
-      "path": "laps/2024_miami_Q_SAI_SOFT.json"
+      "path": "laps/2024_miami_Q_SAI_SOFT.json",
+      "roundNum": 6,
+      "isPole": false
     },
     {
       "lapId": "2024_imola_Q_VER_SOFT",
@@ -3329,7 +3634,9 @@
       "lapTime": "1:14.746",
       "lapDurationSec": 74.746,
       "dataSource": "OpenF1",
-      "path": "laps/2024_imola_Q_VER_SOFT.json"
+      "path": "laps/2024_imola_Q_VER_SOFT.json",
+      "roundNum": 7,
+      "isPole": true
     },
     {
       "lapId": "2024_imola_Q_PIA_SOFT",
@@ -3347,7 +3654,9 @@
       "lapTime": "1:14.820",
       "lapDurationSec": 74.82,
       "dataSource": "OpenF1",
-      "path": "laps/2024_imola_Q_PIA_SOFT.json"
+      "path": "laps/2024_imola_Q_PIA_SOFT.json",
+      "roundNum": 7,
+      "isPole": false
     },
     {
       "lapId": "2024_imola_Q_NOR_SOFT",
@@ -3365,7 +3674,9 @@
       "lapTime": "1:14.837",
       "lapDurationSec": 74.837,
       "dataSource": "OpenF1",
-      "path": "laps/2024_imola_Q_NOR_SOFT.json"
+      "path": "laps/2024_imola_Q_NOR_SOFT.json",
+      "roundNum": 7,
+      "isPole": false
     },
     {
       "lapId": "2024_monaco_Q_LEC_SOFT",
@@ -3383,7 +3694,9 @@
       "lapTime": "1:10.270",
       "lapDurationSec": 70.27,
       "dataSource": "OpenF1",
-      "path": "laps/2024_monaco_Q_LEC_SOFT.json"
+      "path": "laps/2024_monaco_Q_LEC_SOFT.json",
+      "roundNum": 8,
+      "isPole": true
     },
     {
       "lapId": "2024_monaco_Q_PIA_SOFT",
@@ -3401,7 +3714,9 @@
       "lapTime": "1:10.424",
       "lapDurationSec": 70.424,
       "dataSource": "OpenF1",
-      "path": "laps/2024_monaco_Q_PIA_SOFT.json"
+      "path": "laps/2024_monaco_Q_PIA_SOFT.json",
+      "roundNum": 8,
+      "isPole": false
     },
     {
       "lapId": "2024_monaco_Q_SAI_SOFT",
@@ -3419,61 +3734,9 @@
       "lapTime": "1:10.518",
       "lapDurationSec": 70.518,
       "dataSource": "OpenF1",
-      "path": "laps/2024_monaco_Q_SAI_SOFT.json"
-    },
-    {
-      "lapId": "2024_barcelona_Q_NOR_SOFT",
-      "year": 2024,
-      "track": "Barcelona",
-      "eventName": "Spanish Grand Prix",
-      "circuitFull": "Circuit de Barcelona-Catalunya",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "NOR",
-      "driverFull": "Lando Norris",
-      "team": "McLaren",
-      "teamColor": "#ff8000",
-      "compound": "SOFT",
-      "lapTime": "1:11.383",
-      "lapDurationSec": 71.383,
-      "dataSource": "OpenF1",
-      "path": "laps/2024_barcelona_Q_NOR_SOFT.json"
-    },
-    {
-      "lapId": "2024_barcelona_Q_VER_SOFT",
-      "year": 2024,
-      "track": "Barcelona",
-      "eventName": "Spanish Grand Prix",
-      "circuitFull": "Circuit de Barcelona-Catalunya",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#3671c6",
-      "compound": "SOFT",
-      "lapTime": "1:11.403",
-      "lapDurationSec": 71.403,
-      "dataSource": "OpenF1",
-      "path": "laps/2024_barcelona_Q_VER_SOFT.json"
-    },
-    {
-      "lapId": "2024_barcelona_Q_HAM_SOFT",
-      "year": 2024,
-      "track": "Barcelona",
-      "eventName": "Spanish Grand Prix",
-      "circuitFull": "Circuit de Barcelona-Catalunya",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "HAM",
-      "driverFull": "Lewis Hamilton",
-      "team": "Mercedes",
-      "teamColor": "#27f4d2",
-      "compound": "SOFT",
-      "lapTime": "1:11.701",
-      "lapDurationSec": 71.701,
-      "dataSource": "OpenF1",
-      "path": "laps/2024_barcelona_Q_HAM_SOFT.json"
+      "path": "laps/2024_monaco_Q_SAI_SOFT.json",
+      "roundNum": 8,
+      "isPole": false
     },
     {
       "lapId": "2024_montreal_Q_RUS_SOFT",
@@ -3491,7 +3754,9 @@
       "lapTime": "1:11.742",
       "lapDurationSec": 71.742,
       "dataSource": "OpenF1",
-      "path": "laps/2024_montreal_Q_RUS_SOFT.json"
+      "path": "laps/2024_montreal_Q_RUS_SOFT.json",
+      "roundNum": 9,
+      "isPole": true
     },
     {
       "lapId": "2024_montreal_Q_VER_SOFT",
@@ -3509,7 +3774,9 @@
       "lapTime": "1:12.000",
       "lapDurationSec": 72.0,
       "dataSource": "OpenF1",
-      "path": "laps/2024_montreal_Q_VER_SOFT.json"
+      "path": "laps/2024_montreal_Q_VER_SOFT.json",
+      "roundNum": 9,
+      "isPole": false
     },
     {
       "lapId": "2024_montreal_Q_NOR_SOFT",
@@ -3527,7 +3794,69 @@
       "lapTime": "1:12.021",
       "lapDurationSec": 72.021,
       "dataSource": "OpenF1",
-      "path": "laps/2024_montreal_Q_NOR_SOFT.json"
+      "path": "laps/2024_montreal_Q_NOR_SOFT.json",
+      "roundNum": 9,
+      "isPole": false
+    },
+    {
+      "lapId": "2024_barcelona_Q_NOR_SOFT",
+      "year": 2024,
+      "track": "Barcelona",
+      "eventName": "Spanish Grand Prix",
+      "circuitFull": "Circuit de Barcelona-Catalunya",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "NOR",
+      "driverFull": "Lando Norris",
+      "team": "McLaren",
+      "teamColor": "#ff8000",
+      "compound": "SOFT",
+      "lapTime": "1:11.383",
+      "lapDurationSec": 71.383,
+      "dataSource": "OpenF1",
+      "path": "laps/2024_barcelona_Q_NOR_SOFT.json",
+      "roundNum": 10,
+      "isPole": true
+    },
+    {
+      "lapId": "2024_barcelona_Q_VER_SOFT",
+      "year": 2024,
+      "track": "Barcelona",
+      "eventName": "Spanish Grand Prix",
+      "circuitFull": "Circuit de Barcelona-Catalunya",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#3671c6",
+      "compound": "SOFT",
+      "lapTime": "1:11.403",
+      "lapDurationSec": 71.403,
+      "dataSource": "OpenF1",
+      "path": "laps/2024_barcelona_Q_VER_SOFT.json",
+      "roundNum": 10,
+      "isPole": false
+    },
+    {
+      "lapId": "2024_barcelona_Q_HAM_SOFT",
+      "year": 2024,
+      "track": "Barcelona",
+      "eventName": "Spanish Grand Prix",
+      "circuitFull": "Circuit de Barcelona-Catalunya",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "HAM",
+      "driverFull": "Lewis Hamilton",
+      "team": "Mercedes",
+      "teamColor": "#27f4d2",
+      "compound": "SOFT",
+      "lapTime": "1:11.701",
+      "lapDurationSec": 71.701,
+      "dataSource": "OpenF1",
+      "path": "laps/2024_barcelona_Q_HAM_SOFT.json",
+      "roundNum": 10,
+      "isPole": false
     },
     {
       "lapId": "2024_austria_Q_VER_SOFT",
@@ -3545,7 +3874,9 @@
       "lapTime": "1:04.314",
       "lapDurationSec": 64.314,
       "dataSource": "OpenF1",
-      "path": "laps/2024_austria_Q_VER_SOFT.json"
+      "path": "laps/2024_austria_Q_VER_SOFT.json",
+      "roundNum": 11,
+      "isPole": true
     },
     {
       "lapId": "2024_austria_Q_NOR_SOFT",
@@ -3563,7 +3894,9 @@
       "lapTime": "1:04.718",
       "lapDurationSec": 64.718,
       "dataSource": "OpenF1",
-      "path": "laps/2024_austria_Q_NOR_SOFT.json"
+      "path": "laps/2024_austria_Q_NOR_SOFT.json",
+      "roundNum": 11,
+      "isPole": false
     },
     {
       "lapId": "2024_austria_Q_RUS_SOFT",
@@ -3581,7 +3914,9 @@
       "lapTime": "1:04.840",
       "lapDurationSec": 64.84,
       "dataSource": "OpenF1",
-      "path": "laps/2024_austria_Q_RUS_SOFT.json"
+      "path": "laps/2024_austria_Q_RUS_SOFT.json",
+      "roundNum": 11,
+      "isPole": false
     },
     {
       "lapId": "2024_silverstone_Q_RUS_SOFT",
@@ -3599,7 +3934,9 @@
       "lapTime": "1:25.819",
       "lapDurationSec": 85.819,
       "dataSource": "OpenF1",
-      "path": "laps/2024_silverstone_Q_RUS_SOFT.json"
+      "path": "laps/2024_silverstone_Q_RUS_SOFT.json",
+      "roundNum": 12,
+      "isPole": true
     },
     {
       "lapId": "2024_silverstone_Q_HAM_SOFT",
@@ -3617,7 +3954,9 @@
       "lapTime": "1:25.990",
       "lapDurationSec": 85.99,
       "dataSource": "OpenF1",
-      "path": "laps/2024_silverstone_Q_HAM_SOFT.json"
+      "path": "laps/2024_silverstone_Q_HAM_SOFT.json",
+      "roundNum": 12,
+      "isPole": false
     },
     {
       "lapId": "2024_silverstone_Q_NOR_SOFT",
@@ -3635,7 +3974,9 @@
       "lapTime": "1:26.030",
       "lapDurationSec": 86.03,
       "dataSource": "OpenF1",
-      "path": "laps/2024_silverstone_Q_NOR_SOFT.json"
+      "path": "laps/2024_silverstone_Q_NOR_SOFT.json",
+      "roundNum": 12,
+      "isPole": false
     },
     {
       "lapId": "2024_budapest_Q_NOR_SOFT",
@@ -3653,7 +3994,9 @@
       "lapTime": "1:15.227",
       "lapDurationSec": 75.227,
       "dataSource": "OpenF1",
-      "path": "laps/2024_budapest_Q_NOR_SOFT.json"
+      "path": "laps/2024_budapest_Q_NOR_SOFT.json",
+      "roundNum": 13,
+      "isPole": true
     },
     {
       "lapId": "2024_budapest_Q_PIA_SOFT",
@@ -3671,7 +4014,9 @@
       "lapTime": "1:15.249",
       "lapDurationSec": 75.249,
       "dataSource": "OpenF1",
-      "path": "laps/2024_budapest_Q_PIA_SOFT.json"
+      "path": "laps/2024_budapest_Q_PIA_SOFT.json",
+      "roundNum": 13,
+      "isPole": false
     },
     {
       "lapId": "2024_budapest_Q_VER_SOFT",
@@ -3689,7 +4034,9 @@
       "lapTime": "1:15.273",
       "lapDurationSec": 75.273,
       "dataSource": "OpenF1",
-      "path": "laps/2024_budapest_Q_VER_SOFT.json"
+      "path": "laps/2024_budapest_Q_VER_SOFT.json",
+      "roundNum": 13,
+      "isPole": false
     },
     {
       "lapId": "2024_spa_Q_VER_INTERMEDIATE",
@@ -3707,7 +4054,9 @@
       "lapTime": "1:53.159",
       "lapDurationSec": 113.159,
       "dataSource": "OpenF1",
-      "path": "laps/2024_spa_Q_VER_INTERMEDIATE.json"
+      "path": "laps/2024_spa_Q_VER_INTERMEDIATE.json",
+      "roundNum": 14,
+      "isPole": true
     },
     {
       "lapId": "2024_spa_Q_LEC_INTERMEDIATE",
@@ -3725,7 +4074,9 @@
       "lapTime": "1:53.754",
       "lapDurationSec": 113.754,
       "dataSource": "OpenF1",
-      "path": "laps/2024_spa_Q_LEC_INTERMEDIATE.json"
+      "path": "laps/2024_spa_Q_LEC_INTERMEDIATE.json",
+      "roundNum": 14,
+      "isPole": false
     },
     {
       "lapId": "2024_spa_Q_PER_INTERMEDIATE",
@@ -3743,7 +4094,9 @@
       "lapTime": "1:53.765",
       "lapDurationSec": 113.765,
       "dataSource": "OpenF1",
-      "path": "laps/2024_spa_Q_PER_INTERMEDIATE.json"
+      "path": "laps/2024_spa_Q_PER_INTERMEDIATE.json",
+      "roundNum": 14,
+      "isPole": false
     },
     {
       "lapId": "2024_zandvoort_Q_NOR_SOFT",
@@ -3761,7 +4114,9 @@
       "lapTime": "1:09.673",
       "lapDurationSec": 69.673,
       "dataSource": "OpenF1",
-      "path": "laps/2024_zandvoort_Q_NOR_SOFT.json"
+      "path": "laps/2024_zandvoort_Q_NOR_SOFT.json",
+      "roundNum": 15,
+      "isPole": true
     },
     {
       "lapId": "2024_zandvoort_Q_VER_SOFT",
@@ -3779,7 +4134,9 @@
       "lapTime": "1:10.029",
       "lapDurationSec": 70.029,
       "dataSource": "OpenF1",
-      "path": "laps/2024_zandvoort_Q_VER_SOFT.json"
+      "path": "laps/2024_zandvoort_Q_VER_SOFT.json",
+      "roundNum": 15,
+      "isPole": false
     },
     {
       "lapId": "2024_zandvoort_Q_PIA_SOFT",
@@ -3797,7 +4154,9 @@
       "lapTime": "1:10.172",
       "lapDurationSec": 70.172,
       "dataSource": "OpenF1",
-      "path": "laps/2024_zandvoort_Q_PIA_SOFT.json"
+      "path": "laps/2024_zandvoort_Q_PIA_SOFT.json",
+      "roundNum": 15,
+      "isPole": false
     },
     {
       "lapId": "2024_monza_Q_NOR_SOFT",
@@ -3815,7 +4174,9 @@
       "lapTime": "1:19.327",
       "lapDurationSec": 79.327,
       "dataSource": "OpenF1",
-      "path": "laps/2024_monza_Q_NOR_SOFT.json"
+      "path": "laps/2024_monza_Q_NOR_SOFT.json",
+      "roundNum": 16,
+      "isPole": true
     },
     {
       "lapId": "2024_monza_Q_PIA_SOFT",
@@ -3833,7 +4194,9 @@
       "lapTime": "1:19.436",
       "lapDurationSec": 79.436,
       "dataSource": "OpenF1",
-      "path": "laps/2024_monza_Q_PIA_SOFT.json"
+      "path": "laps/2024_monza_Q_PIA_SOFT.json",
+      "roundNum": 16,
+      "isPole": false
     },
     {
       "lapId": "2024_monza_Q_RUS_SOFT",
@@ -3851,7 +4214,69 @@
       "lapTime": "1:19.440",
       "lapDurationSec": 79.44,
       "dataSource": "OpenF1",
-      "path": "laps/2024_monza_Q_RUS_SOFT.json"
+      "path": "laps/2024_monza_Q_RUS_SOFT.json",
+      "roundNum": 16,
+      "isPole": false
+    },
+    {
+      "lapId": "2024_baku_Q_LEC_SOFT",
+      "year": 2024,
+      "track": "Baku",
+      "eventName": "Azerbaijan Grand Prix",
+      "circuitFull": "Baku City Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#e80020",
+      "compound": "SOFT",
+      "lapTime": "1:41.365",
+      "lapDurationSec": 101.365,
+      "dataSource": "OpenF1",
+      "path": "laps/2024_baku_Q_LEC_SOFT.json",
+      "roundNum": 17,
+      "isPole": true
+    },
+    {
+      "lapId": "2024_baku_Q_PIA_SOFT",
+      "year": 2024,
+      "track": "Baku",
+      "eventName": "Azerbaijan Grand Prix",
+      "circuitFull": "Baku City Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "PIA",
+      "driverFull": "Oscar Piastri",
+      "team": "McLaren",
+      "teamColor": "#ff8000",
+      "compound": "SOFT",
+      "lapTime": "1:41.686",
+      "lapDurationSec": 101.686,
+      "dataSource": "OpenF1",
+      "path": "laps/2024_baku_Q_PIA_SOFT.json",
+      "roundNum": 17,
+      "isPole": false
+    },
+    {
+      "lapId": "2024_baku_Q_SAI_SOFT",
+      "year": 2024,
+      "track": "Baku",
+      "eventName": "Azerbaijan Grand Prix",
+      "circuitFull": "Baku City Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "SAI",
+      "driverFull": "Carlos Sainz",
+      "team": "Ferrari",
+      "teamColor": "#e80020",
+      "compound": "SOFT",
+      "lapTime": "1:41.805",
+      "lapDurationSec": 101.805,
+      "dataSource": "OpenF1",
+      "path": "laps/2024_baku_Q_SAI_SOFT.json",
+      "roundNum": 17,
+      "isPole": false
     },
     {
       "lapId": "2024_singapore_Q_NOR_SOFT",
@@ -3869,7 +4294,9 @@
       "lapTime": "1:29.525",
       "lapDurationSec": 89.525,
       "dataSource": "OpenF1",
-      "path": "laps/2024_singapore_Q_NOR_SOFT.json"
+      "path": "laps/2024_singapore_Q_NOR_SOFT.json",
+      "roundNum": 18,
+      "isPole": true
     },
     {
       "lapId": "2024_singapore_Q_VER_SOFT",
@@ -3887,7 +4314,9 @@
       "lapTime": "1:29.680",
       "lapDurationSec": 89.68,
       "dataSource": "OpenF1",
-      "path": "laps/2024_singapore_Q_VER_SOFT.json"
+      "path": "laps/2024_singapore_Q_VER_SOFT.json",
+      "roundNum": 18,
+      "isPole": false
     },
     {
       "lapId": "2024_singapore_Q_HAM_SOFT",
@@ -3905,7 +4334,9 @@
       "lapTime": "1:29.841",
       "lapDurationSec": 89.841,
       "dataSource": "OpenF1",
-      "path": "laps/2024_singapore_Q_HAM_SOFT.json"
+      "path": "laps/2024_singapore_Q_HAM_SOFT.json",
+      "roundNum": 18,
+      "isPole": false
     },
     {
       "lapId": "2024_austin_Q_NOR_SOFT",
@@ -3923,7 +4354,9 @@
       "lapTime": "1:32.330",
       "lapDurationSec": 92.33,
       "dataSource": "OpenF1",
-      "path": "laps/2024_austin_Q_NOR_SOFT.json"
+      "path": "laps/2024_austin_Q_NOR_SOFT.json",
+      "roundNum": 19,
+      "isPole": true
     },
     {
       "lapId": "2024_austin_Q_VER_SOFT",
@@ -3941,7 +4374,9 @@
       "lapTime": "1:32.361",
       "lapDurationSec": 92.361,
       "dataSource": "OpenF1",
-      "path": "laps/2024_austin_Q_VER_SOFT.json"
+      "path": "laps/2024_austin_Q_VER_SOFT.json",
+      "roundNum": 19,
+      "isPole": false
     },
     {
       "lapId": "2024_austin_Q_SAI_SOFT",
@@ -3959,7 +4394,9 @@
       "lapTime": "1:32.652",
       "lapDurationSec": 92.652,
       "dataSource": "OpenF1",
-      "path": "laps/2024_austin_Q_SAI_SOFT.json"
+      "path": "laps/2024_austin_Q_SAI_SOFT.json",
+      "roundNum": 19,
+      "isPole": false
     },
     {
       "lapId": "2024_mexico_city_Q_SAI_SOFT",
@@ -3977,7 +4414,9 @@
       "lapTime": "1:15.946",
       "lapDurationSec": 75.946,
       "dataSource": "OpenF1",
-      "path": "laps/2024_mexico_city_Q_SAI_SOFT.json"
+      "path": "laps/2024_mexico_city_Q_SAI_SOFT.json",
+      "roundNum": 20,
+      "isPole": true
     },
     {
       "lapId": "2024_mexico_city_Q_VER_SOFT",
@@ -3995,7 +4434,9 @@
       "lapTime": "1:16.171",
       "lapDurationSec": 76.171,
       "dataSource": "OpenF1",
-      "path": "laps/2024_mexico_city_Q_VER_SOFT.json"
+      "path": "laps/2024_mexico_city_Q_VER_SOFT.json",
+      "roundNum": 20,
+      "isPole": false
     },
     {
       "lapId": "2024_mexico_city_Q_NOR_SOFT",
@@ -4013,7 +4454,9 @@
       "lapTime": "1:16.260",
       "lapDurationSec": 76.26,
       "dataSource": "OpenF1",
-      "path": "laps/2024_mexico_city_Q_NOR_SOFT.json"
+      "path": "laps/2024_mexico_city_Q_NOR_SOFT.json",
+      "roundNum": 20,
+      "isPole": false
     },
     {
       "lapId": "2024_interlagos_Q_NOR_INTERMEDIATE",
@@ -4031,7 +4474,9 @@
       "lapTime": "1:23.405",
       "lapDurationSec": 83.405,
       "dataSource": "OpenF1",
-      "path": "laps/2024_interlagos_Q_NOR_INTERMEDIATE.json"
+      "path": "laps/2024_interlagos_Q_NOR_INTERMEDIATE.json",
+      "roundNum": 21,
+      "isPole": true
     },
     {
       "lapId": "2024_interlagos_Q_RUS_INTERMEDIATE",
@@ -4049,7 +4494,9 @@
       "lapTime": "1:23.578",
       "lapDurationSec": 83.578,
       "dataSource": "OpenF1",
-      "path": "laps/2024_interlagos_Q_RUS_INTERMEDIATE.json"
+      "path": "laps/2024_interlagos_Q_RUS_INTERMEDIATE.json",
+      "roundNum": 21,
+      "isPole": false
     },
     {
       "lapId": "2024_interlagos_Q_TSU_INTERMEDIATE",
@@ -4067,7 +4514,9 @@
       "lapTime": "1:24.111",
       "lapDurationSec": 84.111,
       "dataSource": "OpenF1",
-      "path": "laps/2024_interlagos_Q_TSU_INTERMEDIATE.json"
+      "path": "laps/2024_interlagos_Q_TSU_INTERMEDIATE.json",
+      "roundNum": 21,
+      "isPole": false
     },
     {
       "lapId": "2024_las_vegas_Q_RUS_SOFT",
@@ -4085,7 +4534,9 @@
       "lapTime": "1:32.312",
       "lapDurationSec": 92.312,
       "dataSource": "OpenF1",
-      "path": "laps/2024_las_vegas_Q_RUS_SOFT.json"
+      "path": "laps/2024_las_vegas_Q_RUS_SOFT.json",
+      "roundNum": 22,
+      "isPole": true
     },
     {
       "lapId": "2024_las_vegas_Q_SAI_SOFT",
@@ -4103,7 +4554,9 @@
       "lapTime": "1:32.410",
       "lapDurationSec": 92.41,
       "dataSource": "OpenF1",
-      "path": "laps/2024_las_vegas_Q_SAI_SOFT.json"
+      "path": "laps/2024_las_vegas_Q_SAI_SOFT.json",
+      "roundNum": 22,
+      "isPole": false
     },
     {
       "lapId": "2024_las_vegas_Q_GAS_SOFT",
@@ -4121,7 +4574,9 @@
       "lapTime": "1:32.664",
       "lapDurationSec": 92.664,
       "dataSource": "OpenF1",
-      "path": "laps/2024_las_vegas_Q_GAS_SOFT.json"
+      "path": "laps/2024_las_vegas_Q_GAS_SOFT.json",
+      "roundNum": 22,
+      "isPole": false
     },
     {
       "lapId": "2024_lusail_Q_VER_SOFT",
@@ -4139,7 +4594,9 @@
       "lapTime": "1:20.520",
       "lapDurationSec": 80.52,
       "dataSource": "OpenF1",
-      "path": "laps/2024_lusail_Q_VER_SOFT.json"
+      "path": "laps/2024_lusail_Q_VER_SOFT.json",
+      "roundNum": 23,
+      "isPole": true
     },
     {
       "lapId": "2024_lusail_Q_RUS_SOFT",
@@ -4157,7 +4614,9 @@
       "lapTime": "1:20.575",
       "lapDurationSec": 80.575,
       "dataSource": "OpenF1",
-      "path": "laps/2024_lusail_Q_RUS_SOFT.json"
+      "path": "laps/2024_lusail_Q_RUS_SOFT.json",
+      "roundNum": 23,
+      "isPole": false
     },
     {
       "lapId": "2024_lusail_Q_NOR_SOFT",
@@ -4175,7 +4634,9 @@
       "lapTime": "1:20.772",
       "lapDurationSec": 80.772,
       "dataSource": "OpenF1",
-      "path": "laps/2024_lusail_Q_NOR_SOFT.json"
+      "path": "laps/2024_lusail_Q_NOR_SOFT.json",
+      "roundNum": 23,
+      "isPole": false
     },
     {
       "lapId": "2024_abu_dhabi_Q_NOR_SOFT",
@@ -4193,7 +4654,9 @@
       "lapTime": "1:22.595",
       "lapDurationSec": 82.595,
       "dataSource": "OpenF1",
-      "path": "laps/2024_abu_dhabi_Q_NOR_SOFT.json"
+      "path": "laps/2024_abu_dhabi_Q_NOR_SOFT.json",
+      "roundNum": 24,
+      "isPole": true
     },
     {
       "lapId": "2024_abu_dhabi_Q_PIA_SOFT",
@@ -4211,7 +4674,9 @@
       "lapTime": "1:22.804",
       "lapDurationSec": 82.804,
       "dataSource": "OpenF1",
-      "path": "laps/2024_abu_dhabi_Q_PIA_SOFT.json"
+      "path": "laps/2024_abu_dhabi_Q_PIA_SOFT.json",
+      "roundNum": 24,
+      "isPole": false
     },
     {
       "lapId": "2024_abu_dhabi_Q_SAI_SOFT",
@@ -4229,115 +4694,9 @@
       "lapTime": "1:22.824",
       "lapDurationSec": 82.824,
       "dataSource": "OpenF1",
-      "path": "laps/2024_abu_dhabi_Q_SAI_SOFT.json"
-    },
-    {
-      "lapId": "2025_bahrain_Q_PIA_SOFT",
-      "year": 2025,
-      "track": "Bahrain",
-      "eventName": "Bahrain Grand Prix",
-      "circuitFull": "Bahrain International Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "PIA",
-      "driverFull": "Oscar Piastri",
-      "team": "McLaren",
-      "teamColor": "#ff8000",
-      "compound": "SOFT",
-      "lapTime": "1:29.841",
-      "lapDurationSec": 89.841,
-      "dataSource": "OpenF1",
-      "path": "laps/2025_bahrain_Q_PIA_SOFT.json"
-    },
-    {
-      "lapId": "2025_bahrain_Q_RUS_SOFT",
-      "year": 2025,
-      "track": "Bahrain",
-      "eventName": "Bahrain Grand Prix",
-      "circuitFull": "Bahrain International Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "RUS",
-      "driverFull": "George Russell",
-      "team": "Mercedes",
-      "teamColor": "#27f4d2",
-      "compound": "SOFT",
-      "lapTime": "1:30.009",
-      "lapDurationSec": 90.009,
-      "dataSource": "OpenF1",
-      "path": "laps/2025_bahrain_Q_RUS_SOFT.json"
-    },
-    {
-      "lapId": "2025_bahrain_Q_LEC_SOFT",
-      "year": 2025,
-      "track": "Bahrain",
-      "eventName": "Bahrain Grand Prix",
-      "circuitFull": "Bahrain International Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#e80020",
-      "compound": "SOFT",
-      "lapTime": "1:30.175",
-      "lapDurationSec": 90.175,
-      "dataSource": "OpenF1",
-      "path": "laps/2025_bahrain_Q_LEC_SOFT.json"
-    },
-    {
-      "lapId": "2025_jeddah_Q_VER_SOFT",
-      "year": 2025,
-      "track": "Jeddah",
-      "eventName": "Saudi Arabian Grand Prix",
-      "circuitFull": "Jeddah Corniche Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#3671c6",
-      "compound": "SOFT",
-      "lapTime": "1:27.294",
-      "lapDurationSec": 87.294,
-      "dataSource": "OpenF1",
-      "path": "laps/2025_jeddah_Q_VER_SOFT.json"
-    },
-    {
-      "lapId": "2025_jeddah_Q_PIA_SOFT",
-      "year": 2025,
-      "track": "Jeddah",
-      "eventName": "Saudi Arabian Grand Prix",
-      "circuitFull": "Jeddah Corniche Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "PIA",
-      "driverFull": "Oscar Piastri",
-      "team": "McLaren",
-      "teamColor": "#ff8000",
-      "compound": "SOFT",
-      "lapTime": "1:27.304",
-      "lapDurationSec": 87.304,
-      "dataSource": "OpenF1",
-      "path": "laps/2025_jeddah_Q_PIA_SOFT.json"
-    },
-    {
-      "lapId": "2025_jeddah_Q_RUS_SOFT",
-      "year": 2025,
-      "track": "Jeddah",
-      "eventName": "Saudi Arabian Grand Prix",
-      "circuitFull": "Jeddah Corniche Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "RUS",
-      "driverFull": "George Russell",
-      "team": "Mercedes",
-      "teamColor": "#27f4d2",
-      "compound": "SOFT",
-      "lapTime": "1:27.407",
-      "lapDurationSec": 87.407,
-      "dataSource": "OpenF1",
-      "path": "laps/2025_jeddah_Q_RUS_SOFT.json"
+      "path": "laps/2024_abu_dhabi_Q_SAI_SOFT.json",
+      "roundNum": 24,
+      "isPole": false
     },
     {
       "lapId": "2025_melbourne_Q_NOR_SOFT",
@@ -4355,7 +4714,9 @@
       "lapTime": "1:15.096",
       "lapDurationSec": 75.096,
       "dataSource": "OpenF1",
-      "path": "laps/2025_melbourne_Q_NOR_SOFT.json"
+      "path": "laps/2025_melbourne_Q_NOR_SOFT.json",
+      "roundNum": 1,
+      "isPole": true
     },
     {
       "lapId": "2025_melbourne_Q_PIA_SOFT",
@@ -4373,7 +4734,9 @@
       "lapTime": "1:15.180",
       "lapDurationSec": 75.18,
       "dataSource": "OpenF1",
-      "path": "laps/2025_melbourne_Q_PIA_SOFT.json"
+      "path": "laps/2025_melbourne_Q_PIA_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2025_melbourne_Q_VER_SOFT",
@@ -4391,7 +4754,9 @@
       "lapTime": "1:15.481",
       "lapDurationSec": 75.481,
       "dataSource": "OpenF1",
-      "path": "laps/2025_melbourne_Q_VER_SOFT.json"
+      "path": "laps/2025_melbourne_Q_VER_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2025_shanghai_Q_PIA_SOFT",
@@ -4409,7 +4774,9 @@
       "lapTime": "1:30.641",
       "lapDurationSec": 90.641,
       "dataSource": "OpenF1",
-      "path": "laps/2025_shanghai_Q_PIA_SOFT.json"
+      "path": "laps/2025_shanghai_Q_PIA_SOFT.json",
+      "roundNum": 2,
+      "isPole": true
     },
     {
       "lapId": "2025_shanghai_Q_RUS_SOFT",
@@ -4427,7 +4794,9 @@
       "lapTime": "1:30.723",
       "lapDurationSec": 90.723,
       "dataSource": "OpenF1",
-      "path": "laps/2025_shanghai_Q_RUS_SOFT.json"
+      "path": "laps/2025_shanghai_Q_RUS_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2025_shanghai_Q_NOR_SOFT",
@@ -4445,7 +4814,9 @@
       "lapTime": "1:30.787",
       "lapDurationSec": 90.787,
       "dataSource": "OpenF1",
-      "path": "laps/2025_shanghai_Q_NOR_SOFT.json"
+      "path": "laps/2025_shanghai_Q_NOR_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2025_suzuka_Q_VER_SOFT",
@@ -4463,7 +4834,9 @@
       "lapTime": "1:26.983",
       "lapDurationSec": 86.983,
       "dataSource": "OpenF1",
-      "path": "laps/2025_suzuka_Q_VER_SOFT.json"
+      "path": "laps/2025_suzuka_Q_VER_SOFT.json",
+      "roundNum": 3,
+      "isPole": true
     },
     {
       "lapId": "2025_suzuka_Q_NOR_SOFT",
@@ -4481,7 +4854,9 @@
       "lapTime": "1:26.995",
       "lapDurationSec": 86.995,
       "dataSource": "OpenF1",
-      "path": "laps/2025_suzuka_Q_NOR_SOFT.json"
+      "path": "laps/2025_suzuka_Q_NOR_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2025_suzuka_Q_PIA_SOFT",
@@ -4499,7 +4874,129 @@
       "lapTime": "1:27.027",
       "lapDurationSec": 87.027,
       "dataSource": "OpenF1",
-      "path": "laps/2025_suzuka_Q_PIA_SOFT.json"
+      "path": "laps/2025_suzuka_Q_PIA_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
+    },
+    {
+      "lapId": "2025_bahrain_Q_PIA_SOFT",
+      "year": 2025,
+      "track": "Bahrain",
+      "eventName": "Bahrain Grand Prix",
+      "circuitFull": "Bahrain International Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "PIA",
+      "driverFull": "Oscar Piastri",
+      "team": "McLaren",
+      "teamColor": "#ff8000",
+      "compound": "SOFT",
+      "lapTime": "1:29.841",
+      "lapDurationSec": 89.841,
+      "dataSource": "OpenF1",
+      "path": "laps/2025_bahrain_Q_PIA_SOFT.json",
+      "roundNum": 4,
+      "isPole": true
+    },
+    {
+      "lapId": "2025_bahrain_Q_RUS_SOFT",
+      "year": 2025,
+      "track": "Bahrain",
+      "eventName": "Bahrain Grand Prix",
+      "circuitFull": "Bahrain International Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "RUS",
+      "driverFull": "George Russell",
+      "team": "Mercedes",
+      "teamColor": "#27f4d2",
+      "compound": "SOFT",
+      "lapTime": "1:30.009",
+      "lapDurationSec": 90.009,
+      "dataSource": "OpenF1",
+      "path": "laps/2025_bahrain_Q_RUS_SOFT.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2025_bahrain_Q_LEC_SOFT",
+      "year": 2025,
+      "track": "Bahrain",
+      "eventName": "Bahrain Grand Prix",
+      "circuitFull": "Bahrain International Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#e80020",
+      "compound": "SOFT",
+      "lapTime": "1:30.175",
+      "lapDurationSec": 90.175,
+      "dataSource": "OpenF1",
+      "path": "laps/2025_bahrain_Q_LEC_SOFT.json",
+      "roundNum": 4,
+      "isPole": false
+    },
+    {
+      "lapId": "2025_jeddah_Q_VER_SOFT",
+      "year": 2025,
+      "track": "Jeddah",
+      "eventName": "Saudi Arabian Grand Prix",
+      "circuitFull": "Jeddah Corniche Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#3671c6",
+      "compound": "SOFT",
+      "lapTime": "1:27.294",
+      "lapDurationSec": 87.294,
+      "dataSource": "OpenF1",
+      "path": "laps/2025_jeddah_Q_VER_SOFT.json",
+      "roundNum": 5,
+      "isPole": true
+    },
+    {
+      "lapId": "2025_jeddah_Q_PIA_SOFT",
+      "year": 2025,
+      "track": "Jeddah",
+      "eventName": "Saudi Arabian Grand Prix",
+      "circuitFull": "Jeddah Corniche Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "PIA",
+      "driverFull": "Oscar Piastri",
+      "team": "McLaren",
+      "teamColor": "#ff8000",
+      "compound": "SOFT",
+      "lapTime": "1:27.304",
+      "lapDurationSec": 87.304,
+      "dataSource": "OpenF1",
+      "path": "laps/2025_jeddah_Q_PIA_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
+    },
+    {
+      "lapId": "2025_jeddah_Q_RUS_SOFT",
+      "year": 2025,
+      "track": "Jeddah",
+      "eventName": "Saudi Arabian Grand Prix",
+      "circuitFull": "Jeddah Corniche Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "RUS",
+      "driverFull": "George Russell",
+      "team": "Mercedes",
+      "teamColor": "#27f4d2",
+      "compound": "SOFT",
+      "lapTime": "1:27.407",
+      "lapDurationSec": 87.407,
+      "dataSource": "OpenF1",
+      "path": "laps/2025_jeddah_Q_RUS_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2025_miami_Q_VER_SOFT",
@@ -4517,7 +5014,9 @@
       "lapTime": "1:26.204",
       "lapDurationSec": 86.204,
       "dataSource": "OpenF1",
-      "path": "laps/2025_miami_Q_VER_SOFT.json"
+      "path": "laps/2025_miami_Q_VER_SOFT.json",
+      "roundNum": 6,
+      "isPole": true
     },
     {
       "lapId": "2025_miami_Q_NOR_SOFT",
@@ -4535,7 +5034,9 @@
       "lapTime": "1:26.269",
       "lapDurationSec": 86.269,
       "dataSource": "OpenF1",
-      "path": "laps/2025_miami_Q_NOR_SOFT.json"
+      "path": "laps/2025_miami_Q_NOR_SOFT.json",
+      "roundNum": 6,
+      "isPole": false
     },
     {
       "lapId": "2025_miami_Q_ANT_SOFT",
@@ -4553,7 +5054,9 @@
       "lapTime": "1:26.271",
       "lapDurationSec": 86.271,
       "dataSource": "OpenF1",
-      "path": "laps/2025_miami_Q_ANT_SOFT.json"
+      "path": "laps/2025_miami_Q_ANT_SOFT.json",
+      "roundNum": 6,
+      "isPole": false
     },
     {
       "lapId": "2025_imola_Q_PIA_SOFT",
@@ -4571,7 +5074,9 @@
       "lapTime": "1:14.670",
       "lapDurationSec": 74.67,
       "dataSource": "OpenF1",
-      "path": "laps/2025_imola_Q_PIA_SOFT.json"
+      "path": "laps/2025_imola_Q_PIA_SOFT.json",
+      "roundNum": 7,
+      "isPole": true
     },
     {
       "lapId": "2025_imola_Q_VER_SOFT",
@@ -4589,7 +5094,9 @@
       "lapTime": "1:14.704",
       "lapDurationSec": 74.704,
       "dataSource": "OpenF1",
-      "path": "laps/2025_imola_Q_VER_SOFT.json"
+      "path": "laps/2025_imola_Q_VER_SOFT.json",
+      "roundNum": 7,
+      "isPole": false
     },
     {
       "lapId": "2025_imola_Q_RUS_SOFT",
@@ -4607,7 +5114,9 @@
       "lapTime": "1:14.807",
       "lapDurationSec": 74.807,
       "dataSource": "OpenF1",
-      "path": "laps/2025_imola_Q_RUS_SOFT.json"
+      "path": "laps/2025_imola_Q_RUS_SOFT.json",
+      "roundNum": 7,
+      "isPole": false
     },
     {
       "lapId": "2025_monaco_Q_NOR_SOFT",
@@ -4625,7 +5134,9 @@
       "lapTime": "1:09.954",
       "lapDurationSec": 69.954,
       "dataSource": "OpenF1",
-      "path": "laps/2025_monaco_Q_NOR_SOFT.json"
+      "path": "laps/2025_monaco_Q_NOR_SOFT.json",
+      "roundNum": 8,
+      "isPole": true
     },
     {
       "lapId": "2025_monaco_Q_LEC_SOFT",
@@ -4643,7 +5154,9 @@
       "lapTime": "1:10.063",
       "lapDurationSec": 70.063,
       "dataSource": "OpenF1",
-      "path": "laps/2025_monaco_Q_LEC_SOFT.json"
+      "path": "laps/2025_monaco_Q_LEC_SOFT.json",
+      "roundNum": 8,
+      "isPole": false
     },
     {
       "lapId": "2025_monaco_Q_PIA_SOFT",
@@ -4661,7 +5174,9 @@
       "lapTime": "1:10.129",
       "lapDurationSec": 70.129,
       "dataSource": "OpenF1",
-      "path": "laps/2025_monaco_Q_PIA_SOFT.json"
+      "path": "laps/2025_monaco_Q_PIA_SOFT.json",
+      "roundNum": 8,
+      "isPole": false
     },
     {
       "lapId": "2025_barcelona_Q_PIA_SOFT",
@@ -4679,7 +5194,9 @@
       "lapTime": "1:11.546",
       "lapDurationSec": 71.546,
       "dataSource": "OpenF1",
-      "path": "laps/2025_barcelona_Q_PIA_SOFT.json"
+      "path": "laps/2025_barcelona_Q_PIA_SOFT.json",
+      "roundNum": 9,
+      "isPole": true
     },
     {
       "lapId": "2025_barcelona_Q_NOR_SOFT",
@@ -4697,7 +5214,9 @@
       "lapTime": "1:11.755",
       "lapDurationSec": 71.755,
       "dataSource": "OpenF1",
-      "path": "laps/2025_barcelona_Q_NOR_SOFT.json"
+      "path": "laps/2025_barcelona_Q_NOR_SOFT.json",
+      "roundNum": 9,
+      "isPole": false
     },
     {
       "lapId": "2025_barcelona_Q_VER_SOFT",
@@ -4715,7 +5234,9 @@
       "lapTime": "1:11.848",
       "lapDurationSec": 71.848,
       "dataSource": "OpenF1",
-      "path": "laps/2025_barcelona_Q_VER_SOFT.json"
+      "path": "laps/2025_barcelona_Q_VER_SOFT.json",
+      "roundNum": 9,
+      "isPole": false
     },
     {
       "lapId": "2025_montreal_Q_RUS_SOFT",
@@ -4733,7 +5254,9 @@
       "lapTime": "1:10.899",
       "lapDurationSec": 70.899,
       "dataSource": "OpenF1",
-      "path": "laps/2025_montreal_Q_RUS_SOFT.json"
+      "path": "laps/2025_montreal_Q_RUS_SOFT.json",
+      "roundNum": 10,
+      "isPole": true
     },
     {
       "lapId": "2025_montreal_Q_VER_SOFT",
@@ -4751,7 +5274,9 @@
       "lapTime": "1:11.059",
       "lapDurationSec": 71.059,
       "dataSource": "OpenF1",
-      "path": "laps/2025_montreal_Q_VER_SOFT.json"
+      "path": "laps/2025_montreal_Q_VER_SOFT.json",
+      "roundNum": 10,
+      "isPole": false
     },
     {
       "lapId": "2025_montreal_Q_PIA_SOFT",
@@ -4769,7 +5294,9 @@
       "lapTime": "1:11.120",
       "lapDurationSec": 71.12,
       "dataSource": "OpenF1",
-      "path": "laps/2025_montreal_Q_PIA_SOFT.json"
+      "path": "laps/2025_montreal_Q_PIA_SOFT.json",
+      "roundNum": 10,
+      "isPole": false
     },
     {
       "lapId": "2025_austria_Q_NOR_SOFT",
@@ -4787,7 +5314,9 @@
       "lapTime": "1:03.971",
       "lapDurationSec": 63.971,
       "dataSource": "OpenF1",
-      "path": "laps/2025_austria_Q_NOR_SOFT.json"
+      "path": "laps/2025_austria_Q_NOR_SOFT.json",
+      "roundNum": 11,
+      "isPole": true
     },
     {
       "lapId": "2025_austria_Q_LEC_SOFT",
@@ -4805,7 +5334,9 @@
       "lapTime": "1:04.492",
       "lapDurationSec": 64.492,
       "dataSource": "OpenF1",
-      "path": "laps/2025_austria_Q_LEC_SOFT.json"
+      "path": "laps/2025_austria_Q_LEC_SOFT.json",
+      "roundNum": 11,
+      "isPole": false
     },
     {
       "lapId": "2025_austria_Q_PIA_SOFT",
@@ -4823,7 +5354,9 @@
       "lapTime": "1:04.554",
       "lapDurationSec": 64.554,
       "dataSource": "OpenF1",
-      "path": "laps/2025_austria_Q_PIA_SOFT.json"
+      "path": "laps/2025_austria_Q_PIA_SOFT.json",
+      "roundNum": 11,
+      "isPole": false
     },
     {
       "lapId": "2025_silverstone_Q_VER_SOFT",
@@ -4841,7 +5374,9 @@
       "lapTime": "1:24.892",
       "lapDurationSec": 84.892,
       "dataSource": "OpenF1",
-      "path": "laps/2025_silverstone_Q_VER_SOFT.json"
+      "path": "laps/2025_silverstone_Q_VER_SOFT.json",
+      "roundNum": 12,
+      "isPole": true
     },
     {
       "lapId": "2025_silverstone_Q_PIA_SOFT",
@@ -4859,7 +5394,9 @@
       "lapTime": "1:24.995",
       "lapDurationSec": 84.995,
       "dataSource": "OpenF1",
-      "path": "laps/2025_silverstone_Q_PIA_SOFT.json"
+      "path": "laps/2025_silverstone_Q_PIA_SOFT.json",
+      "roundNum": 12,
+      "isPole": false
     },
     {
       "lapId": "2025_silverstone_Q_NOR_SOFT",
@@ -4877,61 +5414,9 @@
       "lapTime": "1:25.010",
       "lapDurationSec": 85.01,
       "dataSource": "OpenF1",
-      "path": "laps/2025_silverstone_Q_NOR_SOFT.json"
-    },
-    {
-      "lapId": "2025_budapest_Q_NOR_SOFT",
-      "year": 2025,
-      "track": "Budapest",
-      "eventName": "Hungarian Grand Prix",
-      "circuitFull": "Hungaroring",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "NOR",
-      "driverFull": "Lando Norris",
-      "team": "McLaren",
-      "teamColor": "#f47600",
-      "compound": "SOFT",
-      "lapTime": "1:14.890",
-      "lapDurationSec": 74.89,
-      "dataSource": "OpenF1",
-      "path": "laps/2025_budapest_Q_NOR_SOFT.json"
-    },
-    {
-      "lapId": "2025_budapest_Q_PIA_SOFT",
-      "year": 2025,
-      "track": "Budapest",
-      "eventName": "Hungarian Grand Prix",
-      "circuitFull": "Hungaroring",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "PIA",
-      "driverFull": "Oscar Piastri",
-      "team": "McLaren",
-      "teamColor": "#f47600",
-      "compound": "SOFT",
-      "lapTime": "1:14.941",
-      "lapDurationSec": 74.941,
-      "dataSource": "OpenF1",
-      "path": "laps/2025_budapest_Q_PIA_SOFT.json"
-    },
-    {
-      "lapId": "2025_budapest_Q_LEC_SOFT",
-      "year": 2025,
-      "track": "Budapest",
-      "eventName": "Hungarian Grand Prix",
-      "circuitFull": "Hungaroring",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#ed1131",
-      "compound": "SOFT",
-      "lapTime": "1:15.372",
-      "lapDurationSec": 75.372,
-      "dataSource": "OpenF1",
-      "path": "laps/2025_budapest_Q_LEC_SOFT.json"
+      "path": "laps/2025_silverstone_Q_NOR_SOFT.json",
+      "roundNum": 12,
+      "isPole": false
     },
     {
       "lapId": "2025_spa_Q_NOR_SOFT",
@@ -4949,7 +5434,9 @@
       "lapTime": "1:40.562",
       "lapDurationSec": 100.562,
       "dataSource": "OpenF1",
-      "path": "laps/2025_spa_Q_NOR_SOFT.json"
+      "path": "laps/2025_spa_Q_NOR_SOFT.json",
+      "roundNum": 13,
+      "isPole": true
     },
     {
       "lapId": "2025_spa_Q_PIA_SOFT",
@@ -4967,7 +5454,9 @@
       "lapTime": "1:40.626",
       "lapDurationSec": 100.626,
       "dataSource": "OpenF1",
-      "path": "laps/2025_spa_Q_PIA_SOFT.json"
+      "path": "laps/2025_spa_Q_PIA_SOFT.json",
+      "roundNum": 13,
+      "isPole": false
     },
     {
       "lapId": "2025_spa_Q_LEC_SOFT",
@@ -4985,7 +5474,69 @@
       "lapTime": "1:40.900",
       "lapDurationSec": 100.9,
       "dataSource": "OpenF1",
-      "path": "laps/2025_spa_Q_LEC_SOFT.json"
+      "path": "laps/2025_spa_Q_LEC_SOFT.json",
+      "roundNum": 13,
+      "isPole": false
+    },
+    {
+      "lapId": "2025_budapest_Q_NOR_SOFT",
+      "year": 2025,
+      "track": "Budapest",
+      "eventName": "Hungarian Grand Prix",
+      "circuitFull": "Hungaroring",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "NOR",
+      "driverFull": "Lando Norris",
+      "team": "McLaren",
+      "teamColor": "#f47600",
+      "compound": "SOFT",
+      "lapTime": "1:14.890",
+      "lapDurationSec": 74.89,
+      "dataSource": "OpenF1",
+      "path": "laps/2025_budapest_Q_NOR_SOFT.json",
+      "roundNum": 14,
+      "isPole": true
+    },
+    {
+      "lapId": "2025_budapest_Q_PIA_SOFT",
+      "year": 2025,
+      "track": "Budapest",
+      "eventName": "Hungarian Grand Prix",
+      "circuitFull": "Hungaroring",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "PIA",
+      "driverFull": "Oscar Piastri",
+      "team": "McLaren",
+      "teamColor": "#f47600",
+      "compound": "SOFT",
+      "lapTime": "1:14.941",
+      "lapDurationSec": 74.941,
+      "dataSource": "OpenF1",
+      "path": "laps/2025_budapest_Q_PIA_SOFT.json",
+      "roundNum": 14,
+      "isPole": false
+    },
+    {
+      "lapId": "2025_budapest_Q_LEC_SOFT",
+      "year": 2025,
+      "track": "Budapest",
+      "eventName": "Hungarian Grand Prix",
+      "circuitFull": "Hungaroring",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#ed1131",
+      "compound": "SOFT",
+      "lapTime": "1:15.372",
+      "lapDurationSec": 75.372,
+      "dataSource": "OpenF1",
+      "path": "laps/2025_budapest_Q_LEC_SOFT.json",
+      "roundNum": 14,
+      "isPole": false
     },
     {
       "lapId": "2025_zandvoort_Q_PIA_SOFT",
@@ -5003,7 +5554,9 @@
       "lapTime": "1:08.662",
       "lapDurationSec": 68.662,
       "dataSource": "OpenF1",
-      "path": "laps/2025_zandvoort_Q_PIA_SOFT.json"
+      "path": "laps/2025_zandvoort_Q_PIA_SOFT.json",
+      "roundNum": 15,
+      "isPole": true
     },
     {
       "lapId": "2025_zandvoort_Q_NOR_SOFT",
@@ -5021,7 +5574,9 @@
       "lapTime": "1:08.674",
       "lapDurationSec": 68.674,
       "dataSource": "OpenF1",
-      "path": "laps/2025_zandvoort_Q_NOR_SOFT.json"
+      "path": "laps/2025_zandvoort_Q_NOR_SOFT.json",
+      "roundNum": 15,
+      "isPole": false
     },
     {
       "lapId": "2025_zandvoort_Q_VER_SOFT",
@@ -5039,7 +5594,9 @@
       "lapTime": "1:08.925",
       "lapDurationSec": 68.925,
       "dataSource": "OpenF1",
-      "path": "laps/2025_zandvoort_Q_VER_SOFT.json"
+      "path": "laps/2025_zandvoort_Q_VER_SOFT.json",
+      "roundNum": 15,
+      "isPole": false
     },
     {
       "lapId": "2025_monza_Q_VER_SOFT",
@@ -5057,7 +5614,9 @@
       "lapTime": "1:18.792",
       "lapDurationSec": 78.792,
       "dataSource": "OpenF1",
-      "path": "laps/2025_monza_Q_VER_SOFT.json"
+      "path": "laps/2025_monza_Q_VER_SOFT.json",
+      "roundNum": 16,
+      "isPole": true
     },
     {
       "lapId": "2025_monza_Q_NOR_SOFT",
@@ -5075,7 +5634,9 @@
       "lapTime": "1:18.869",
       "lapDurationSec": 78.869,
       "dataSource": "OpenF1",
-      "path": "laps/2025_monza_Q_NOR_SOFT.json"
+      "path": "laps/2025_monza_Q_NOR_SOFT.json",
+      "roundNum": 16,
+      "isPole": false
     },
     {
       "lapId": "2025_monza_Q_PIA_SOFT",
@@ -5093,7 +5654,9 @@
       "lapTime": "1:18.982",
       "lapDurationSec": 78.982,
       "dataSource": "OpenF1",
-      "path": "laps/2025_monza_Q_PIA_SOFT.json"
+      "path": "laps/2025_monza_Q_PIA_SOFT.json",
+      "roundNum": 16,
+      "isPole": false
     },
     {
       "lapId": "2025_singapore_Q_RUS_SOFT",
@@ -5111,7 +5674,9 @@
       "lapTime": "1:29.158",
       "lapDurationSec": 89.158,
       "dataSource": "OpenF1",
-      "path": "laps/2025_singapore_Q_RUS_SOFT.json"
+      "path": "laps/2025_singapore_Q_RUS_SOFT.json",
+      "roundNum": 18,
+      "isPole": true
     },
     {
       "lapId": "2025_singapore_Q_VER_SOFT",
@@ -5129,7 +5694,9 @@
       "lapTime": "1:29.340",
       "lapDurationSec": 89.34,
       "dataSource": "OpenF1",
-      "path": "laps/2025_singapore_Q_VER_SOFT.json"
+      "path": "laps/2025_singapore_Q_VER_SOFT.json",
+      "roundNum": 18,
+      "isPole": false
     },
     {
       "lapId": "2025_singapore_Q_PIA_SOFT",
@@ -5147,7 +5714,9 @@
       "lapTime": "1:29.524",
       "lapDurationSec": 89.524,
       "dataSource": "OpenF1",
-      "path": "laps/2025_singapore_Q_PIA_SOFT.json"
+      "path": "laps/2025_singapore_Q_PIA_SOFT.json",
+      "roundNum": 18,
+      "isPole": false
     },
     {
       "lapId": "2025_austin_Q_VER_SOFT",
@@ -5165,7 +5734,9 @@
       "lapTime": "1:32.510",
       "lapDurationSec": 92.51,
       "dataSource": "OpenF1",
-      "path": "laps/2025_austin_Q_VER_SOFT.json"
+      "path": "laps/2025_austin_Q_VER_SOFT.json",
+      "roundNum": 19,
+      "isPole": true
     },
     {
       "lapId": "2025_austin_Q_NOR_SOFT",
@@ -5183,7 +5754,9 @@
       "lapTime": "1:32.801",
       "lapDurationSec": 92.801,
       "dataSource": "OpenF1",
-      "path": "laps/2025_austin_Q_NOR_SOFT.json"
+      "path": "laps/2025_austin_Q_NOR_SOFT.json",
+      "roundNum": 19,
+      "isPole": false
     },
     {
       "lapId": "2025_austin_Q_LEC_SOFT",
@@ -5201,7 +5774,9 @@
       "lapTime": "1:32.807",
       "lapDurationSec": 92.807,
       "dataSource": "OpenF1",
-      "path": "laps/2025_austin_Q_LEC_SOFT.json"
+      "path": "laps/2025_austin_Q_LEC_SOFT.json",
+      "roundNum": 19,
+      "isPole": false
     },
     {
       "lapId": "2025_mexico_city_Q_NOR_SOFT",
@@ -5219,7 +5794,9 @@
       "lapTime": "1:15.586",
       "lapDurationSec": 75.586,
       "dataSource": "OpenF1",
-      "path": "laps/2025_mexico_city_Q_NOR_SOFT.json"
+      "path": "laps/2025_mexico_city_Q_NOR_SOFT.json",
+      "roundNum": 20,
+      "isPole": true
     },
     {
       "lapId": "2025_mexico_city_Q_LEC_SOFT",
@@ -5237,7 +5814,9 @@
       "lapTime": "1:15.848",
       "lapDurationSec": 75.848,
       "dataSource": "OpenF1",
-      "path": "laps/2025_mexico_city_Q_LEC_SOFT.json"
+      "path": "laps/2025_mexico_city_Q_LEC_SOFT.json",
+      "roundNum": 20,
+      "isPole": false
     },
     {
       "lapId": "2025_mexico_city_Q_HAM_SOFT",
@@ -5255,7 +5834,9 @@
       "lapTime": "1:15.938",
       "lapDurationSec": 75.938,
       "dataSource": "OpenF1",
-      "path": "laps/2025_mexico_city_Q_HAM_SOFT.json"
+      "path": "laps/2025_mexico_city_Q_HAM_SOFT.json",
+      "roundNum": 20,
+      "isPole": false
     },
     {
       "lapId": "2025_interlagos_Q_NOR_SOFT",
@@ -5273,7 +5854,9 @@
       "lapTime": "1:09.511",
       "lapDurationSec": 69.511,
       "dataSource": "OpenF1",
-      "path": "laps/2025_interlagos_Q_NOR_SOFT.json"
+      "path": "laps/2025_interlagos_Q_NOR_SOFT.json",
+      "roundNum": 21,
+      "isPole": true
     },
     {
       "lapId": "2025_interlagos_Q_ANT_SOFT",
@@ -5291,7 +5874,9 @@
       "lapTime": "1:09.685",
       "lapDurationSec": 69.685,
       "dataSource": "OpenF1",
-      "path": "laps/2025_interlagos_Q_ANT_SOFT.json"
+      "path": "laps/2025_interlagos_Q_ANT_SOFT.json",
+      "roundNum": 21,
+      "isPole": false
     },
     {
       "lapId": "2025_interlagos_Q_LEC_SOFT",
@@ -5309,7 +5894,9 @@
       "lapTime": "1:09.801",
       "lapDurationSec": 69.801,
       "dataSource": "OpenF1",
-      "path": "laps/2025_interlagos_Q_LEC_SOFT.json"
+      "path": "laps/2025_interlagos_Q_LEC_SOFT.json",
+      "roundNum": 21,
+      "isPole": false
     },
     {
       "lapId": "2025_las_vegas_Q_NOR_SOFT",
@@ -5327,7 +5914,9 @@
       "lapTime": "1:47.934",
       "lapDurationSec": 107.934,
       "dataSource": "OpenF1",
-      "path": "laps/2025_las_vegas_Q_NOR_SOFT.json"
+      "path": "laps/2025_las_vegas_Q_NOR_SOFT.json",
+      "roundNum": 22,
+      "isPole": true
     },
     {
       "lapId": "2025_las_vegas_Q_VER_SOFT",
@@ -5345,7 +5934,9 @@
       "lapTime": "1:48.257",
       "lapDurationSec": 108.257,
       "dataSource": "OpenF1",
-      "path": "laps/2025_las_vegas_Q_VER_SOFT.json"
+      "path": "laps/2025_las_vegas_Q_VER_SOFT.json",
+      "roundNum": 22,
+      "isPole": false
     },
     {
       "lapId": "2025_las_vegas_Q_SAI_SOFT",
@@ -5363,7 +5954,9 @@
       "lapTime": "1:48.296",
       "lapDurationSec": 108.296,
       "dataSource": "OpenF1",
-      "path": "laps/2025_las_vegas_Q_SAI_SOFT.json"
+      "path": "laps/2025_las_vegas_Q_SAI_SOFT.json",
+      "roundNum": 22,
+      "isPole": false
     },
     {
       "lapId": "2025_lusail_Q_PIA_SOFT",
@@ -5381,7 +5974,9 @@
       "lapTime": "1:19.387",
       "lapDurationSec": 79.387,
       "dataSource": "OpenF1",
-      "path": "laps/2025_lusail_Q_PIA_SOFT.json"
+      "path": "laps/2025_lusail_Q_PIA_SOFT.json",
+      "roundNum": 23,
+      "isPole": true
     },
     {
       "lapId": "2025_lusail_Q_NOR_SOFT",
@@ -5399,7 +5994,9 @@
       "lapTime": "1:19.495",
       "lapDurationSec": 79.495,
       "dataSource": "OpenF1",
-      "path": "laps/2025_lusail_Q_NOR_SOFT.json"
+      "path": "laps/2025_lusail_Q_NOR_SOFT.json",
+      "roundNum": 23,
+      "isPole": false
     },
     {
       "lapId": "2025_lusail_Q_VER_SOFT",
@@ -5417,7 +6014,9 @@
       "lapTime": "1:19.651",
       "lapDurationSec": 79.651,
       "dataSource": "OpenF1",
-      "path": "laps/2025_lusail_Q_VER_SOFT.json"
+      "path": "laps/2025_lusail_Q_VER_SOFT.json",
+      "roundNum": 23,
+      "isPole": false
     },
     {
       "lapId": "2025_abu_dhabi_Q_VER_SOFT",
@@ -5435,7 +6034,9 @@
       "lapTime": "1:22.207",
       "lapDurationSec": 82.207,
       "dataSource": "OpenF1",
-      "path": "laps/2025_abu_dhabi_Q_VER_SOFT.json"
+      "path": "laps/2025_abu_dhabi_Q_VER_SOFT.json",
+      "roundNum": 24,
+      "isPole": true
     },
     {
       "lapId": "2025_abu_dhabi_Q_NOR_SOFT",
@@ -5453,7 +6054,9 @@
       "lapTime": "1:22.408",
       "lapDurationSec": 82.408,
       "dataSource": "OpenF1",
-      "path": "laps/2025_abu_dhabi_Q_NOR_SOFT.json"
+      "path": "laps/2025_abu_dhabi_Q_NOR_SOFT.json",
+      "roundNum": 24,
+      "isPole": false
     },
     {
       "lapId": "2025_abu_dhabi_Q_PIA_SOFT",
@@ -5471,7 +6074,9 @@
       "lapTime": "1:22.437",
       "lapDurationSec": 82.437,
       "dataSource": "OpenF1",
-      "path": "laps/2025_abu_dhabi_Q_PIA_SOFT.json"
+      "path": "laps/2025_abu_dhabi_Q_PIA_SOFT.json",
+      "roundNum": 24,
+      "isPole": false
     },
     {
       "lapId": "2026_melbourne_Q_RUS_SOFT",
@@ -5489,7 +6094,9 @@
       "lapTime": "1:18.518",
       "lapDurationSec": 78.518,
       "dataSource": "OpenF1",
-      "path": "laps/2026_melbourne_Q_RUS_SOFT.json"
+      "path": "laps/2026_melbourne_Q_RUS_SOFT.json",
+      "roundNum": 1,
+      "isPole": true
     },
     {
       "lapId": "2026_melbourne_Q_ANT_SOFT",
@@ -5507,7 +6114,9 @@
       "lapTime": "1:18.811",
       "lapDurationSec": 78.811,
       "dataSource": "OpenF1",
-      "path": "laps/2026_melbourne_Q_ANT_SOFT.json"
+      "path": "laps/2026_melbourne_Q_ANT_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2026_melbourne_Q_HAD_SOFT",
@@ -5525,7 +6134,9 @@
       "lapTime": "1:19.303",
       "lapDurationSec": 79.303,
       "dataSource": "OpenF1",
-      "path": "laps/2026_melbourne_Q_HAD_SOFT.json"
+      "path": "laps/2026_melbourne_Q_HAD_SOFT.json",
+      "roundNum": 1,
+      "isPole": false
     },
     {
       "lapId": "2026_shanghai_Q_ANT_SOFT",
@@ -5543,7 +6154,9 @@
       "lapTime": "1:32.064",
       "lapDurationSec": 92.064,
       "dataSource": "OpenF1",
-      "path": "laps/2026_shanghai_Q_ANT_SOFT.json"
+      "path": "laps/2026_shanghai_Q_ANT_SOFT.json",
+      "roundNum": 2,
+      "isPole": true
     },
     {
       "lapId": "2026_shanghai_Q_RUS_SOFT",
@@ -5561,7 +6174,9 @@
       "lapTime": "1:32.286",
       "lapDurationSec": 92.286,
       "dataSource": "OpenF1",
-      "path": "laps/2026_shanghai_Q_RUS_SOFT.json"
+      "path": "laps/2026_shanghai_Q_RUS_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2026_shanghai_Q_HAM_SOFT",
@@ -5579,7 +6194,9 @@
       "lapTime": "1:32.415",
       "lapDurationSec": 92.415,
       "dataSource": "OpenF1",
-      "path": "laps/2026_shanghai_Q_HAM_SOFT.json"
+      "path": "laps/2026_shanghai_Q_HAM_SOFT.json",
+      "roundNum": 2,
+      "isPole": false
     },
     {
       "lapId": "2026_suzuka_Q_ANT_SOFT",
@@ -5597,7 +6214,9 @@
       "lapTime": "1:28.778",
       "lapDurationSec": 88.778,
       "dataSource": "OpenF1",
-      "path": "laps/2026_suzuka_Q_ANT_SOFT.json"
+      "path": "laps/2026_suzuka_Q_ANT_SOFT.json",
+      "roundNum": 3,
+      "isPole": true
     },
     {
       "lapId": "2026_suzuka_Q_RUS_SOFT",
@@ -5615,7 +6234,9 @@
       "lapTime": "1:29.076",
       "lapDurationSec": 89.076,
       "dataSource": "OpenF1",
-      "path": "laps/2026_suzuka_Q_RUS_SOFT.json"
+      "path": "laps/2026_suzuka_Q_RUS_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2026_suzuka_Q_PIA_SOFT",
@@ -5633,61 +6254,9 @@
       "lapTime": "1:29.132",
       "lapDurationSec": 89.132,
       "dataSource": "OpenF1",
-      "path": "laps/2026_suzuka_Q_PIA_SOFT.json"
-    },
-    {
-      "lapId": "2026_baku_Q_RUS_SOFT",
-      "year": 2026,
-      "track": "Baku",
-      "eventName": "Azerbaijan Grand Prix",
-      "circuitFull": "Baku City Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "RUS",
-      "driverFull": "George Russell",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:42.526",
-      "lapDurationSec": 102.526,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_baku_Q_RUS_SOFT.json"
-    },
-    {
-      "lapId": "2026_baku_Q_LEC_SOFT",
-      "year": 2026,
-      "track": "Baku",
-      "eventName": "Azerbaijan Grand Prix",
-      "circuitFull": "Baku City Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#ed1131",
-      "compound": "SOFT",
-      "lapTime": "1:43.363",
-      "lapDurationSec": 103.363,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_baku_Q_LEC_SOFT.json"
-    },
-    {
-      "lapId": "2026_baku_Q_PIA_SOFT",
-      "year": 2026,
-      "track": "Baku",
-      "eventName": "Azerbaijan Grand Prix",
-      "circuitFull": "Baku City Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "PIA",
-      "driverFull": "Oscar Piastri",
-      "team": "McLaren",
-      "teamColor": "#f47600",
-      "compound": "SOFT",
-      "lapTime": "1:43.364",
-      "lapDurationSec": 103.364,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_baku_Q_PIA_SOFT.json"
+      "path": "laps/2026_suzuka_Q_PIA_SOFT.json",
+      "roundNum": 3,
+      "isPole": false
     },
     {
       "lapId": "2026_miami_Q_ANT_SOFT",
@@ -5705,7 +6274,9 @@
       "lapTime": "1:27.798",
       "lapDurationSec": 87.798,
       "dataSource": "OpenF1",
-      "path": "laps/2026_miami_Q_ANT_SOFT.json"
+      "path": "laps/2026_miami_Q_ANT_SOFT.json",
+      "roundNum": 4,
+      "isPole": true
     },
     {
       "lapId": "2026_miami_Q_VER_SOFT",
@@ -5723,7 +6294,9 @@
       "lapTime": "1:27.964",
       "lapDurationSec": 87.964,
       "dataSource": "OpenF1",
-      "path": "laps/2026_miami_Q_VER_SOFT.json"
+      "path": "laps/2026_miami_Q_VER_SOFT.json",
+      "roundNum": 4,
+      "isPole": false
     },
     {
       "lapId": "2026_miami_Q_LEC_SOFT",
@@ -5741,115 +6314,9 @@
       "lapTime": "1:28.143",
       "lapDurationSec": 88.143,
       "dataSource": "OpenF1",
-      "path": "laps/2026_miami_Q_LEC_SOFT.json"
-    },
-    {
-      "lapId": "2026_monaco_Q_ANT_SOFT",
-      "year": 2026,
-      "track": "Monaco",
-      "eventName": "Monaco Grand Prix",
-      "circuitFull": "Circuit de Monaco",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "ANT",
-      "driverFull": "Kimi Antonelli",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:12.051",
-      "lapDurationSec": 72.051,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_monaco_Q_ANT_SOFT.json"
-    },
-    {
-      "lapId": "2026_monaco_Q_VER_SOFT",
-      "year": 2026,
-      "track": "Monaco",
-      "eventName": "Monaco Grand Prix",
-      "circuitFull": "Circuit de Monaco",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#4781d7",
-      "compound": "SOFT",
-      "lapTime": "1:12.094",
-      "lapDurationSec": 72.094,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_monaco_Q_VER_SOFT.json"
-    },
-    {
-      "lapId": "2026_monaco_Q_HAM_SOFT",
-      "year": 2026,
-      "track": "Monaco",
-      "eventName": "Monaco Grand Prix",
-      "circuitFull": "Circuit de Monaco",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "HAM",
-      "driverFull": "Lewis Hamilton",
-      "team": "Ferrari",
-      "teamColor": "#ed1131",
-      "compound": "SOFT",
-      "lapTime": "1:12.279",
-      "lapDurationSec": 72.279,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_monaco_Q_HAM_SOFT.json"
-    },
-    {
-      "lapId": "2026_barcelona_Q_RUS_SOFT",
-      "year": 2026,
-      "track": "Barcelona",
-      "eventName": "Spanish Grand Prix",
-      "circuitFull": "Circuit de Barcelona-Catalunya",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "RUS",
-      "driverFull": "George Russell",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:14.679",
-      "lapDurationSec": 74.679,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_barcelona_Q_RUS_SOFT.json"
-    },
-    {
-      "lapId": "2026_barcelona_Q_HAM_SOFT",
-      "year": 2026,
-      "track": "Barcelona",
-      "eventName": "Spanish Grand Prix",
-      "circuitFull": "Circuit de Barcelona-Catalunya",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "HAM",
-      "driverFull": "Lewis Hamilton",
-      "team": "Ferrari",
-      "teamColor": "#ed1131",
-      "compound": "SOFT",
-      "lapTime": "1:14.743",
-      "lapDurationSec": 74.743,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_barcelona_Q_HAM_SOFT.json"
-    },
-    {
-      "lapId": "2026_barcelona_Q_ANT_SOFT",
-      "year": 2026,
-      "track": "Barcelona",
-      "eventName": "Spanish Grand Prix",
-      "circuitFull": "Circuit de Barcelona-Catalunya",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "ANT",
-      "driverFull": "Kimi Antonelli",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:14.998",
-      "lapDurationSec": 74.998,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_barcelona_Q_ANT_SOFT.json"
+      "path": "laps/2026_miami_Q_LEC_SOFT.json",
+      "roundNum": 4,
+      "isPole": false
     },
     {
       "lapId": "2026_montreal_Q_RUS_SOFT",
@@ -5867,7 +6334,9 @@
       "lapTime": "1:12.578",
       "lapDurationSec": 72.578,
       "dataSource": "OpenF1",
-      "path": "laps/2026_montreal_Q_RUS_SOFT.json"
+      "path": "laps/2026_montreal_Q_RUS_SOFT.json",
+      "roundNum": 5,
+      "isPole": true
     },
     {
       "lapId": "2026_montreal_Q_ANT_SOFT",
@@ -5885,7 +6354,9 @@
       "lapTime": "1:12.646",
       "lapDurationSec": 72.646,
       "dataSource": "OpenF1",
-      "path": "laps/2026_montreal_Q_ANT_SOFT.json"
+      "path": "laps/2026_montreal_Q_ANT_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
     },
     {
       "lapId": "2026_montreal_Q_NOR_SOFT",
@@ -5903,7 +6374,129 @@
       "lapTime": "1:12.729",
       "lapDurationSec": 72.729,
       "dataSource": "OpenF1",
-      "path": "laps/2026_montreal_Q_NOR_SOFT.json"
+      "path": "laps/2026_montreal_Q_NOR_SOFT.json",
+      "roundNum": 5,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_monaco_Q_ANT_SOFT",
+      "year": 2026,
+      "track": "Monaco",
+      "eventName": "Monaco Grand Prix",
+      "circuitFull": "Circuit de Monaco",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "ANT",
+      "driverFull": "Kimi Antonelli",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:12.051",
+      "lapDurationSec": 72.051,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_monaco_Q_ANT_SOFT.json",
+      "roundNum": 6,
+      "isPole": true
+    },
+    {
+      "lapId": "2026_monaco_Q_VER_SOFT",
+      "year": 2026,
+      "track": "Monaco",
+      "eventName": "Monaco Grand Prix",
+      "circuitFull": "Circuit de Monaco",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#4781d7",
+      "compound": "SOFT",
+      "lapTime": "1:12.094",
+      "lapDurationSec": 72.094,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_monaco_Q_VER_SOFT.json",
+      "roundNum": 6,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_monaco_Q_HAM_SOFT",
+      "year": 2026,
+      "track": "Monaco",
+      "eventName": "Monaco Grand Prix",
+      "circuitFull": "Circuit de Monaco",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "HAM",
+      "driverFull": "Lewis Hamilton",
+      "team": "Ferrari",
+      "teamColor": "#ed1131",
+      "compound": "SOFT",
+      "lapTime": "1:12.279",
+      "lapDurationSec": 72.279,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_monaco_Q_HAM_SOFT.json",
+      "roundNum": 6,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_barcelona_Q_RUS_SOFT",
+      "year": 2026,
+      "track": "Barcelona",
+      "eventName": "Spanish Grand Prix",
+      "circuitFull": "Circuit de Barcelona-Catalunya",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "RUS",
+      "driverFull": "George Russell",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:14.679",
+      "lapDurationSec": 74.679,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_barcelona_Q_RUS_SOFT.json",
+      "roundNum": 7,
+      "isPole": true
+    },
+    {
+      "lapId": "2026_barcelona_Q_HAM_SOFT",
+      "year": 2026,
+      "track": "Barcelona",
+      "eventName": "Spanish Grand Prix",
+      "circuitFull": "Circuit de Barcelona-Catalunya",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "HAM",
+      "driverFull": "Lewis Hamilton",
+      "team": "Ferrari",
+      "teamColor": "#ed1131",
+      "compound": "SOFT",
+      "lapTime": "1:14.743",
+      "lapDurationSec": 74.743,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_barcelona_Q_HAM_SOFT.json",
+      "roundNum": 7,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_barcelona_Q_ANT_SOFT",
+      "year": 2026,
+      "track": "Barcelona",
+      "eventName": "Spanish Grand Prix",
+      "circuitFull": "Circuit de Barcelona-Catalunya",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "ANT",
+      "driverFull": "Kimi Antonelli",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:14.998",
+      "lapDurationSec": 74.998,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_barcelona_Q_ANT_SOFT.json",
+      "roundNum": 7,
+      "isPole": false
     },
     {
       "lapId": "2026_austria_Q_RUS_SOFT",
@@ -5921,7 +6514,9 @@
       "lapTime": "1:06.113",
       "lapDurationSec": 66.113,
       "dataSource": "OpenF1",
-      "path": "laps/2026_austria_Q_RUS_SOFT.json"
+      "path": "laps/2026_austria_Q_RUS_SOFT.json",
+      "roundNum": 8,
+      "isPole": true
     },
     {
       "lapId": "2026_austria_Q_LEC_SOFT",
@@ -5939,7 +6534,9 @@
       "lapTime": "1:06.349",
       "lapDurationSec": 66.349,
       "dataSource": "OpenF1",
-      "path": "laps/2026_austria_Q_LEC_SOFT.json"
+      "path": "laps/2026_austria_Q_LEC_SOFT.json",
+      "roundNum": 8,
+      "isPole": false
     },
     {
       "lapId": "2026_austria_Q_HAM_SOFT",
@@ -5957,7 +6554,9 @@
       "lapTime": "1:06.408",
       "lapDurationSec": 66.408,
       "dataSource": "OpenF1",
-      "path": "laps/2026_austria_Q_HAM_SOFT.json"
+      "path": "laps/2026_austria_Q_HAM_SOFT.json",
+      "roundNum": 8,
+      "isPole": false
     },
     {
       "lapId": "2026_silverstone_Q_ANT_SOFT",
@@ -5975,7 +6574,9 @@
       "lapTime": "1:28.111",
       "lapDurationSec": 88.111,
       "dataSource": "OpenF1",
-      "path": "laps/2026_silverstone_Q_ANT_SOFT.json"
+      "path": "laps/2026_silverstone_Q_ANT_SOFT.json",
+      "roundNum": 9,
+      "isPole": true
     },
     {
       "lapId": "2026_silverstone_Q_LEC_SOFT",
@@ -5993,7 +6594,9 @@
       "lapTime": "1:28.286",
       "lapDurationSec": 88.286,
       "dataSource": "OpenF1",
-      "path": "laps/2026_silverstone_Q_LEC_SOFT.json"
+      "path": "laps/2026_silverstone_Q_LEC_SOFT.json",
+      "roundNum": 9,
+      "isPole": false
     },
     {
       "lapId": "2026_silverstone_Q_HAM_SOFT",
@@ -6011,61 +6614,9 @@
       "lapTime": "1:28.458",
       "lapDurationSec": 88.458,
       "dataSource": "OpenF1",
-      "path": "laps/2026_silverstone_Q_HAM_SOFT.json"
-    },
-    {
-      "lapId": "2026_budapest_Q_NOR_SOFT",
-      "year": 2026,
-      "track": "Budapest",
-      "eventName": "Hungarian Grand Prix",
-      "circuitFull": "Hungaroring",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "NOR",
-      "driverFull": "Lando Norris",
-      "team": "McLaren",
-      "teamColor": "#f47600",
-      "compound": "SOFT",
-      "lapTime": "1:17.207",
-      "lapDurationSec": 77.207,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_budapest_Q_NOR_SOFT.json"
-    },
-    {
-      "lapId": "2026_budapest_Q_HAM_SOFT",
-      "year": 2026,
-      "track": "Budapest",
-      "eventName": "Hungarian Grand Prix",
-      "circuitFull": "Hungaroring",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "HAM",
-      "driverFull": "Lewis Hamilton",
-      "team": "Ferrari",
-      "teamColor": "#ed1131",
-      "compound": "SOFT",
-      "lapTime": "1:17.219",
-      "lapDurationSec": 77.219,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_budapest_Q_HAM_SOFT.json"
-    },
-    {
-      "lapId": "2026_budapest_Q_LEC_SOFT",
-      "year": 2026,
-      "track": "Budapest",
-      "eventName": "Hungarian Grand Prix",
-      "circuitFull": "Hungaroring",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#ed1131",
-      "compound": "SOFT",
-      "lapTime": "1:17.445",
-      "lapDurationSec": 77.445,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_budapest_Q_LEC_SOFT.json"
+      "path": "laps/2026_silverstone_Q_HAM_SOFT.json",
+      "roundNum": 9,
+      "isPole": false
     },
     {
       "lapId": "2026_spa_Q_ANT_SOFT",
@@ -6083,7 +6634,9 @@
       "lapTime": "1:44.361",
       "lapDurationSec": 104.361,
       "dataSource": "OpenF1",
-      "path": "laps/2026_spa_Q_ANT_SOFT.json"
+      "path": "laps/2026_spa_Q_ANT_SOFT.json",
+      "roundNum": 10,
+      "isPole": true
     },
     {
       "lapId": "2026_spa_Q_VER_SOFT",
@@ -6101,7 +6654,9 @@
       "lapTime": "1:44.678",
       "lapDurationSec": 104.678,
       "dataSource": "OpenF1",
-      "path": "laps/2026_spa_Q_VER_SOFT.json"
+      "path": "laps/2026_spa_Q_VER_SOFT.json",
+      "roundNum": 10,
+      "isPole": false
     },
     {
       "lapId": "2026_spa_Q_NOR_SOFT",
@@ -6119,7 +6674,69 @@
       "lapTime": "1:44.801",
       "lapDurationSec": 104.801,
       "dataSource": "OpenF1",
-      "path": "laps/2026_spa_Q_NOR_SOFT.json"
+      "path": "laps/2026_spa_Q_NOR_SOFT.json",
+      "roundNum": 10,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_budapest_Q_NOR_SOFT",
+      "year": 2026,
+      "track": "Budapest",
+      "eventName": "Hungarian Grand Prix",
+      "circuitFull": "Hungaroring",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "NOR",
+      "driverFull": "Lando Norris",
+      "team": "McLaren",
+      "teamColor": "#f47600",
+      "compound": "SOFT",
+      "lapTime": "1:17.207",
+      "lapDurationSec": 77.207,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_budapest_Q_NOR_SOFT.json",
+      "roundNum": 11,
+      "isPole": true
+    },
+    {
+      "lapId": "2026_budapest_Q_HAM_SOFT",
+      "year": 2026,
+      "track": "Budapest",
+      "eventName": "Hungarian Grand Prix",
+      "circuitFull": "Hungaroring",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "HAM",
+      "driverFull": "Lewis Hamilton",
+      "team": "Ferrari",
+      "teamColor": "#ed1131",
+      "compound": "SOFT",
+      "lapTime": "1:17.219",
+      "lapDurationSec": 77.219,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_budapest_Q_HAM_SOFT.json",
+      "roundNum": 11,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_budapest_Q_LEC_SOFT",
+      "year": 2026,
+      "track": "Budapest",
+      "eventName": "Hungarian Grand Prix",
+      "circuitFull": "Hungaroring",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#ed1131",
+      "compound": "SOFT",
+      "lapTime": "1:17.445",
+      "lapDurationSec": 77.445,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_budapest_Q_LEC_SOFT.json",
+      "roundNum": 11,
+      "isPole": false
     },
     {
       "lapId": "2026_zandvoort_Q_NOR_SOFT",
@@ -6137,7 +6754,9 @@
       "lapTime": "1:11.163",
       "lapDurationSec": 71.163,
       "dataSource": "OpenF1",
-      "path": "laps/2026_zandvoort_Q_NOR_SOFT.json"
+      "path": "laps/2026_zandvoort_Q_NOR_SOFT.json",
+      "roundNum": 12,
+      "isPole": true
     },
     {
       "lapId": "2026_zandvoort_Q_RUS_SOFT",
@@ -6155,7 +6774,9 @@
       "lapTime": "1:11.265",
       "lapDurationSec": 71.265,
       "dataSource": "OpenF1",
-      "path": "laps/2026_zandvoort_Q_RUS_SOFT.json"
+      "path": "laps/2026_zandvoort_Q_RUS_SOFT.json",
+      "roundNum": 12,
+      "isPole": false
     },
     {
       "lapId": "2026_zandvoort_Q_ANT_SOFT",
@@ -6173,7 +6794,9 @@
       "lapTime": "1:11.296",
       "lapDurationSec": 71.296,
       "dataSource": "OpenF1",
-      "path": "laps/2026_zandvoort_Q_ANT_SOFT.json"
+      "path": "laps/2026_zandvoort_Q_ANT_SOFT.json",
+      "roundNum": 12,
+      "isPole": false
     },
     {
       "lapId": "2026_monza_Q_GAS_SOFT",
@@ -6191,7 +6814,9 @@
       "lapTime": "1:21.786",
       "lapDurationSec": 81.786,
       "dataSource": "OpenF1",
-      "path": "laps/2026_monza_Q_GAS_SOFT.json"
+      "path": "laps/2026_monza_Q_GAS_SOFT.json",
+      "roundNum": 13,
+      "isPole": true
     },
     {
       "lapId": "2026_monza_Q_RUS_SOFT",
@@ -6209,7 +6834,9 @@
       "lapTime": "1:21.846",
       "lapDurationSec": 81.846,
       "dataSource": "OpenF1",
-      "path": "laps/2026_monza_Q_RUS_SOFT.json"
+      "path": "laps/2026_monza_Q_RUS_SOFT.json",
+      "roundNum": 13,
+      "isPole": false
     },
     {
       "lapId": "2026_monza_Q_PIA_SOFT",
@@ -6227,7 +6854,9 @@
       "lapTime": "1:21.966",
       "lapDurationSec": 81.966,
       "dataSource": "OpenF1",
-      "path": "laps/2026_monza_Q_PIA_SOFT.json"
+      "path": "laps/2026_monza_Q_PIA_SOFT.json",
+      "roundNum": 13,
+      "isPole": false
     },
     {
       "lapId": "2026_madrid_Q_NOR_SOFT",
@@ -6245,7 +6874,9 @@
       "lapTime": "1:31.824",
       "lapDurationSec": 91.824,
       "dataSource": "OpenF1",
-      "path": "laps/2026_madrid_Q_NOR_SOFT.json"
+      "path": "laps/2026_madrid_Q_NOR_SOFT.json",
+      "roundNum": 14,
+      "isPole": true
     },
     {
       "lapId": "2026_madrid_Q_ANT_SOFT",
@@ -6263,7 +6894,9 @@
       "lapTime": "1:31.835",
       "lapDurationSec": 91.835,
       "dataSource": "OpenF1",
-      "path": "laps/2026_madrid_Q_ANT_SOFT.json"
+      "path": "laps/2026_madrid_Q_ANT_SOFT.json",
+      "roundNum": 14,
+      "isPole": false
     },
     {
       "lapId": "2026_madrid_Q_VER_SOFT",
@@ -6281,32 +6914,36 @@
       "lapTime": "1:31.964",
       "lapDurationSec": 91.964,
       "dataSource": "OpenF1",
-      "path": "laps/2026_madrid_Q_VER_SOFT.json"
+      "path": "laps/2026_madrid_Q_VER_SOFT.json",
+      "roundNum": 14,
+      "isPole": false
     },
     {
-      "lapId": "2026_singapore_Q_VER_SOFT",
+      "lapId": "2026_baku_Q_RUS_SOFT",
       "year": 2026,
-      "track": "Singapore",
-      "eventName": "Singapore Grand Prix",
-      "circuitFull": "Marina Bay Street Circuit",
+      "track": "Baku",
+      "eventName": "Azerbaijan Grand Prix",
+      "circuitFull": "Baku City Circuit",
       "session": "Q",
       "sessionLabel": "Qualifying",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#4781d7",
+      "driver": "RUS",
+      "driverFull": "George Russell",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
       "compound": "SOFT",
-      "lapTime": "1:31.373",
-      "lapDurationSec": 91.373,
+      "lapTime": "1:42.526",
+      "lapDurationSec": 102.526,
       "dataSource": "OpenF1",
-      "path": "laps/2026_singapore_Q_VER_SOFT.json"
+      "path": "laps/2026_baku_Q_RUS_SOFT.json",
+      "roundNum": 15,
+      "isPole": true
     },
     {
-      "lapId": "2026_singapore_Q_LEC_SOFT",
+      "lapId": "2026_baku_Q_LEC_SOFT",
       "year": 2026,
-      "track": "Singapore",
-      "eventName": "Singapore Grand Prix",
-      "circuitFull": "Marina Bay Street Circuit",
+      "track": "Baku",
+      "eventName": "Azerbaijan Grand Prix",
+      "circuitFull": "Baku City Circuit",
       "session": "Q",
       "sessionLabel": "Qualifying",
       "driver": "LEC",
@@ -6314,352 +6951,32 @@
       "team": "Ferrari",
       "teamColor": "#ed1131",
       "compound": "SOFT",
-      "lapTime": "1:31.427",
-      "lapDurationSec": 91.427,
+      "lapTime": "1:43.363",
+      "lapDurationSec": 103.363,
       "dataSource": "OpenF1",
-      "path": "laps/2026_singapore_Q_LEC_SOFT.json"
+      "path": "laps/2026_baku_Q_LEC_SOFT.json",
+      "roundNum": 15,
+      "isPole": false
     },
     {
-      "lapId": "2026_singapore_Q_HAM_SOFT",
+      "lapId": "2026_baku_Q_PIA_SOFT",
       "year": 2026,
-      "track": "Singapore",
-      "eventName": "Singapore Grand Prix",
-      "circuitFull": "Marina Bay Street Circuit",
+      "track": "Baku",
+      "eventName": "Azerbaijan Grand Prix",
+      "circuitFull": "Baku City Circuit",
       "session": "Q",
       "sessionLabel": "Qualifying",
-      "driver": "HAM",
-      "driverFull": "Lewis Hamilton",
-      "team": "Ferrari",
-      "teamColor": "#ed1131",
-      "compound": "SOFT",
-      "lapTime": "1:31.496",
-      "lapDurationSec": 91.496,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_singapore_Q_HAM_SOFT.json"
-    },
-    {
-      "lapId": "2026_austin_Q_ANT_SOFT",
-      "year": 2026,
-      "track": "Austin",
-      "eventName": "United States Grand Prix",
-      "circuitFull": "Circuit of the Americas",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "ANT",
-      "driverFull": "Kimi Antonelli",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:34.035",
-      "lapDurationSec": 94.035,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_austin_Q_ANT_SOFT.json"
-    },
-    {
-      "lapId": "2026_austin_Q_VER_SOFT",
-      "year": 2026,
-      "track": "Austin",
-      "eventName": "United States Grand Prix",
-      "circuitFull": "Circuit of the Americas",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#4781d7",
-      "compound": "SOFT",
-      "lapTime": "1:34.214",
-      "lapDurationSec": 94.214,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_austin_Q_VER_SOFT.json"
-    },
-    {
-      "lapId": "2026_austin_Q_HAD_SOFT",
-      "year": 2026,
-      "track": "Austin",
-      "eventName": "United States Grand Prix",
-      "circuitFull": "Circuit of the Americas",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "HAD",
-      "driverFull": "Isack Hadjar",
-      "team": "Red Bull Racing",
-      "teamColor": "#4781d7",
-      "compound": "SOFT",
-      "lapTime": "1:34.250",
-      "lapDurationSec": 94.25,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_austin_Q_HAD_SOFT.json"
-    },
-    {
-      "lapId": "2026_mexico_city_Q_HAM_SOFT",
-      "year": 2026,
-      "track": "Mexico City",
-      "eventName": "Mexico City Grand Prix",
-      "circuitFull": "Aut\u00f3dromo Hermanos Rodr\u00edguez",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "HAM",
-      "driverFull": "Lewis Hamilton",
-      "team": "Ferrari",
-      "teamColor": "#ed1131",
-      "compound": "SOFT",
-      "lapTime": "1:16.514",
-      "lapDurationSec": 76.514,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_mexico_city_Q_HAM_SOFT.json"
-    },
-    {
-      "lapId": "2026_mexico_city_Q_RUS_SOFT",
-      "year": 2026,
-      "track": "Mexico City",
-      "eventName": "Mexico City Grand Prix",
-      "circuitFull": "Aut\u00f3dromo Hermanos Rodr\u00edguez",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "RUS",
-      "driverFull": "George Russell",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:16.523",
-      "lapDurationSec": 76.523,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_mexico_city_Q_RUS_SOFT.json"
-    },
-    {
-      "lapId": "2026_mexico_city_Q_LEC_SOFT",
-      "year": 2026,
-      "track": "Mexico City",
-      "eventName": "Mexico City Grand Prix",
-      "circuitFull": "Aut\u00f3dromo Hermanos Rodr\u00edguez",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "LEC",
-      "driverFull": "Charles Leclerc",
-      "team": "Ferrari",
-      "teamColor": "#ed1131",
-      "compound": "SOFT",
-      "lapTime": "1:16.633",
-      "lapDurationSec": 76.633,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_mexico_city_Q_LEC_SOFT.json"
-    },
-    {
-      "lapId": "2026_interlagos_Q_RUS_SOFT",
-      "year": 2026,
-      "track": "Interlagos",
-      "eventName": "S\u00e3o Paulo Grand Prix",
-      "circuitFull": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "RUS",
-      "driverFull": "George Russell",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:26.745",
-      "lapDurationSec": 86.745,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_interlagos_Q_RUS_SOFT.json"
-    },
-    {
-      "lapId": "2026_interlagos_Q_NOR_SOFT",
-      "year": 2026,
-      "track": "Interlagos",
-      "eventName": "S\u00e3o Paulo Grand Prix",
-      "circuitFull": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "NOR",
-      "driverFull": "Lando Norris",
+      "driver": "PIA",
+      "driverFull": "Oscar Piastri",
       "team": "McLaren",
       "teamColor": "#f47600",
       "compound": "SOFT",
-      "lapTime": "1:27.470",
-      "lapDurationSec": 87.47,
+      "lapTime": "1:43.364",
+      "lapDurationSec": 103.364,
       "dataSource": "OpenF1",
-      "path": "laps/2026_interlagos_Q_NOR_SOFT.json"
-    },
-    {
-      "lapId": "2026_interlagos_Q_ANT_SOFT",
-      "year": 2026,
-      "track": "Interlagos",
-      "eventName": "S\u00e3o Paulo Grand Prix",
-      "circuitFull": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "ANT",
-      "driverFull": "Kimi Antonelli",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:28.095",
-      "lapDurationSec": 88.095,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_interlagos_Q_ANT_SOFT.json"
-    },
-    {
-      "lapId": "2026_las_vegas_Q_ANT_SOFT",
-      "year": 2026,
-      "track": "Las Vegas",
-      "eventName": "Las Vegas Grand Prix",
-      "circuitFull": "Las Vegas Strip Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "ANT",
-      "driverFull": "Kimi Antonelli",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:33.893",
-      "lapDurationSec": 93.893,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_las_vegas_Q_ANT_SOFT.json"
-    },
-    {
-      "lapId": "2026_las_vegas_Q_VER_SOFT",
-      "year": 2026,
-      "track": "Las Vegas",
-      "eventName": "Las Vegas Grand Prix",
-      "circuitFull": "Las Vegas Strip Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#4781d7",
-      "compound": "SOFT",
-      "lapTime": "1:34.151",
-      "lapDurationSec": 94.151,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_las_vegas_Q_VER_SOFT.json"
-    },
-    {
-      "lapId": "2026_las_vegas_Q_RUS_SOFT",
-      "year": 2026,
-      "track": "Las Vegas",
-      "eventName": "Las Vegas Grand Prix",
-      "circuitFull": "Las Vegas Strip Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "RUS",
-      "driverFull": "George Russell",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:34.224",
-      "lapDurationSec": 94.224,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_las_vegas_Q_RUS_SOFT.json"
-    },
-    {
-      "lapId": "2026_lusail_Q_RUS_SOFT",
-      "year": 2026,
-      "track": "Lusail",
-      "eventName": "Qatar Grand Prix",
-      "circuitFull": "Lusail International Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "RUS",
-      "driverFull": "George Russell",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:21.695",
-      "lapDurationSec": 81.695,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_lusail_Q_RUS_SOFT.json"
-    },
-    {
-      "lapId": "2026_lusail_Q_ANT_SOFT",
-      "year": 2026,
-      "track": "Lusail",
-      "eventName": "Qatar Grand Prix",
-      "circuitFull": "Lusail International Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "ANT",
-      "driverFull": "Kimi Antonelli",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:21.823",
-      "lapDurationSec": 81.823,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_lusail_Q_ANT_SOFT.json"
-    },
-    {
-      "lapId": "2026_lusail_Q_NOR_SOFT",
-      "year": 2026,
-      "track": "Lusail",
-      "eventName": "Qatar Grand Prix",
-      "circuitFull": "Lusail International Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "NOR",
-      "driverFull": "Lando Norris",
-      "team": "McLaren",
-      "teamColor": "#f47600",
-      "compound": "SOFT",
-      "lapTime": "1:22.175",
-      "lapDurationSec": 82.175,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_lusail_Q_NOR_SOFT.json"
-    },
-    {
-      "lapId": "2026_abu_dhabi_Q_HAD_SOFT",
-      "year": 2026,
-      "track": "Abu Dhabi",
-      "eventName": "Abu Dhabi Grand Prix",
-      "circuitFull": "Yas Marina Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "HAD",
-      "driverFull": "Isack Hadjar",
-      "team": "Red Bull Racing",
-      "teamColor": "#4781d7",
-      "compound": "SOFT",
-      "lapTime": "1:23.956",
-      "lapDurationSec": 83.956,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_abu_dhabi_Q_HAD_SOFT.json"
-    },
-    {
-      "lapId": "2026_abu_dhabi_Q_ANT_SOFT",
-      "year": 2026,
-      "track": "Abu Dhabi",
-      "eventName": "Abu Dhabi Grand Prix",
-      "circuitFull": "Yas Marina Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "ANT",
-      "driverFull": "Kimi Antonelli",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:24.073",
-      "lapDurationSec": 84.073,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_abu_dhabi_Q_ANT_SOFT.json"
-    },
-    {
-      "lapId": "2026_abu_dhabi_Q_RUS_SOFT",
-      "year": 2026,
-      "track": "Abu Dhabi",
-      "eventName": "Abu Dhabi Grand Prix",
-      "circuitFull": "Yas Marina Circuit",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "RUS",
-      "driverFull": "George Russell",
-      "team": "Mercedes",
-      "teamColor": "#00d7b6",
-      "compound": "SOFT",
-      "lapTime": "1:24.160",
-      "lapDurationSec": 84.16,
-      "dataSource": "OpenF1",
-      "path": "laps/2026_abu_dhabi_Q_RUS_SOFT.json"
+      "path": "laps/2026_baku_Q_PIA_SOFT.json",
+      "roundNum": 15,
+      "isPole": false
     },
     {
       "lapId": "2026_sepang_Q_VER_SOFT",
@@ -6677,7 +6994,9 @@
       "lapTime": "1:35.130",
       "lapDurationSec": 95.13,
       "dataSource": "OpenF1",
-      "path": "laps/2026_sepang_Q_VER_SOFT.json"
+      "path": "laps/2026_sepang_Q_VER_SOFT.json",
+      "roundNum": 16,
+      "isPole": true
     },
     {
       "lapId": "2026_sepang_Q_HAM_SOFT",
@@ -6695,7 +7014,9 @@
       "lapTime": "1:35.428",
       "lapDurationSec": 95.428,
       "dataSource": "OpenF1",
-      "path": "laps/2026_sepang_Q_HAM_SOFT.json"
+      "path": "laps/2026_sepang_Q_HAM_SOFT.json",
+      "roundNum": 16,
+      "isPole": false
     },
     {
       "lapId": "2026_sepang_Q_HAD_SOFT",
@@ -6713,7 +7034,429 @@
       "lapTime": "1:35.558",
       "lapDurationSec": 95.558,
       "dataSource": "OpenF1",
-      "path": "laps/2026_sepang_Q_HAD_SOFT.json"
+      "path": "laps/2026_sepang_Q_HAD_SOFT.json",
+      "roundNum": 16,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_singapore_Q_VER_SOFT",
+      "year": 2026,
+      "track": "Singapore",
+      "eventName": "Singapore Grand Prix",
+      "circuitFull": "Marina Bay Street Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#4781d7",
+      "compound": "SOFT",
+      "lapTime": "1:31.373",
+      "lapDurationSec": 91.373,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_singapore_Q_VER_SOFT.json",
+      "roundNum": 17,
+      "isPole": true
+    },
+    {
+      "lapId": "2026_singapore_Q_LEC_SOFT",
+      "year": 2026,
+      "track": "Singapore",
+      "eventName": "Singapore Grand Prix",
+      "circuitFull": "Marina Bay Street Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#ed1131",
+      "compound": "SOFT",
+      "lapTime": "1:31.427",
+      "lapDurationSec": 91.427,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_singapore_Q_LEC_SOFT.json",
+      "roundNum": 17,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_singapore_Q_HAM_SOFT",
+      "year": 2026,
+      "track": "Singapore",
+      "eventName": "Singapore Grand Prix",
+      "circuitFull": "Marina Bay Street Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "HAM",
+      "driverFull": "Lewis Hamilton",
+      "team": "Ferrari",
+      "teamColor": "#ed1131",
+      "compound": "SOFT",
+      "lapTime": "1:31.496",
+      "lapDurationSec": 91.496,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_singapore_Q_HAM_SOFT.json",
+      "roundNum": 17,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_austin_Q_ANT_SOFT",
+      "year": 2026,
+      "track": "Austin",
+      "eventName": "United States Grand Prix",
+      "circuitFull": "Circuit of the Americas",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "ANT",
+      "driverFull": "Kimi Antonelli",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:34.035",
+      "lapDurationSec": 94.035,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_austin_Q_ANT_SOFT.json",
+      "roundNum": 18,
+      "isPole": true
+    },
+    {
+      "lapId": "2026_austin_Q_VER_SOFT",
+      "year": 2026,
+      "track": "Austin",
+      "eventName": "United States Grand Prix",
+      "circuitFull": "Circuit of the Americas",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#4781d7",
+      "compound": "SOFT",
+      "lapTime": "1:34.214",
+      "lapDurationSec": 94.214,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_austin_Q_VER_SOFT.json",
+      "roundNum": 18,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_austin_Q_HAD_SOFT",
+      "year": 2026,
+      "track": "Austin",
+      "eventName": "United States Grand Prix",
+      "circuitFull": "Circuit of the Americas",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "HAD",
+      "driverFull": "Isack Hadjar",
+      "team": "Red Bull Racing",
+      "teamColor": "#4781d7",
+      "compound": "SOFT",
+      "lapTime": "1:34.250",
+      "lapDurationSec": 94.25,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_austin_Q_HAD_SOFT.json",
+      "roundNum": 18,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_mexico_city_Q_HAM_SOFT",
+      "year": 2026,
+      "track": "Mexico City",
+      "eventName": "Mexico City Grand Prix",
+      "circuitFull": "Aut\u00f3dromo Hermanos Rodr\u00edguez",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "HAM",
+      "driverFull": "Lewis Hamilton",
+      "team": "Ferrari",
+      "teamColor": "#ed1131",
+      "compound": "SOFT",
+      "lapTime": "1:16.514",
+      "lapDurationSec": 76.514,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_mexico_city_Q_HAM_SOFT.json",
+      "roundNum": 19,
+      "isPole": true
+    },
+    {
+      "lapId": "2026_mexico_city_Q_RUS_SOFT",
+      "year": 2026,
+      "track": "Mexico City",
+      "eventName": "Mexico City Grand Prix",
+      "circuitFull": "Aut\u00f3dromo Hermanos Rodr\u00edguez",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "RUS",
+      "driverFull": "George Russell",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:16.523",
+      "lapDurationSec": 76.523,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_mexico_city_Q_RUS_SOFT.json",
+      "roundNum": 19,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_mexico_city_Q_LEC_SOFT",
+      "year": 2026,
+      "track": "Mexico City",
+      "eventName": "Mexico City Grand Prix",
+      "circuitFull": "Aut\u00f3dromo Hermanos Rodr\u00edguez",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "LEC",
+      "driverFull": "Charles Leclerc",
+      "team": "Ferrari",
+      "teamColor": "#ed1131",
+      "compound": "SOFT",
+      "lapTime": "1:16.633",
+      "lapDurationSec": 76.633,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_mexico_city_Q_LEC_SOFT.json",
+      "roundNum": 19,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_interlagos_Q_RUS_SOFT",
+      "year": 2026,
+      "track": "Interlagos",
+      "eventName": "S\u00e3o Paulo Grand Prix",
+      "circuitFull": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "RUS",
+      "driverFull": "George Russell",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:26.745",
+      "lapDurationSec": 86.745,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_interlagos_Q_RUS_SOFT.json",
+      "roundNum": 20,
+      "isPole": true
+    },
+    {
+      "lapId": "2026_interlagos_Q_NOR_SOFT",
+      "year": 2026,
+      "track": "Interlagos",
+      "eventName": "S\u00e3o Paulo Grand Prix",
+      "circuitFull": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "NOR",
+      "driverFull": "Lando Norris",
+      "team": "McLaren",
+      "teamColor": "#f47600",
+      "compound": "SOFT",
+      "lapTime": "1:27.470",
+      "lapDurationSec": 87.47,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_interlagos_Q_NOR_SOFT.json",
+      "roundNum": 20,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_interlagos_Q_ANT_SOFT",
+      "year": 2026,
+      "track": "Interlagos",
+      "eventName": "S\u00e3o Paulo Grand Prix",
+      "circuitFull": "Aut\u00f3dromo Jos\u00e9 Carlos Pace",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "ANT",
+      "driverFull": "Kimi Antonelli",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:28.095",
+      "lapDurationSec": 88.095,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_interlagos_Q_ANT_SOFT.json",
+      "roundNum": 20,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_las_vegas_Q_ANT_SOFT",
+      "year": 2026,
+      "track": "Las Vegas",
+      "eventName": "Las Vegas Grand Prix",
+      "circuitFull": "Las Vegas Strip Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "ANT",
+      "driverFull": "Kimi Antonelli",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:33.893",
+      "lapDurationSec": 93.893,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_las_vegas_Q_ANT_SOFT.json",
+      "roundNum": 21,
+      "isPole": true
+    },
+    {
+      "lapId": "2026_las_vegas_Q_VER_SOFT",
+      "year": 2026,
+      "track": "Las Vegas",
+      "eventName": "Las Vegas Grand Prix",
+      "circuitFull": "Las Vegas Strip Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#4781d7",
+      "compound": "SOFT",
+      "lapTime": "1:34.151",
+      "lapDurationSec": 94.151,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_las_vegas_Q_VER_SOFT.json",
+      "roundNum": 21,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_las_vegas_Q_RUS_SOFT",
+      "year": 2026,
+      "track": "Las Vegas",
+      "eventName": "Las Vegas Grand Prix",
+      "circuitFull": "Las Vegas Strip Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "RUS",
+      "driverFull": "George Russell",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:34.224",
+      "lapDurationSec": 94.224,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_las_vegas_Q_RUS_SOFT.json",
+      "roundNum": 21,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_lusail_Q_RUS_SOFT",
+      "year": 2026,
+      "track": "Lusail",
+      "eventName": "Qatar Grand Prix",
+      "circuitFull": "Lusail International Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "RUS",
+      "driverFull": "George Russell",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:21.695",
+      "lapDurationSec": 81.695,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_lusail_Q_RUS_SOFT.json",
+      "roundNum": 22,
+      "isPole": true
+    },
+    {
+      "lapId": "2026_lusail_Q_ANT_SOFT",
+      "year": 2026,
+      "track": "Lusail",
+      "eventName": "Qatar Grand Prix",
+      "circuitFull": "Lusail International Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "ANT",
+      "driverFull": "Kimi Antonelli",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:21.823",
+      "lapDurationSec": 81.823,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_lusail_Q_ANT_SOFT.json",
+      "roundNum": 22,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_lusail_Q_NOR_SOFT",
+      "year": 2026,
+      "track": "Lusail",
+      "eventName": "Qatar Grand Prix",
+      "circuitFull": "Lusail International Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "NOR",
+      "driverFull": "Lando Norris",
+      "team": "McLaren",
+      "teamColor": "#f47600",
+      "compound": "SOFT",
+      "lapTime": "1:22.175",
+      "lapDurationSec": 82.175,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_lusail_Q_NOR_SOFT.json",
+      "roundNum": 22,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_abu_dhabi_Q_HAD_SOFT",
+      "year": 2026,
+      "track": "Abu Dhabi",
+      "eventName": "Abu Dhabi Grand Prix",
+      "circuitFull": "Yas Marina Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "HAD",
+      "driverFull": "Isack Hadjar",
+      "team": "Red Bull Racing",
+      "teamColor": "#4781d7",
+      "compound": "SOFT",
+      "lapTime": "1:23.956",
+      "lapDurationSec": 83.956,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_abu_dhabi_Q_HAD_SOFT.json",
+      "roundNum": 23,
+      "isPole": true
+    },
+    {
+      "lapId": "2026_abu_dhabi_Q_ANT_SOFT",
+      "year": 2026,
+      "track": "Abu Dhabi",
+      "eventName": "Abu Dhabi Grand Prix",
+      "circuitFull": "Yas Marina Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "ANT",
+      "driverFull": "Kimi Antonelli",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:24.073",
+      "lapDurationSec": 84.073,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_abu_dhabi_Q_ANT_SOFT.json",
+      "roundNum": 23,
+      "isPole": false
+    },
+    {
+      "lapId": "2026_abu_dhabi_Q_RUS_SOFT",
+      "year": 2026,
+      "track": "Abu Dhabi",
+      "eventName": "Abu Dhabi Grand Prix",
+      "circuitFull": "Yas Marina Circuit",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "RUS",
+      "driverFull": "George Russell",
+      "team": "Mercedes",
+      "teamColor": "#00d7b6",
+      "compound": "SOFT",
+      "lapTime": "1:24.160",
+      "lapDurationSec": 84.16,
+      "dataSource": "OpenF1",
+      "path": "laps/2026_abu_dhabi_Q_RUS_SOFT.json",
+      "roundNum": 23,
+      "isPole": false
     }
   ]
 }

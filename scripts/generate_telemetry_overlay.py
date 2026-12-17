@@ -315,6 +315,37 @@ def _build_cached_quali_lap_payload(
     )
 
 
+def _load_round_lookup() -> dict[tuple[int, str], int]:
+    """Resolve (year, track_display_name) -> championship round number."""
+    ckey_to_track = {k: str(v["track"]) for k, v in _TELEMETRY_CIRCUIT_META.items()}
+    lookup: dict[tuple[int, str], int] = {}
+    parquet_path = PATHS.root / "data" / "processed" / "f1_weekend_dataset.parquet"
+    if parquet_path.exists():
+        try:
+            df = pd.read_parquet(parquet_path, columns=["year", "circuit_key", "round_num"])
+            for _, row in df[["year", "circuit_key", "round_num"]].drop_duplicates().iterrows():
+                tname = ckey_to_track.get(str(row["circuit_key"]))
+                if tname:
+                    lookup[(int(row["year"]), tname)] = int(row["round_num"])
+        except Exception:
+            pass
+    f1data_path = PATHS.root / "web" / "src" / "data" / "f1Data.json"
+    if f1data_path.exists():
+        try:
+            fdata = json.loads(f1data_path.read_text(encoding="utf-8"))
+            by_yr_idx: dict[int, int] = {}
+            for w in fdata.get("weekends") or []:
+                yr = int(w.get("year") or 0)
+                tname = ckey_to_track.get(str(w.get("circuitKey") or ""))
+                by_yr_idx[yr] = by_yr_idx.get(yr, 0) + 1
+                rnum = int(w.get("roundNum") or w.get("calendarRound") or by_yr_idx[yr])
+                if tname and (yr, tname) not in lookup:
+                    lookup[(yr, tname)] = rnum
+        except Exception:
+            pass
+    return lookup
+
+
 def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
     """Ingest cached 2023-2026 Qualifying laps from `data/openf1_cache/quali_laps/` into `web/public/telemetry/`."""
     out_root = PATHS.root / "web" / "public" / "telemetry"
@@ -438,30 +469,75 @@ def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
             (laps_dir / f"{lid}.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
             manifest_by_id[lid] = _manifest_entry(payload, rel)
 
+    round_lookup = _load_round_lookup()
     track_order = {v["track"]: idx for idx, v in enumerate(_TELEMETRY_CIRCUIT_META.values())}
+    for entry in manifest_by_id.values():
+        yr = int(entry["year"])
+        trk = str(entry["track"])
+        entry["roundNum"] = int(round_lookup.get((yr, trk), track_order.get(trk, 99) + 1))
+
     manifest_laps = sorted(
         manifest_by_id.values(),
         key=lambda x: (
             int(x["year"]),
-            track_order.get(str(x["track"]), 99),
+            int(x["roundNum"]),
             SESSION_ORDER.get(str(x["session"]), 99),
             float(x["lapDurationSec"]),
             COMPOUND_ORDER.get(str(x["compound"]), 99),
         ),
     )
 
-    default_lap_id = "2022_bahrain_Q_LEC_SOFT"
-    if not any(x["lapId"] == default_lap_id for x in manifest_laps) and manifest_laps:
-        default_lap_id = manifest_laps[0]["lapId"]
+    # Tag the fastest Qualifying lap (P1 Pole) per (year, track)
+    pole_lap_by_yt: dict[tuple[int, str], str] = {}
+    for x in manifest_laps:
+        if x.get("session") == "Q":
+            yt = (int(x["year"]), str(x["track"]))
+            if yt not in pole_lap_by_yt:
+                pole_lap_by_yt[yt] = str(x["lapId"])
+    for x in manifest_laps:
+        yt = (int(x["year"]), str(x["track"]))
+        x["isPole"] = bool(x.get("session") == "Q" and pole_lap_by_yt.get(yt) == x.get("lapId"))
 
-    tracks_ordered = list(
-        dict.fromkeys(
-            [v["track"] for v in _TELEMETRY_CIRCUIT_META.values() if any(x["track"] == v["track"] for x in manifest_laps)]
-            + [str(x["track"]) for x in manifest_laps]
-        )
+    # Scan every exported lap JSON to lock a catalog-wide global G-force scale (never shrinks per track)
+    max_lap_g_limit = 6.0
+    for entry in manifest_laps:
+        lpath = out_root / str(entry.get("path") or "")
+        if not lpath.exists():
+            continue
+        try:
+            lmeta = json.loads(lpath.read_text(encoding="utf-8")).get("meta") or {}
+            lap_g = float(lmeta.get("gLimit") or 6.0)
+            if math.isfinite(lap_g) and lap_g > max_lap_g_limit:
+                max_lap_g_limit = lap_g
+        except Exception:
+            pass
+    global_g_limit = round(max(8.0, math.ceil(max_lap_g_limit * 2.0) / 2.0), 1)
+
+    # Default to latest year -> latest calendar round -> Qualifying Pole lap (e.g. 2026 R23 Abu Dhabi Q Pole)
+    default_lap_id = "2022_bahrain_Q_LEC_SOFT"
+    if manifest_laps:
+        latest_yr = max(int(x["year"]) for x in manifest_laps)
+        yr_laps = [x for x in manifest_laps if int(x["year"]) == latest_yr]
+        latest_rnd = max(int(x.get("roundNum", 0)) for x in yr_laps)
+        rnd_laps = [x for x in yr_laps if int(x.get("roundNum", 0)) == latest_rnd]
+        q_laps = [x for x in rnd_laps if x.get("session") == "Q"] or rnd_laps
+        q_laps.sort(key=lambda x: (SESSION_ORDER.get(str(x["session"]), 99), float(x["lapDurationSec"])))
+        default_lap_id = str(q_laps[0]["lapId"])
+
+    latest_yr_for_tracks = max((int(x["year"]) for x in manifest_laps), default=2026)
+    latest_track_order = {
+        str(x["track"]): int(x.get("roundNum", 99))
+        for x in manifest_laps
+        if int(x["year"]) == latest_yr_for_tracks
+    }
+    all_present_tracks = list(dict.fromkeys([str(x["track"]) for x in manifest_laps]))
+    tracks_ordered = sorted(
+        all_present_tracks,
+        key=lambda t: (latest_track_order.get(t, 100 + track_order.get(t, 99)), track_order.get(t, 99)),
     )
     index_payload = {
         "defaultLapId": default_lap_id,
+        "globalGLimit": global_g_limit,
         "lapCount": len(manifest_laps),
         "years": sorted({int(x["year"]) for x in manifest_laps}),
         "tracks": tracks_ordered,
@@ -471,7 +547,7 @@ def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
     print(
         f"Telemetry catalog updated: {len(manifest_laps)} laps across "
         f"{len(index_payload['years'])} years {index_payload['years']} & "
-        f"{len(index_payload['tracks'])} circuits -> {index_path}"
+        f"{len(index_payload['tracks'])} circuits (default={default_lap_id}, globalGLimit={global_g_limit}) -> {index_path}"
     )
     return index_payload
 
@@ -484,7 +560,8 @@ def build_overlay_html(
     youtube_id: str = DEFAULT_YOUTUBE_ID,
     output_path: Path | None = None,
 ) -> Path:
-    extend_telemetry_catalog_from_quali_cache()
+    index_payload = extend_telemetry_catalog_from_quali_cache()
+    global_g_limit = float(index_payload.get("globalGLimit") or 9.0)
     default_json = PATHS.root / "web" / "public" / "telemetry" / "laps" / f"{year}_{event.lower()}_{session_code}_{driver}_SOFT.json"
     if default_json.exists():
         payload = json.loads(default_json.read_text(encoding="utf-8"))
@@ -507,7 +584,7 @@ def build_overlay_html(
     if youtube_id and not payload["meta"].get("youtubeId"):
         payload["meta"]["youtubeId"] = youtube_id
 
-    html = _render_theatre_html(payload)
+    html = _render_theatre_html(payload, global_g_limit=global_g_limit)
     out = output_path or (PATHS.root / "artifacts" / "leclerc_bahrain_overlay.html")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(html, encoding="utf-8")
@@ -516,15 +593,21 @@ def build_overlay_html(
     pub.parent.mkdir(parents=True, exist_ok=True)
     pub.write_text(html, encoding="utf-8")
 
+    default_lap_id = str(index_payload.get("defaultLapId") or "")
+    theatre_json = PATHS.root / "web" / "public" / "telemetry" / "laps" / f"{default_lap_id}.json"
+    theatre_payload = json.loads(theatre_json.read_text(encoding="utf-8")) if theatre_json.exists() else payload
+    theatre_html = _render_theatre_html(theatre_payload, global_g_limit=global_g_limit)
     pub_theatre = PATHS.root / "web" / "public" / "telemetry-theatre.html"
-    pub_theatre.write_text(html, encoding="utf-8")
+    pub_theatre.write_text(theatre_html, encoding="utf-8")
     print(f"Generated {out}, {pub} & {pub_theatre} ({out.stat().st_size / 1024:.1f} KB)")
     return out
 
 
-def _render_theatre_html(payload: dict[str, Any]) -> str:
+def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -> str:
     data_json = json.dumps(payload)
     meta = payload["meta"]
+    g_lim_num = float(global_g_limit or 9.0)
+    g_lim_str = str(int(g_lim_num)) if g_lim_num.is_integer() else f"{g_lim_num:.1f}"
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -1580,7 +1663,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
               <span class="sel-lbl">Track</span>
               <span class="sel-wrap">
                 <select id="sel-track" aria-label="Circuit">
-                  <option value="{meta['eventName']}" selected>{meta['eventName'].replace(' Grand Prix', '')}</option>
+                  <option value="{meta.get('track', meta['eventName'])}" selected>{meta.get('track', meta['eventName'].replace(' Grand Prix', ''))}</option>
                 </select>
                 <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </span>
@@ -1589,7 +1672,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
               <span class="sel-lbl">Session</span>
               <span class="sel-wrap">
                 <select id="sel-session" aria-label="Session">
-                  <option value="{meta['session']}" selected>Qualifying</option>
+                  <option value="{meta['session']}" selected>{meta.get('sessionLabel', 'Qualifying')}</option>
                 </select>
                 <svg class="sel-chev" viewBox="0 0 12 12" fill="none"><path d="M3 4.5L6 7.5L9 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </span>
@@ -1712,9 +1795,9 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <rect id="g-vert-dn" x="26" y="134" width="6" height="0" rx="2" fill="#d1d1d6" />
             <line x1="24" y1="134" x2="34" y2="134" stroke="rgba(245,245,247,0.9)" stroke-width="1.5" />
             <line x1="36" y1="134" x2="64" y2="134" stroke="rgba(255,255,255,0.14)" stroke-width="1" stroke-dasharray="2 3" />
-            <text id="g-vert-lbl-top" x="21" y="19" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">6</text>
+            <text id="g-vert-lbl-top" x="21" y="19" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">{g_lim_str}</text>
             <text x="21" y="137" text-anchor="end" fill="#f5f5f7" font-size="8.5" font-weight="800">0</text>
-            <text id="g-vert-lbl-bot" x="21" y="256" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">6</text>
+            <text id="g-vert-lbl-bot" x="21" y="256" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">{g_lim_str}</text>
 
             <!-- MAXIMIZED HERO 360° RADAR CIRCLE (cx=204, cy=134, R=120 -> y=14..254, x=84..324) -->
             <circle cx="204" cy="134" r="120" fill="rgba(0,0,0,0.48)" stroke="rgba(255,255,255,0.16)" stroke-width="1.2" />
@@ -1748,9 +1831,9 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
             <rect id="g-horiz-neg" x="204" y="271" width="0" height="6" rx="2" fill="#d1d1d6" />
             <rect id="g-horiz-pos" x="204" y="271" width="0" height="6" rx="2" fill="#d1d1d6" />
             <line x1="204" y1="269" x2="204" y2="279" stroke="rgba(245,245,247,0.9)" stroke-width="1.5" />
-            <text id="g-horiz-lbl-l" x="84" y="290" text-anchor="start" fill="#636366" font-size="8" font-weight="700" class="tabular">6 L</text>
+            <text id="g-horiz-lbl-l" x="84" y="290" text-anchor="start" fill="#636366" font-size="8" font-weight="700" class="tabular">{g_lim_str} L</text>
             <text x="204" y="290" text-anchor="middle" fill="#f5f5f7" font-size="8.5" font-weight="800">0</text>
-            <text id="g-horiz-lbl-r" x="324" y="290" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">6 R</text>
+            <text id="g-horiz-lbl-r" x="324" y="290" text-anchor="end" fill="#636366" font-size="8" font-weight="700" class="tabular">{g_lim_str} R</text>
 
             <!-- Compact Live Long / Lat Readouts Tucked in Lower-Left Corner with Unambiguous LON/LAT Prefixes -->
             <text x="8" y="274" text-anchor="start" fill="#636366" font-size="7.5" font-weight="800" letter-spacing="0.5">LON</text>
@@ -2391,9 +2474,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     gaugeBrkFill.setAttribute("stroke-dasharray", pedArcLen.toFixed(2));
     gaugeBrkFill.setAttribute("stroke-dashoffset", pedArcLen.toFixed(2));
 
-    // 2-D 360° Driver Reaction G-Force Radar Geometry + Dynamic Track Scale
+    // 2-D 360° Driver Reaction G-Force Radar Geometry + Fixed Catalog-Wide Global G Scale
     // Inertial felt-force frame: longFelt = -ax (UP = Braking/thrown forward), latFelt = -ay (LEFT = thrown left in right turn)
-    let G_LIMIT = 6.0;
+    const DEFAULT_GLOBAL_G_LIMIT = {g_lim_num:.1f};
+    let GLOBAL_G_LIMIT = DEFAULT_GLOBAL_G_LIMIT;
+    let G_LIMIT = GLOBAL_G_LIMIT;
     const GR_CX = 204, GR_CY = 134, GR_R = 120;
     const fmtGScale = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
     const gToRadar = (axVal, ayVal) => {{
@@ -2420,25 +2505,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     const lblDriverEl = document.getElementById("lbl-driver");
 
     function updateDynamicGScale(metaA, metaB, hasGhost) {{
-      let peakG = 0;
-      for (let i = 0; i < samples.length; i++) {{
-        const s = samples[i];
-        const m = Math.hypot(s.ax || 0, s.ay || 0);
-        if (m > peakG) peakG = m;
-        if (Math.abs(s.ax || 0) > peakG) peakG = Math.abs(s.ax || 0);
-        if (Math.abs(s.ay || 0) > peakG) peakG = Math.abs(s.ay || 0);
-      }}
-      if (hasGhost && GHOST_DATA && GHOST_DATA.samples) {{
-        const gs = GHOST_DATA.samples;
-        for (let i = 0; i < gs.length; i++) {{
-          const s = gs[i];
-          const m = Math.hypot(s.ax || 0, s.ay || 0);
-          if (m > peakG) peakG = m;
-          if (Math.abs(s.ax || 0) > peakG) peakG = Math.abs(s.ax || 0);
-          if (Math.abs(s.ay || 0) > peakG) peakG = Math.abs(s.ay || 0);
-        }}
-      }}
-      G_LIMIT = peakG > 5.8 ? Math.max(6.0, Math.ceil(peakG * 2) / 2) : 6.0;
+      const metaMaxG = Math.max(
+        Number(metaA && metaA.gLimit) || 0,
+        hasGhost && metaB ? (Number(metaB.gLimit) || 0) : 0
+      );
+      G_LIMIT = Math.max(GLOBAL_G_LIMIT, metaMaxG);
       const gStr = fmtGScale(G_LIMIT);
       if (gVertLblTopEl) gVertLblTopEl.textContent = gStr;
       if (gVertLblBotEl) gVertLblBotEl.textContent = gStr;
@@ -2447,7 +2518,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
 
       const scaleHeatmapEl = (imgEl, lapMeta) => {{
         if (!imgEl || !lapMeta) return;
-        const imgLim = Number(lapMeta.gLimit) || 5.5;
+        const imgLim = Number(lapMeta.gLimit) || 6.0;
         const rImg = GR_R * (imgLim / G_LIMIT);
         imgEl.setAttribute("x", (GR_CX - rImg).toFixed(1));
         imgEl.setAttribute("y", (GR_CY - rImg).toFixed(1));
@@ -3091,7 +3162,7 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         el("polygon", {{ points: brkArea, fill: "rgba(255,69,58,0.18)" }}, traceSvg);
         el("polyline", {{ points: brkPts, fill: "none", stroke: "#ff453a", "stroke-width": 1.55 }}, traceSvg);
 
-        // PANEL 3: TOTAL G (y: 148..204, dynamically scaled to G_LIMIT)
+        // PANEL 3: TOTAL G (y: 148..204, locked to catalog-wide global G_LIMIT)
         el("text", {{ x: 4, y: 179, "font-size": 9.5, fill: "#f5f5f7", "font-weight": 800, "letter-spacing": "0.06em" }}, traceSvg).textContent = "TOTAL G";
         let lastGLabelY = 204;
         for (let gRef = 2; gRef <= G_LIMIT + 1e-6; gRef += 2) {{
@@ -3100,9 +3171,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           el("text", {{ x: TP.l - 8, y: yRef + 3, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = gRef + "g";
           lastGLabelY = yRef;
         }}
-        if (Math.abs(148 - lastGLabelY) >= 9) {{
+        if (Math.abs(148 - lastGLabelY) >= 4) {{
           el("line", {{ x1: TP.l, y1: 148, x2: TW - TP.r, y2: 148, stroke: "rgba(255,255,255,0.05)", "stroke-dasharray": "3 4" }}, traceSvg);
-          el("text", {{ x: TP.l - 8, y: 151, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = `${{fmtGScale(G_LIMIT)}}g`;
+          if (Math.abs(148 - lastGLabelY) >= 9) {{
+            el("text", {{ x: TP.l - 8, y: 151, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = `${{fmtGScale(G_LIMIT)}}g`;
+          }}
         }}
         el("text", {{ x: TP.l - 8, y: 206, "text-anchor": "end", "font-size": 8.5, fill: "#8e8e93" }}, traceSvg).textContent = "0g";
         el("line", {{ x1: TP.l, y1: 204, x2: TW - TP.r, y2: 204, stroke: "rgba(255,255,255,0.14)" }}, traceSvg);
@@ -3240,20 +3313,31 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     function resolveCascadingSelection(pref) {{
       if (!INDEX_LAPS.length) return null;
       const years = [...new Set(INDEX_LAPS.map((l) => l.year))];
-      const year = years.includes(Number(pref.year)) ? Number(pref.year) : years[0];
+      const year = years.includes(Number(pref.year)) ? Number(pref.year) : years[years.length - 1];
       const byYear = INDEX_LAPS.filter((l) => l.year === year);
 
-      const tracks = [...new Set(byYear.map((l) => l.track))];
-      const track = tracks.includes(pref.track) ? pref.track : tracks[0];
+      // Preserve championship calendar roundNum order within each season
+      const trackRoundMap = new Map();
+      byYear.forEach((l) => {{
+        const rn = Number.isFinite(Number(l.roundNum)) ? Number(l.roundNum) : 999;
+        if (!trackRoundMap.has(l.track) || rn < trackRoundMap.get(l.track)) {{
+          trackRoundMap.set(l.track, rn);
+        }}
+      }});
+      const tracks = [...trackRoundMap.keys()].sort((a, b) => trackRoundMap.get(a) - trackRoundMap.get(b));
+      const track = tracks.includes(pref.track) ? pref.track : tracks[tracks.length - 1];
       const byTrack = byYear.filter((l) => l.track === track);
 
       const sessions = [...new Set(byTrack.map((l) => l.session))];
-      const session = sessions.includes(pref.session)
+      const session = (pref.session && sessions.includes(pref.session))
         ? pref.session
         : (sessions.includes("Q") ? "Q" : sessions[0]);
-      const bySession = byTrack.filter((l) => l.session === session);
+      // Sort session laps by fastest lapDurationSec so drivers[0] is always Pole / fastest lap
+      const bySession = byTrack
+        .filter((l) => l.session === session)
+        .sort((a, b) => (a.lapDurationSec || 999) - (b.lapDurationSec || 999));
 
-      // Unique drivers in fastest-lap order
+      // Unique drivers in fastest-lap order (index 0 = Pole / fastest driver)
       const seenDrv = new Set();
       const drivers = [];
       bySession.forEach((l) => {{
@@ -3262,11 +3346,11 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
           drivers.push(l);
         }}
       }});
-      const driver = seenDrv.has(pref.driver) ? pref.driver : drivers[0].driver;
+      const driver = (pref.driver && seenDrv.has(pref.driver)) ? pref.driver : drivers[0].driver;
       const byDriver = bySession.filter((l) => l.driver === driver);
 
       const tyres = [...new Set(byDriver.map((l) => l.compound))];
-      const compound = tyres.includes(pref.compound) ? pref.compound : tyres[0];
+      const compound = (pref.compound && tyres.includes(pref.compound)) ? pref.compound : tyres[0];
       const match = byDriver.find((l) => l.compound === compound) || byDriver[0];
 
       setSelectOptions(selYear, years.map((y) => ({{ value: y, label: String(y) }})), year);
@@ -3319,12 +3403,13 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         selGhostEl.innerHTML = "";
         return;
       }}
-      // Prefer same year & session rival as smart default (e.g. LEC vs VER in 2022 Bahrain Q)
+      // Prefer same year & session P2 rival as smart default (never picking same driver over P2)
       const curYr = Number(DATA.meta && DATA.meta.year);
       const curSess = String((DATA.meta && DATA.meta.session) || "Q");
+      const curDrv = String((DATA.meta && DATA.meta.driver) || "");
       const sorted = [...sameTrack].sort((a, b) => {{
-        const scoreA = (a.year === curYr ? 0 : 2) + (a.session === curSess ? 0 : 1);
-        const scoreB = (b.year === curYr ? 0 : 2) + (b.session === curSess ? 0 : 1);
+        const scoreA = (a.year === curYr ? 0 : 2) + (a.session === curSess ? 0 : 1) + (a.driver === curDrv ? 0.5 : 0);
+        const scoreB = (b.year === curYr ? 0 : 2) + (b.session === curSess ? 0 : 1) + (b.driver === curDrv ? 0.5 : 0);
         return scoreA - scoreB || a.lapDurationSec - b.lapDurationSec;
       }});
       const curGhostId = GHOST_DATA && GHOST_DATA.meta && GHOST_DATA.meta.lapId;
@@ -3335,8 +3420,8 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
       if (preferredGhostId) {{
         picked = sorted.find((l) => l.lapId === preferredGhostId) || null;
       }}
-      // If user switched Driver A onto the current Driver B lap, swap Driver B to previous Driver A cleanly
-      if (!picked && curGhostId && curGhostId === currentLapId && prevBaselineEntry && prevBaselineEntry.lapId) {{
+      // If user switched Driver A onto the current Driver B lap (within same year & track), swap Driver B cleanly
+      if (!picked && !yearOrTrackChanged && curGhostId && curGhostId === currentLapId && prevBaselineEntry && prevBaselineEntry.lapId) {{
         picked = sorted.find((l) => l.lapId === prevBaselineEntry.lapId) || null;
       }}
       if (!picked && !yearOrTrackChanged && curGhostId) {{
@@ -3443,9 +3528,16 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         driver: selDriver.value,
         compound: selTyre.value,
       }};
-      // When switching Track or Year, prefer Qualifying / fastest driver cleanly
+      // Switching Track or Year always resets Driver A to the Pole / fastest Q lap (and Compound)
       if (changedKey === "year" || changedKey === "track") {{
-        // Keep current session/driver if available, else fall back cleanly via resolveCascadingSelection
+        pref.session = "Q";
+        pref.driver = null;
+        pref.compound = null;
+      }} else if (changedKey === "session") {{
+        pref.driver = null;
+        pref.compound = null;
+      }} else if (changedKey === "driver") {{
+        pref.compound = null;
       }}
       const match = resolveCascadingSelection(pref);
       if (match) selectLapEntry(match);
@@ -3457,6 +3549,17 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
     selDriver.addEventListener("change", () => onDropdownChange("driver"));
     selTyre.addEventListener("change", () => onDropdownChange("tyre"));
 
+    function pickDefaultLatestLap(laps) {{
+      if (!laps || !laps.length) return null;
+      const maxYear = Math.max(...laps.map((l) => Number(l.year) || 0));
+      const byYear = laps.filter((l) => Number(l.year) === maxYear);
+      const maxRound = Math.max(...byYear.map((l) => Number(l.roundNum) || 0));
+      const byRound = byYear.filter((l) => (Number(l.roundNum) || 0) === maxRound);
+      const qPool = byRound.filter((l) => l.session === "Q");
+      const pool = qPool.length ? qPool : byRound;
+      return [...pool].sort((a, b) => (a.lapDurationSec || 999) - (b.lapDurationSec || 999))[0] || laps[0];
+    }}
+
     async function initTelemetryIndex() {{
       try {{
         const resp = await fetch("./telemetry/index.json");
@@ -3464,19 +3567,58 @@ def _render_theatre_html(payload: dict[str, Any]) -> str:
         const idx = await resp.json();
         if (!idx || !Array.isArray(idx.laps) || !idx.laps.length) return;
         INDEX_LAPS = idx.laps;
+        if (Number.isFinite(Number(idx.globalGLimit)) && Number(idx.globalGLimit) > 0) {{
+          GLOBAL_G_LIMIT = Number(idx.globalGLimit);
+        }}
         const requestedId = URL_PARAMS.get("lap");
+        const requestedYear = URL_PARAMS.get("year");
         const requestedTrack = URL_PARAMS.get("track");
+        const requestedDriver = URL_PARAMS.get("driver");
+        const requestedSession = URL_PARAMS.get("session");
         let target = requestedId ? INDEX_LAPS.find((l) => l.lapId === requestedId) : null;
-        if (!target && requestedTrack) {{
-          target = INDEX_LAPS.find((l) => l.track.toLowerCase() === requestedTrack.toLowerCase() && l.session === "Q")
-            || INDEX_LAPS.find((l) => l.track.toLowerCase() === requestedTrack.toLowerCase());
+        if (!target && (requestedYear || requestedTrack || requestedDriver || requestedSession)) {{
+          let pool = INDEX_LAPS;
+          if (requestedYear) {{
+            const yrNum = Number(requestedYear);
+            const yrHits = pool.filter((l) => Number(l.year) === yrNum);
+            if (yrHits.length) pool = yrHits;
+          }}
+          if (requestedTrack) {{
+            const tkNorm = requestedTrack.trim().toLowerCase();
+            const tkHits = pool.filter((l) => {{
+              const t = String(l.track || "").toLowerCase();
+              const cf = String(l.circuitFull || "").toLowerCase();
+              const ev = String(l.eventName || "").toLowerCase();
+              return t === tkNorm || cf.includes(tkNorm) || ev.includes(tkNorm);
+            }});
+            if (tkHits.length) pool = tkHits;
+          }}
+          if (requestedSession) {{
+            const sNorm = requestedSession.trim().toUpperCase();
+            const sHits = pool.filter((l) => String(l.session || "").toUpperCase() === sNorm);
+            if (sHits.length) pool = sHits;
+          }}
+          if (requestedDriver) {{
+            const dNorm = requestedDriver.trim().toUpperCase();
+            const dHits = pool.filter((l) => String(l.driver || "").toUpperCase() === dNorm);
+            if (dHits.length) pool = dHits;
+          }}
+          const bestYr = Math.max(...pool.map((l) => Number(l.year) || 0));
+          const yrPool = pool.filter((l) => Number(l.year) === bestYr);
+          const bestRnd = Math.max(...yrPool.map((l) => Number(l.roundNum) || 0));
+          const rndPool = yrPool.filter((l) => (Number(l.roundNum) || 0) === bestRnd);
+          const qPool = !requestedSession ? rndPool.filter((l) => l.session === "Q") : [];
+          const finalPool = qPool.length ? qPool : rndPool;
+          target = [...finalPool].sort((a, b) => (a.lapDurationSec || 999) - (b.lapDurationSec || 999))[0] || pool[0];
         }}
         if (!target) {{
-          target = INDEX_LAPS.find((l) => l.lapId === idx.defaultLapId) || INDEX_LAPS[0];
+          target = pickDefaultLatestLap(INDEX_LAPS) || INDEX_LAPS.find((l) => l.lapId === idx.defaultLapId) || INDEX_LAPS[0];
         }}
         const resolved = resolveCascadingSelection(target);
         if (resolved && resolved.lapId !== (DATA.meta && DATA.meta.lapId)) {{
           await selectLapEntry(resolved);
+        }} else if (G_LIMIT !== GLOBAL_G_LIMIT) {{
+          mountLapPayload(DATA, false);
         }}
         const reqCompare = URL_PARAMS.get("compare");
         if (reqCompare && btnCompareEl) {{

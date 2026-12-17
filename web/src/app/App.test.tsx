@@ -84,12 +84,21 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(screen.getByRole('columnheader', { name: /Projected Final \(68% HDI\)/i })).toBeInTheDocument();
 
     const seasonGroup = screen.getByRole('radiogroup', { name: /Championship season/i });
+    // Defaults to latest season (2026) and R0 Pre-Season prediction
+    expect(within(seasonGroup).getByRole('radio', { name: /2026/i })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getAllByText(/2026 Reg Break/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/R0 Pre-Season · Pre-Season \(Round 0\)/i)).toBeInTheDocument();
 
-    // Switch to 2023 -> FL +1 active
+    const initialSlider = screen.getByLabelText(/Round checkpoint scrubber/i) as HTMLInputElement;
+    expect(initialSlider.value).toBe('0');
+    expect(initialSlider.max).toBe('23');
+
+    // Switch to 2023 -> FL +1 active and resets cleanly to R0
     fireEvent.click(within(seasonGroup).getByRole('radio', { name: /^2023$/i }));
     expect(screen.getByText(/Sprint rounds: 6 · FL \+1/i)).toBeInTheDocument();
+    expect(screen.getByText(/R0 Pre-Season · Pre-Season \(Round 0\)/i)).toBeInTheDocument();
 
-    // Switch to 2026 -> 2026 Reg Break pill displayed
+    // Switch back to 2026 -> 2026 Reg Break pill displayed
     fireEvent.click(within(seasonGroup).getByRole('radio', { name: /2026/i }));
     expect(screen.getByText(/Sprint rounds: 6 · No FL bonus/i)).toBeInTheDocument();
     expect(screen.getAllByText(/2026 Reg Break/i).length).toBeGreaterThanOrEqual(1);

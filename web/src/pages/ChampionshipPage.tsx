@@ -534,18 +534,20 @@ export function ChampionshipPage() {
     [seasonsMap]
   );
 
-  const [selectedYear, setSelectedYear] = useState<number>(() =>
-    availableYears.includes(2025) ? 2025 : availableYears[availableYears.length - 1]
-  );
+  const latestYear = availableYears.length > 0 ? Math.max(...availableYears) : 2026;
+
+  const [selectedYear, setSelectedYear] = useState<number>(latestYear);
   const [mode, setMode] = useState<ChampionshipMode>('wdc');
-  const [selectedRound, setSelectedRound] = useState<number>(5);
+  const [selectedRound, setSelectedRound] = useState<number>(0);
   const [curveMetric, setCurveMetric] = useState<CurveMetricKey>('brierChampion');
   const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
   const [trajMode, setTrajMode] = useState<TrajectoryMode>('points');
   const [gridEvolutionMode, setGridEvolutionMode] = useState<GridEvolutionMode>('title_odds');
   const [gridScope, setGridScope] = useState<GridScopeMode>('top10');
   const [hoveredEvolutionKey, setHoveredEvolutionKey] = useState<string | null>(null);
-  const [execSplit, setExecSplit] = useState<ExecutiveSplitKey>('primary_2023_2025');
+  const [execSplit, setExecSplit] = useState<ExecutiveSplitKey>(() =>
+    latestYear === 2026 ? 'stress_2026' : 'primary_2023_2025'
+  );
 
   const season = seasonsMap[String(selectedYear)] ?? seasonsMap[String(availableYears[0])];
   const checkpoints = season.checkpoints;
@@ -996,6 +998,7 @@ export function ChampionshipPage() {
                       aria-checked={active}
                       onClick={() => {
                         setSelectedYear(yr);
+                        setSelectedRound(0);
                         setSelectedEntityId(null);
                         setHoveredEvolutionKey(null);
                         setExecSplit(yr === 2026 ? 'stress_2026' : 'primary_2023_2025');
