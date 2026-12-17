@@ -15,11 +15,11 @@ import math
 import struct
 import zlib
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
-from scipy.interpolate import CubicSpline
+from scipy.interpolate import CubicSpline, PchipInterpolator, UnivariateSpline, make_smoothing_spline
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 
 from f1_predictor.config import PATHS
@@ -194,6 +194,310 @@ def _encode_rgba_png_data_uri(rgba: np.ndarray) -> str:
     return "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
 
 
+def _tv_denoise_1d(signal: np.ndarray, weight: float) -> np.ndarray:
+    """Exact O(N) 1D Total Variation denoiser (Condat 2013 direct taut-string solver).
+
+    Solves: ``argmin_x 0.5 * sum((x - y)^2) + weight * sum(|x[i+1] - x[i]|)``.
+    Zero external dependencies (pure NumPy) with exact piecewise-constant jump preservation.
+    """
+    y_arr = np.asarray(signal, dtype=np.float64)
+    n = y_arr.size
+    if n <= 1 or weight <= 0.0:
+        return y_arr.copy()
+
+    x = np.empty(n, dtype=np.float64)
+    k = 0
+    k0 = 0
+    kminus = 0
+    kplus = 0
+    vmin = y_arr[0] - weight
+    vmax = y_arr[0] + weight
+    umin = weight
+    umax = -weight
+    twolam = 2.0 * weight
+
+    while True:
+        if k == n - 1:
+            x[n - 1] = vmin + umin
+            break
+
+        if y_arr[k + 1] + umin < vmin - weight:
+            x[k0 : kminus + 1] = vmin
+            k = k0 = kminus = kplus = kminus + 1
+            vmin = y_arr[k]
+            vmax = y_arr[k] + twolam
+            umin = weight
+            umax = -weight
+        elif y_arr[k + 1] + umax > vmax + weight:
+            x[k0 : kplus + 1] = vmax
+            k = k0 = kminus = kplus = kplus + 1
+            vmin = y_arr[k] - twolam
+            vmax = y_arr[k]
+            umin = weight
+            umax = -weight
+        else:
+            k += 1
+            umin += y_arr[k] - vmin
+            umax += y_arr[k] - vmax
+            if umin >= weight:
+                vmin += (umin - weight) / (k - k0 + 1)
+                umin = weight
+                kminus = k
+            if umax <= -weight:
+                vmax += (umax + weight) / (k - k0 + 1)
+                umax = -weight
+                kplus = k
+            if k < n - 1:
+                continue
+            if umin < 0.0:
+                x[k0 : kminus + 1] = vmin
+                k = k0 = kminus = kplus = kminus + 1
+                vmin = y_arr[k]
+                vmax = y_arr[k] + twolam
+                umin = weight
+                umax = -weight
+            elif umax > 0.0:
+                x[k0 : kplus + 1] = vmax
+                k = k0 = kminus = kplus = kplus + 1
+                vmin = y_arr[k] - twolam
+                vmax = y_arr[k]
+                umin = weight
+                umax = -weight
+            else:
+                x[k0:n] = vmin + umin / (k - k0 + 1)
+                break
+    return x
+
+
+def _apply_sparse_threshold(
+    signal: np.ndarray,
+    lam_l1: float,
+    *,
+    threshold_mode: Literal["firm", "soft"] = "firm",
+    gamma: float = 2.5,
+) -> np.ndarray:
+    """Apply Firm/SCAD (unbiased high-amplitude peaks) or Soft L1 thresholding."""
+    arr = np.asarray(signal, dtype=np.float64)
+    if lam_l1 <= 0.0:
+        return arr.copy()
+    abs_u = np.abs(arr)
+    sgn = np.sign(arr)
+    if threshold_mode == "soft":
+        return sgn * np.maximum(abs_u - lam_l1, 0.0)
+    if threshold_mode != "firm":
+        raise ValueError(f"Unsupported threshold_mode={threshold_mode!r}; expected 'firm' or 'soft'")
+    if gamma <= 1.0:
+        raise ValueError(f"Firm/SCAD gamma must be > 1.0, got {gamma}")
+
+    out = np.zeros_like(arr, dtype=np.float64)
+    mid = (abs_u > lam_l1) & (abs_u < gamma * lam_l1)
+    high = abs_u >= gamma * lam_l1
+    out[mid] = sgn[mid] * (gamma * (abs_u[mid] - lam_l1) / (gamma - 1.0))
+    out[high] = arr[high]
+    return out
+
+
+def _clean_spatial_gps_samples(
+    t_pos: np.ndarray,
+    x_m: np.ndarray,
+    y_m: np.ndarray,
+    t_spd: np.ndarray,
+    v_mps: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Deduplicate stalled GPS coordinates and drop backward-regressed OpenF1 packets."""
+    if len(t_pos) < 2:
+        return t_pos, x_m, y_m
+    v_at_p = np.interp(t_pos, t_spd, v_mps) if len(t_spd) >= 2 else np.zeros_like(t_pos)
+    kept = [0]
+    for i in range(1, len(t_pos)):
+        i_prev = kept[-1]
+        dx = float(x_m[i] - x_m[i_prev])
+        dy = float(y_m[i] - y_m[i_prev])
+        ds = math.hypot(dx, dy)
+        dt = float(t_pos[i] - t_pos[i_prev])
+        # Guard against frozen-packet kinks when moving at speed while preserving slow hairpins
+        min_ds = max(1e-3, 0.25 * float(v_at_p[i]) * dt) if (v_at_p[i] > 15.0 and dt > 0.0) else 1e-3
+        if ds <= min_ds:
+            continue
+        if len(kept) >= 2:
+            i_prev2 = kept[-2]
+            vx0 = float(x_m[i_prev] - x_m[i_prev2])
+            vy0 = float(y_m[i_prev] - y_m[i_prev2])
+            n0 = math.hypot(vx0, vy0)
+            if n0 > 1e-6 and (dx * vx0 + dy * vy0) / (ds * n0) < 0.0:
+                continue
+        kept.append(i)
+    idx = np.asarray(kept, dtype=int)
+    return t_pos[idx], x_m[idx], y_m[idx]
+
+
+def _estimate_coord_noise_var(s_raw: np.ndarray, x_m: np.ndarray, y_m: np.ndarray) -> float:
+    """Estimate coordinate noise variance (m^2) via 3rd finite differences."""
+    if len(s_raw) < 10:
+        return 0.25
+    d3x = np.diff(x_m, n=3)
+    d3y = np.diff(y_m, n=3)
+    sx = float(np.median(np.abs(d3x)) / 0.6745 / math.sqrt(20.0))
+    sy = float(np.median(np.abs(d3y)) / 0.6745 / math.sqrt(20.0))
+    return 0.5 * (sx * sx + sy * sy)
+
+
+def estimate_gforces_spatial_tv(
+    t_grid: np.ndarray,
+    t_pos: np.ndarray,
+    x_pos: np.ndarray,
+    y_pos: np.ndarray,
+    t_spd: np.ndarray,
+    speed_kmh: np.ndarray,
+    *,
+    t_dist: np.ndarray | None = None,
+    distance_m: np.ndarray | None = None,
+    lam_tv_lat: float = 0.32,
+    lam_tv_long: float = 0.32,
+    lam_l1_lat: float = 0.22,
+    lam_l1_long: float = 0.08,
+    gamma: float = 2.5,
+    threshold_mode: Literal["firm", "soft"] = "firm",
+    spline_s_pos_factor: float = 0.25,
+    spline_s_spd_factor: float = 0.05,
+    g_clip: float = 8.0,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Two-stage spatial quartic spline (k=4) + 1D TV + Firm/SCAD L1 G-force estimator.
+
+    Stage 1A: Calibrates GPS coordinates to true meters, removes stalled/reversed samples,
+    fits quartic (k=4) spatial smoothing splines x(s), y(s) on raw GPS arc-length s_raw,
+    and evaluates signed curvature kappa = (x'y'' - y'x'') / (x'^2 + y'^2)^1.5.
+    Stage 1B: Fits cubic (k=3) smoothing spline v(t) on raw speed timestamps -> v'(t) / g.
+    Stage 2: Independently denoises signed G_lat and G_long via exact 1D Total Variation
+    and sparse Firm/SCAD (or Soft) L1 thresholding.
+    Stage 3: Clamps outliers to [-g_clip, g_clip] and computes G_res = hypot(ax_g, ay_g).
+    """
+    t_g = np.asarray(t_grid, dtype=np.float64)
+
+    # Stage 1B: Cubic smoothing spline on raw speed timestamps
+    t_s_in = np.asarray(t_spd, dtype=np.float64)
+    v_s_in = np.asarray(speed_kmh, dtype=np.float64) / 3.6
+    ok_v = np.isfinite(t_s_in) & np.isfinite(v_s_in)
+    t_s, v_s = t_s_in[ok_v], v_s_in[ok_v]
+    if len(t_s) >= 2:
+        ord_v = np.argsort(t_s)
+        t_s, v_s = t_s[ord_v], v_s[ord_v]
+        keep_v = np.concatenate([[True], np.diff(t_s) > 1e-4])
+        t_s, v_s = t_s[keep_v], v_s[keep_v]
+
+    if len(t_s) >= 2:
+        n_v = len(t_s)
+        k_v = 3 if n_v >= 4 else max(1, n_v - 1)
+        spl_v = UnivariateSpline(t_s, v_s, k=k_v, s=spline_s_spd_factor * n_v)
+        t_v_eval = np.clip(t_g, float(t_s[0]), float(t_s[-1]))
+        v_mps_grid = np.clip(spl_v(t_v_eval), 0.0, None)
+        g_long_raw = spl_v.derivative(1)(t_v_eval) / G_ACCEL
+        # Guard against FITPACK cubic knot-clustering spikes or telemetry repair seams
+        if k_v == 3 and n_v >= 15 and (float(np.max(g_long_raw)) > 3.0 or float(np.min(g_long_raw)) < -7.2):
+            spl_v_s = make_smoothing_spline(t_s, v_s, lam=0.002)
+            v_mps_s = np.clip(spl_v_s(t_v_eval), 0.0, None)
+            g_long_s = spl_v_s.derivative(1)(t_v_eval) / G_ACCEL
+            if float(np.max(np.abs(g_long_s))) < float(np.max(np.abs(g_long_raw))):
+                v_mps_grid = v_mps_s
+                g_long_raw = g_long_s
+    else:
+        v_mps_grid = np.zeros_like(t_g)
+        g_long_raw = np.zeros_like(t_g)
+
+    # Stage 1A: Spatial quartic smoothing spline on raw GPS samples in true meters
+    t_p_in = np.asarray(t_pos, dtype=np.float64)
+    x_p_in = np.asarray(x_pos, dtype=np.float64)
+    y_p_in = np.asarray(y_pos, dtype=np.float64)
+    ok_p = np.isfinite(t_p_in) & np.isfinite(x_p_in) & np.isfinite(y_p_in)
+    t_p, x_p, y_p = t_p_in[ok_p], x_p_in[ok_p], y_p_in[ok_p]
+    if len(t_p) >= 2:
+        ord_p = np.argsort(t_p)
+        t_p, x_p, y_p = t_p[ord_p], x_p[ord_p], y_p[ord_p]
+        keep_p = np.concatenate([[True], np.diff(t_p) > 1e-4])
+        t_p, x_p, y_p = t_p[keep_p], x_p[keep_p], y_p[keep_p]
+
+    if len(t_p) >= 4:
+        s_p_raw = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(x_p), np.diff(y_p)))])
+        if t_dist is not None and distance_m is not None and len(t_dist) >= 2:
+            t_ref = np.asarray(t_dist, dtype=np.float64)
+            d_ref = np.asarray(distance_m, dtype=np.float64)
+            t_lo = max(float(t_p[0]), float(t_ref[0]))
+            t_hi = min(float(t_p[-1]), float(t_ref[-1]))
+            if t_hi > t_lo + 0.1:
+                l_raw = float(np.interp(t_hi, t_p, s_p_raw) - np.interp(t_lo, t_p, s_p_raw))
+                l_ref = float(np.interp(t_hi, t_ref, d_ref) - np.interp(t_lo, t_ref, d_ref))
+            else:
+                l_raw = float(s_p_raw[-1])
+                l_ref = float(d_ref[-1] - d_ref[0])
+        elif len(t_s) >= 2:
+            t_lo = max(float(t_p[0]), float(t_s[0]))
+            t_hi = min(float(t_p[-1]), float(t_s[-1]))
+            if t_hi > t_lo + 0.1:
+                mask_p = (t_p >= t_lo) & (t_p <= t_hi)
+                t_seg = np.unique(np.concatenate([[t_lo], t_p[mask_p], [t_hi]]))
+                l_raw = float(np.interp(t_hi, t_p, s_p_raw) - np.interp(t_lo, t_p, s_p_raw))
+                l_ref = float(np.trapezoid(np.interp(t_seg, t_s, v_s), t_seg))
+            else:
+                l_raw = float(s_p_raw[-1])
+                l_ref = float(np.trapezoid(v_s, t_s))
+        else:
+            l_raw, l_ref = 0.0, 0.0
+
+        xy_scale = (l_ref / l_raw) if (l_ref > 1.0 and l_raw > 1e-6) else 1.0
+        x_m = x_p * xy_scale
+        y_m = y_p * xy_scale
+
+        t_p, x_m, y_m = _clean_spatial_gps_samples(t_p, x_m, y_m, t_s, v_s)
+        ds_m = np.hypot(np.diff(x_m), np.diff(y_m))
+        s_raw = np.concatenate([[0.0], np.cumsum(ds_m)]) if len(x_m) >= 2 else np.array([0.0])
+
+        n_pos = len(s_raw)
+        if n_pos >= 4 and s_raw[-1] > 1.0:
+            k_pos = 4 if n_pos >= 6 else 3
+            noise_var = _estimate_coord_noise_var(s_raw, x_m, y_m)
+            s_val = (1e-6 * n_pos) if noise_var < 1e-3 else (spline_s_pos_factor * n_pos)
+            spl_x = UnivariateSpline(s_raw, x_m, k=k_pos, s=s_val)
+            spl_y = UnivariateSpline(s_raw, y_m, k=k_pos, s=s_val)
+
+            t_p_eval = np.clip(t_g, float(t_p[0]), float(t_p[-1]))
+            s_grid = np.clip(PchipInterpolator(t_p, s_raw)(t_p_eval), float(s_raw[0]), float(s_raw[-1]))
+            dx = spl_x.derivative(1)(s_grid)
+            dy = spl_y.derivative(1)(s_grid)
+            ddx = spl_x.derivative(2)(s_grid)
+            ddy = spl_y.derivative(2)(s_grid)
+            kappa = (dx * ddy - dy * ddx) / np.maximum((dx * dx + dy * dy) ** 1.5, 1e-9)
+            g_lat_raw = -(v_mps_grid**2 * kappa) / G_ACCEL
+
+            # Guard against FITPACK greedy knot-clustering curvature spikes on noisy OpenF1 GPS
+            if k_pos == 4 and n_pos >= 15 and float(np.max(np.abs(g_lat_raw))) > 7.8:
+                spl_x_s = make_smoothing_spline(s_raw, x_m, lam=14000.0)
+                spl_y_s = make_smoothing_spline(s_raw, y_m, lam=14000.0)
+                dx_s = spl_x_s.derivative(1)(s_grid)
+                dy_s = spl_y_s.derivative(1)(s_grid)
+                ddx_s = spl_x_s.derivative(2)(s_grid)
+                ddy_s = spl_y_s.derivative(2)(s_grid)
+                kap_s = (dx_s * ddy_s - dy_s * ddx_s) / np.maximum((dx_s * dx_s + dy_s * dy_s) ** 1.5, 1e-9)
+                g_lat_s = -(v_mps_grid**2 * kap_s) / G_ACCEL
+                if float(np.max(np.abs(g_lat_s))) < float(np.max(np.abs(g_lat_raw))):
+                    g_lat_raw = g_lat_s
+        else:
+            g_lat_raw = np.zeros_like(t_g)
+    else:
+        g_lat_raw = np.zeros_like(t_g)
+
+    # Stage 2: Independent 1D Total Variation + configurable Firm/SCAD or Soft L1
+    g_lat_tv = _tv_denoise_1d(g_lat_raw, lam_tv_lat)
+    g_long_tv = _tv_denoise_1d(g_long_raw, lam_tv_long)
+    ay_clean = _apply_sparse_threshold(g_lat_tv, lam_l1_lat, threshold_mode=threshold_mode, gamma=gamma)
+    ax_clean = _apply_sparse_threshold(g_long_tv, lam_l1_long, threshold_mode=threshold_mode, gamma=gamma)
+
+    # Stage 3: Outlier safety clamp and exact Euclidean resultant vector
+    ax_g = np.clip(np.nan_to_num(ax_clean, nan=0.0), -g_clip, g_clip)
+    ay_g = np.clip(np.nan_to_num(ay_clean, nan=0.0), -g_clip, g_clip)
+    g_mag_g = np.hypot(ax_g, ay_g)
+    return ax_g, ay_g, g_mag_g
+
+
 def _build_g_heatmap_data_uri(
     ax_g: np.ndarray,
     ay_g: np.ndarray,
@@ -329,51 +633,59 @@ def _build_core_payload(
         t_grid = np.append(t_grid, t_end_grid)
 
     spd_g = np.interp(t_grid, t_arr, spd_arr)
-    v_mps_g = spd_g / 3.6
     d_g = np.interp(t_grid, t_arr, d_arr)
     thr_g = np.interp(t_grid, t_arr, thr_arr)
     brk_g = (np.interp(t_grid, t_arr, brk_arr.astype(float)) >= 0.5).astype(int)
     drs_g = (np.interp(t_grid, t_arr, drs_arr.astype(float)) >= 0.5).astype(int)
     rpm_raw_g = np.interp(t_grid, t_arr, rpm_raw)
 
-    # Strictly causal longitudinal G on the 25 Hz grid (zero look-ahead bleed before Brake ON!).
-    # Uses a 3-step (0.12s) backward finite difference + light causal EMA (alpha=0.45) so braking G
-    # rises ONLY after speed genuinely begins dropping in lockstep with Pedal / Brake ON.
-    ax_raw_25 = np.zeros_like(v_mps_g)
-    lag_k = 3
-    if len(v_mps_g) > lag_k:
-        ax_raw_25[lag_k:] = (v_mps_g[lag_k:] - v_mps_g[:-lag_k]) / (lag_k * dt_grid) / G_ACCEL
-        ax_raw_25[1:lag_k] = (v_mps_g[1:lag_k] - v_mps_g[0]) / (np.arange(1, lag_k) * dt_grid) / G_ACCEL
-    ax_raw_25 = np.clip(np.nan_to_num(ax_raw_25, nan=0.0), -6.5, 2.8)
-    ax_g = np.empty_like(ax_raw_25)
-    alpha_ema = 0.45
-    ax_g[0] = ax_raw_25[0]
-    for idx_a in range(1, len(ax_raw_25)):
-        ax_g[idx_a] = alpha_ema * ax_raw_25[idx_a] + (1.0 - alpha_ema) * ax_g[idx_a - 1]
+    # Extract true raw (un-interpolated) GPS and Speed streams when available
+    if "Source" in tel.columns:
+        pos_rows = tel[tel["Source"] == "pos"]
+        car_rows = tel[tel["Source"] == "car"]
+        if len(pos_rows) >= 10:
+            t_pos_raw = pos_rows["t_sec"].to_numpy(dtype=float)
+            x_pos_raw = pos_rows["X"].to_numpy(dtype=float)
+            y_pos_raw = pos_rows["Y"].to_numpy(dtype=float)
+        else:
+            t_pos_raw, x_pos_raw, y_pos_raw = t_arr, xs, ys
+        if len(car_rows) >= 10:
+            t_spd_raw = car_rows["t_sec"].to_numpy(dtype=float)
+            spd_raw_src = car_rows["Speed"].to_numpy(dtype=float)
+        else:
+            t_spd_raw, spd_raw_src = t_arr, spd_arr
+    elif isinstance(tel_df.attrs.get("raw_pos"), tuple) and len(tel_df.attrs["raw_pos"]) == 3:
+        t_pos_raw, x_pos_raw, y_pos_raw = tel_df.attrs["raw_pos"]
+        t_spd_raw, spd_raw_src = t_arr, spd_arr
+    else:
+        t_pos_raw, x_pos_raw, y_pos_raw = t_arr, xs, ys
+        t_spd_raw, spd_raw_src = t_arr, spd_arr
 
-    # Scale-invariant lateral G via CubicSpline + Gaussian smoothing
+    # Two-Stage Spatial Quartic Spline (k=4) + 1D TV + Firm/SCAD L1 G-Force Pipeline
+    ax_g, ay_g, g_mag_g = estimate_gforces_spatial_tv(
+        t_grid=t_grid,
+        t_pos=t_pos_raw,
+        x_pos=x_pos_raw,
+        y_pos=y_pos_raw,
+        t_spd=t_spd_raw,
+        speed_kmh=spd_raw_src,
+        t_dist=t_arr,
+        distance_m=d_arr,
+    )
+    g_deg_g = (np.degrees(np.arctan2(ay_g, ax_g)) + 360.0) % 360.0
+
+    # Smooth track coordinates on 25 Hz grid for SVG rendering & sector crossing markers
     pos_mask = np.concatenate([[True], (np.diff(xs) != 0) | (np.diff(ys) != 0)]) & np.concatenate(
         [[True], np.diff(t_arr) > 1e-4]
     )
     if int(pos_mask.sum()) >= 10:
-        t_pos = t_arr[pos_mask]
-        t_spline = np.clip(t_grid, float(t_pos[0]), float(t_pos[-1]))
-        x_g = CubicSpline(t_pos, xs[pos_mask])(t_spline)
-        y_g = CubicSpline(t_pos, ys[pos_mask])(t_spline)
-        xs_s = gaussian_filter1d(x_g, sigma=6.0)
-        ys_s = gaussian_filter1d(y_g, sigma=6.0)
-        dx_dt = np.gradient(xs_s, t_grid)
-        dy_dt = np.gradient(ys_s, t_grid)
-        psi_unwrapped = np.unwrap(np.arctan2(dy_dt, dx_dt))
-        dpsi_dt = gaussian_filter1d(np.gradient(psi_unwrapped, t_grid), sigma=3.6)
-        ay_g = np.clip(-(v_mps_g * dpsi_dt) / G_ACCEL, -8.0, 8.0)
+        t_pos_svg = t_arr[pos_mask]
+        t_spline = np.clip(t_grid, float(t_pos_svg[0]), float(t_pos_svg[-1]))
+        x_g = CubicSpline(t_pos_svg, xs[pos_mask])(t_spline)
+        y_g = CubicSpline(t_pos_svg, ys[pos_mask])(t_spline)
     else:
         x_g = np.interp(t_grid, t_arr, xs)
         y_g = np.interp(t_grid, t_arr, ys)
-        ay_g = np.zeros_like(t_grid)
-
-    g_mag_g = np.hypot(ax_g, ay_g)
-    g_deg_g = (np.degrees(np.arctan2(ay_g, ax_g)) + 360.0) % 360.0
 
     # Non-overlapping bounded corner analysis
     drv_code = str(meta_in["driver"])
@@ -960,7 +1272,7 @@ def build_openf1_telemetry_df(
     x_interp = np.interp(t_cd, t_loc, x_loc)
     y_interp = np.interp(t_cd, t_loc, y_loc)
 
-    return pd.DataFrame(
+    out_df = pd.DataFrame(
         {
             "t_sec": t_cd,
             "Distance": dist,
@@ -975,6 +1287,17 @@ def build_openf1_telemetry_df(
             "Y": y_interp,
         }
     )
+    if len(t_loc) >= 4:
+        pad_mask = (t_loc >= -0.5) & (t_loc <= lap_time_s + 0.5)
+        if int(pad_mask.sum()) >= 4:
+            out_df.attrs["raw_pos"] = (
+                t_loc[pad_mask].copy(),
+                x_loc[pad_mask].copy(),
+                y_loc[pad_mask].copy(),
+            )
+        else:
+            out_df.attrs["raw_pos"] = (t_loc.copy(), x_loc.copy(), y_loc.copy())
+    return out_df
 
 
 def build_lap_payload_from_openf1(
