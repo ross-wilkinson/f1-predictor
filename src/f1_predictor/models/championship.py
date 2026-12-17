@@ -28,6 +28,7 @@ from scipy.stats import kendalltau, spearmanr
 from f1_predictor.models.attrition import (
     REGULATION_BREAK_YEARS,
     HierarchicalAttritionModel,
+    compute_hdi,
     ensure_round_num_column,
     resolve_constructor_lineage,
     resolve_lineage_safe,
@@ -358,8 +359,15 @@ def _summarize_mc_standings(
     """Summarize `(M, K)` Monte Carlo points and ranks into calibrated standing tables."""
     k = len(names)
     k3 = min(3, k)
-    pct_pts = np.percentile(total_pts, [10, 50, 90], axis=0)
-    pct_rnk = np.percentile(ranks, [10, 50, 90], axis=0)
+    if k > 0:
+        pct_pts = np.percentile(total_pts, [10, 25, 50, 75, 90], axis=0)
+        pts_hdi_low, pts_hdi_high = compute_hdi(total_pts, cred_mass=0.6827)
+        pct_rnk = np.percentile(ranks, [10, 50, 90], axis=0)
+    else:
+        empty = np.empty(0, dtype=np.float64)
+        pct_pts = np.empty((5, 0), dtype=np.float64)
+        pts_hdi_low, pts_hdi_high = empty, empty
+        pct_rnk = np.empty((3, 0), dtype=np.float64)
 
     data: dict[str, Any] = {id_col: names}
     if extra_cols:
@@ -368,13 +376,17 @@ def _summarize_mc_standings(
     data.update(
         {
             "ytd_points": ytd_pts.astype(np.float64),
-            "expected_final_points": total_pts.mean(axis=0),
+            "expected_final_points": total_pts.mean(axis=0) if k > 0 else np.empty(0, dtype=np.float64),
+            "points_hdi_low": pts_hdi_low,
+            "points_hdi_high": pts_hdi_high,
             "points_p10": pct_pts[0],
-            "points_p50": pct_pts[1],
-            "points_p90": pct_pts[2],
-            "p_champion": (ranks == 1).mean(axis=0),
-            "p_top3": (ranks <= k3).mean(axis=0),
-            "expected_final_rank": ranks.mean(axis=0),
+            "points_p25": pct_pts[1],
+            "points_p50": pct_pts[2],
+            "points_p75": pct_pts[3],
+            "points_p90": pct_pts[4],
+            "p_champion": (ranks == 1).mean(axis=0) if k > 0 else np.empty(0, dtype=np.float64),
+            "p_top3": (ranks <= k3).mean(axis=0) if k > 0 else np.empty(0, dtype=np.float64),
+            "expected_final_rank": ranks.mean(axis=0) if k > 0 else np.empty(0, dtype=np.float64),
             "rank_p10": pct_rnk[0],
             "rank_p50": pct_rnk[1],
             "rank_p90": pct_rnk[2],
@@ -793,6 +805,17 @@ def _score_championship_table(
     tau = float(kendalltau(true_ranks, order_key).statistic) if k >= 3 else np.nan
     pts_mae = float(np.mean(np.abs(pred_pts - true_pts)))
 
+    if k > 0:
+        pred_ranks = np.empty(k, dtype=np.float64)
+        pts_order = np.lexsort((pred_rank_raw, -pred_pts))
+        pred_ranks[pts_order] = np.arange(1, k + 1, dtype=np.float64)
+        abs_pos_err = np.abs(pred_ranks - np.asarray(true_ranks, dtype=np.float64))
+        pos_error_sum = float(np.sum(abs_pos_err))
+        pos_mae = float(np.mean(abs_pos_err))
+    else:
+        pos_error_sum = np.nan
+        pos_mae = np.nan
+
     return {
         "brier_champion": brier_champ,
         "logloss_champion": logloss_champ,
@@ -802,6 +825,8 @@ def _score_championship_table(
         "spearman_rho": rho,
         "kendall_tau": tau,
         "points_mae": pts_mae,
+        "pos_error_sum": pos_error_sum,
+        "pos_mae": pos_mae,
     }
 
 
@@ -1011,6 +1036,8 @@ def evaluate_championship_backtest(
         "spearman_rho",
         "kendall_tau",
         "points_mae",
+        "pos_error_sum",
+        "pos_mae",
     ]
 
     def _summarize(df_sub: pd.DataFrame, group_cols: list[str]) -> pd.DataFrame:

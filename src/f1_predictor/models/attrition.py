@@ -184,6 +184,43 @@ def _reverse_pl_batch_nll_and_grad(
     return weighted_nll, grad_nll_theta
 
 
+def compute_hdi(samples: np.ndarray, cred_mass: float = 0.6827) -> tuple[np.ndarray, np.ndarray]:
+    """Compute exact shortest Highest Density Interval (HDI) along ``axis=0``.
+
+    For an ``(M, N)`` array of posterior/Monte Carlo draws, sorts each column
+    and finds the minimum-width interval containing ``max(1, floor(cred_mass * M))``
+    index steps (default ``0.6827`` ≈ ±1σ).
+    """
+    arr = np.asarray(samples, dtype=np.float64)
+    if arr.ndim == 0:
+        raise ValueError("samples must be at least 1-dimensional.")
+    squeeze_1d = arr.ndim == 1
+    if squeeze_1d:
+        arr = arr[:, None]
+    m, n = arr.shape
+    if m == 0:
+        raise ValueError("samples must be non-empty along axis=0.")
+    if n == 0:
+        empty = np.empty(0, dtype=np.float64)
+        return empty, empty
+
+    sorted_s = np.sort(arr, axis=0)
+    if m == 1:
+        low = sorted_s[0].copy()
+        high = sorted_s[0].copy()
+    else:
+        n_in = min(max(1, int(np.floor(float(cred_mass) * m))), m - 1)
+        widths = sorted_s[n_in:] - sorted_s[: m - n_in]
+        best_idx = np.argmin(widths, axis=0)
+        cols = np.arange(n)
+        low = sorted_s[best_idx, cols]
+        high = sorted_s[best_idx + n_in, cols]
+
+    if squeeze_1d:
+        return np.asarray(low[0], dtype=np.float64), np.asarray(high[0], dtype=np.float64)
+    return low, high
+
+
 @dataclass
 class AttritionRaceForecast:
     """Probabilistic full-field race forecast from Monte Carlo Reverse-PL simulation."""
@@ -864,11 +901,14 @@ class HierarchicalAttritionModel:
 
         k3 = min(3, n)
         k10 = min(10, n)
+        k15 = min(15, n)
         p_win = (sim_ranks == 1).mean(axis=0)
         p_top3 = (sim_ranks <= k3).mean(axis=0)
         p_top10 = (sim_ranks <= k10).mean(axis=0)
+        p_top15 = (sim_ranks <= k15).mean(axis=0)
         expected_rank = sim_ranks.mean(axis=0)
-        pcts = np.percentile(sim_ranks, [10, 50, 90], axis=0)
+        rank_hdi_low, rank_hdi_high = compute_hdi(sim_ranks, cred_mass=0.6827)
+        pcts = np.percentile(sim_ranks, [10, 25, 50, 75, 90], axis=0)
 
         driver_probs = pd.DataFrame(
             {
@@ -880,10 +920,15 @@ class HierarchicalAttritionModel:
                 "p_win": p_win,
                 "p_top3": p_top3,
                 "p_top10": p_top10,
+                "p_top15": p_top15,
                 "expected_rank": expected_rank,
+                "rank_hdi_low": rank_hdi_low,
+                "rank_hdi_high": rank_hdi_high,
                 "rank_p10": pcts[0],
-                "rank_p50": pcts[1],
-                "rank_p90": pcts[2],
+                "rank_p25": pcts[1],
+                "rank_p50": pcts[2],
+                "rank_p75": pcts[3],
+                "rank_p90": pcts[4],
             }
         )
 

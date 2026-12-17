@@ -330,11 +330,11 @@ def _resolve_circuit_meta(
     }
 
 
-def _clean_val(v: Any) -> Any:
+def _clean_val(v: Any, digits: int = 4) -> Any:
     if v is None:
         return None
     if isinstance(v, (np.floating, float)):
-        return None if not math.isfinite(float(v)) else round(float(v), 4)
+        return None if not math.isfinite(float(v)) else round(float(v), digits)
     if isinstance(v, (np.integer, int)):
         return int(v)
     if isinstance(v, (np.bool_, bool)):
@@ -1154,6 +1154,12 @@ def _assign_chronological_rounds(df: pd.DataFrame, client: OpenF1Client) -> pd.D
     return out
 
 
+CHAMPIONSHIP_MODEL_ORDER: tuple[str, ...] = (
+    "attrition_hierarchical_correlated",
+    "attrition_pure_history_iid",
+    "naive_ytd_pace",
+)
+
 CHAMPIONSHIP_MODEL_LABELS: dict[str, str] = {
     "naive_ytd_pace": "Naive YTD Pace Extrapolation",
     "attrition_pure_history_iid": "Attrition Pure History (i.i.d.)",
@@ -1215,10 +1221,52 @@ def _format_championship_summary(df_sub: pd.DataFrame) -> dict[str, list[dict[st
                     "loglossTop3": _clean_val(r.get("logloss_top3")),
                     "spearman": _clean_val(r.get("spearman_rho")),
                     "kendall": _clean_val(r.get("kendall_tau")),
-                    "pointsMae": _clean_val(r.get("points_mae")),
+                    "pointsMae": _clean_val(r.get("points_mae"), 2),
+                    "posErrorSum": _clean_val(r.get("pos_error_sum"), 2),
+                    "posMae": _clean_val(r.get("pos_mae")),
                 }
             )
     return out
+
+
+def _aggregate_championship_phase(
+    per_cp: pd.DataFrame,
+    *,
+    estimand: str,
+    years: tuple[int, ...] | Sequence[int],
+    r_min: int,
+    r_max: int | None,
+) -> list[dict[str, Any]]:
+    """Aggregate championship backtest metrics over a round phase `[r_min, r_max]`."""
+    mask = (per_cp["estimand"] == estimand) & (per_cp["year"].isin(list(years))) & (per_cp["round_r"] >= r_min)
+    if r_max is not None:
+        mask = mask & (per_cp["round_r"] <= r_max)
+    sub = per_cp[mask]
+    if len(sub) == 0:
+        return []
+    rows: list[dict[str, Any]] = []
+    for m in CHAMPIONSHIP_MODEL_ORDER:
+        msub = sub[sub["model"] == m]
+        if len(msub) == 0:
+            continue
+        rows.append(
+            {
+                "model": m,
+                "label": CHAMPIONSHIP_MODEL_LABELS.get(m, m),
+                "nCheckpoints": int(len(msub)),
+                "posErrorSum": _clean_val(msub["pos_error_sum"].mean(), 2),
+                "posMae": _clean_val(msub["pos_mae"].mean()),
+                "brierChampion": _clean_val(msub["brier_champion"].mean()),
+                "loglossChampion": _clean_val(msub["logloss_champion"].mean()),
+                "championNll": _clean_val(msub["champion_nll"].mean()),
+                "brierTop3": _clean_val(msub["brier_top3"].mean()),
+                "loglossTop3": _clean_val(msub["logloss_top3"].mean()),
+                "spearman": _clean_val(msub["spearman_rho"].mean()),
+                "kendall": _clean_val(msub["kendall_tau"].mean()),
+                "pointsMae": _clean_val(msub["points_mae"].mean(), 2),
+            }
+        )
+    return rows
 
 
 def _build_championship_payload(
@@ -1257,7 +1305,9 @@ def _build_championship_payload(
                         "loglossTop3": _clean_val(r.get("logloss_top3")),
                         "spearman": _clean_val(r.get("spearman_rho")),
                         "kendall": _clean_val(r.get("kendall_tau")),
-                        "pointsMae": _clean_val(r.get("points_mae")),
+                        "pointsMae": _clean_val(r.get("points_mae"), 2),
+                        "posErrorSum": _clean_val(r.get("pos_error_sum"), 2),
+                        "posMae": _clean_val(r.get("pos_mae")),
                     }
                 )
         checkpoint_curves[str(yr)] = yr_curves
@@ -1298,7 +1348,7 @@ def _build_championship_payload(
             for _, r in gt_wcc_yr.iterrows()
         }
 
-        cp_rounds = sorted({r for r in (*KEY_CHECKPOINTS, total_rounds) if 0 <= r <= total_rounds})
+        cp_rounds = list(range(0, total_rounds + 1))
         cp_list: list[dict[str, Any]] = []
         for cp_r in cp_rounds:
             fc = simulate_remaining_championship(
@@ -1322,15 +1372,19 @@ def _build_championship_payload(
                         "driver": drv,
                         "team": str(r.get("Team") or team_label_by_lineage.get(str(r["constructor_lineage_id"]), "")),
                         "lineageId": str(r["constructor_lineage_id"]),
-                        "ytdPoints": _clean_val(r.get("ytd_points")),
-                        "expectedFinalPoints": _clean_val(r.get("expected_final_points")),
-                        "pointsP10": _clean_val(r.get("points_p10")),
-                        "pointsP50": _clean_val(r.get("points_p50")),
-                        "pointsP90": _clean_val(r.get("points_p90")),
-                        "pChampion": _clean_val(r.get("p_champion")),
-                        "pTop3": _clean_val(r.get("p_top3")),
-                        "expectedFinalRank": _clean_val(r.get("expected_final_rank")),
-                        "actualFinalPoints": _clean_val(act_pts),
+                        "ytdPoints": _clean_val(r.get("ytd_points"), 1),
+                        "expectedFinalPoints": _clean_val(r.get("expected_final_points"), 1),
+                        "pointsHdiLow": _clean_val(r.get("points_hdi_low"), 1),
+                        "pointsHdiHigh": _clean_val(r.get("points_hdi_high"), 1),
+                        "pointsP10": _clean_val(r.get("points_p10"), 1),
+                        "pointsP25": _clean_val(r.get("points_p25"), 1),
+                        "pointsP50": _clean_val(r.get("points_p50"), 1),
+                        "pointsP75": _clean_val(r.get("points_p75"), 1),
+                        "pointsP90": _clean_val(r.get("points_p90"), 1),
+                        "pChampion": _clean_val(r.get("p_champion"), 4),
+                        "pTop3": _clean_val(r.get("p_top3"), 4),
+                        "expectedFinalRank": _clean_val(r.get("expected_final_rank"), 2),
+                        "actualFinalPoints": _clean_val(act_pts, 1),
                         "actualFinalRank": act_rk,
                     }
                 )
@@ -1343,15 +1397,19 @@ def _build_championship_payload(
                     {
                         "lineageId": lin,
                         "team": team_label_by_lineage.get(lin, lin.replace("_", " ").title()),
-                        "ytdPoints": _clean_val(r.get("ytd_points")),
-                        "expectedFinalPoints": _clean_val(r.get("expected_final_points")),
-                        "pointsP10": _clean_val(r.get("points_p10")),
-                        "pointsP50": _clean_val(r.get("points_p50")),
-                        "pointsP90": _clean_val(r.get("points_p90")),
-                        "pChampion": _clean_val(r.get("p_champion")),
-                        "pTop3": _clean_val(r.get("p_top3")),
-                        "expectedFinalRank": _clean_val(r.get("expected_final_rank")),
-                        "actualFinalPoints": _clean_val(act_pts),
+                        "ytdPoints": _clean_val(r.get("ytd_points"), 1),
+                        "expectedFinalPoints": _clean_val(r.get("expected_final_points"), 1),
+                        "pointsHdiLow": _clean_val(r.get("points_hdi_low"), 1),
+                        "pointsHdiHigh": _clean_val(r.get("points_hdi_high"), 1),
+                        "pointsP10": _clean_val(r.get("points_p10"), 1),
+                        "pointsP25": _clean_val(r.get("points_p25"), 1),
+                        "pointsP50": _clean_val(r.get("points_p50"), 1),
+                        "pointsP75": _clean_val(r.get("points_p75"), 1),
+                        "pointsP90": _clean_val(r.get("points_p90"), 1),
+                        "pChampion": _clean_val(r.get("p_champion"), 4),
+                        "pTop3": _clean_val(r.get("p_top3"), 4),
+                        "expectedFinalRank": _clean_val(r.get("expected_final_rank"), 2),
+                        "actualFinalPoints": _clean_val(act_pts, 1),
                         "actualFinalRank": act_rk,
                     }
                 )
@@ -1373,8 +1431,45 @@ def _build_championship_payload(
             "checkpoints": cp_list,
         }
 
+    phase_specs = (
+        ("r0", 0, 0),
+        ("early_r1_r5", 1, 5),
+        ("mid_r6_r15", 6, 15),
+        ("late_r16_plus", 16, None),
+    )
+    eval_yrs = tuple(int(y) for y in champ_bt.eval_years)
+    stress_yrs = tuple(int(y) for y in champ_bt.stress_test_years)
+
+    def _build_by_phase(estimand: str) -> dict[str, dict[str, list[dict[str, Any]]]]:
+        return {
+            "primary_2023_2025": {
+                key: _aggregate_championship_phase(
+                    per_cp, estimand=estimand, years=eval_yrs, r_min=r_lo, r_max=r_hi
+                )
+                for key, r_lo, r_hi in phase_specs
+            },
+            "stress_2026": {
+                key: _aggregate_championship_phase(
+                    per_cp, estimand=estimand, years=stress_yrs, r_min=r_lo, r_max=r_hi
+                )
+                for key, r_lo, r_hi in phase_specs
+            },
+        }
+
+    executive_summary = {
+        "wdcPrimaryR0": _aggregate_championship_phase(
+            per_cp, estimand="wdc", years=eval_yrs, r_min=0, r_max=0
+        ),
+        "wccPrimaryR0": _aggregate_championship_phase(
+            per_cp, estimand="wcc", years=eval_yrs, r_min=0, r_max=0
+        ),
+        "wccByPhase": _build_by_phase("wcc"),
+        "wdcByPhase": _build_by_phase("wdc"),
+    }
+
     return {
         "backtestSummary": backtest_summary,
+        "executiveSummary": executive_summary,
         "checkpointCurves": checkpoint_curves,
         "seasons": seasons,
     }
@@ -1488,9 +1583,14 @@ def _prob_dict(row: pd.Series, prefix: str) -> dict[str, Any] | None:
         "pWin": p_win,
         "pTop3": _clean_val(row.get(f"{prefix}_p_top3")),
         "pTop10": _clean_val(row.get(f"{prefix}_p_top10")),
-        "rankP10": _clean_val(row.get(f"{prefix}_rank_p10")),
-        "rankP50": _clean_val(row.get(f"{prefix}_rank_p50")),
-        "rankP90": _clean_val(row.get(f"{prefix}_rank_p90")),
+        "pTop15": _clean_val(row.get(f"{prefix}_p_top15")),
+        "rankHdiLow": _clean_val(row.get(f"{prefix}_rank_hdi_low"), 2),
+        "rankHdiHigh": _clean_val(row.get(f"{prefix}_rank_hdi_high"), 2),
+        "rankP10": _clean_val(row.get(f"{prefix}_rank_p10"), 2),
+        "rankP25": _clean_val(row.get(f"{prefix}_rank_p25"), 2),
+        "rankP50": _clean_val(row.get(f"{prefix}_rank_p50"), 2),
+        "rankP75": _clean_val(row.get(f"{prefix}_rank_p75"), 2),
+        "rankP90": _clean_val(row.get(f"{prefix}_rank_p90"), 2),
     }
 
 
@@ -1671,8 +1771,13 @@ def export_all() -> Path:
                     "pWin": primary_probs["pWin"] if primary_probs else None,
                     "pTop3": primary_probs["pTop3"] if primary_probs else None,
                     "pTop10": primary_probs["pTop10"] if primary_probs else None,
+                    "pTop15": primary_probs["pTop15"] if primary_probs else None,
+                    "rankHdiLow": primary_probs["rankHdiLow"] if primary_probs else None,
+                    "rankHdiHigh": primary_probs["rankHdiHigh"] if primary_probs else None,
                     "rankP10": primary_probs["rankP10"] if primary_probs else None,
+                    "rankP25": primary_probs["rankP25"] if primary_probs else None,
                     "rankP50": primary_probs["rankP50"] if primary_probs else None,
+                    "rankP75": primary_probs["rankP75"] if primary_probs else None,
                     "rankP90": primary_probs["rankP90"] if primary_probs else None,
                     "qualiProbs": q_probs,
                     "raceProbs": r_probs,

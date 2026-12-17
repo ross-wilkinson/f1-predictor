@@ -389,8 +389,13 @@ PROB_OUTPUT_COLS: tuple[str, ...] = (
     "p_win",
     "p_top3",
     "p_top10",
+    "p_top15",
+    "rank_hdi_low",
+    "rank_hdi_high",
     "rank_p10",
+    "rank_p25",
     "rank_p50",
+    "rank_p75",
     "rank_p90",
 )
 

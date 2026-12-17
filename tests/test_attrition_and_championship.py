@@ -10,6 +10,7 @@ from scipy.optimize import check_grad
 from f1_predictor.models.attrition import (
     HierarchicalAttritionModel,
     _reverse_pl_batch_nll_and_grad,
+    compute_hdi,
     resolve_lineage_safe,
     reverse_pl_loglik_single,
     score_race_probabilities,
@@ -275,6 +276,19 @@ def test_reverse_pl_handles_front_runner_dnfs_and_calibrates_probabilities(tmp_p
     assert dp["p_win"].sum() == pytest.approx(1.0, abs=1e-6)
     assert dp["p_top3"].sum() == pytest.approx(3.0, abs=1e-6)
     assert dp["p_top10"].sum() == pytest.approx(10.0, abs=1e-6)
+    assert dp["p_top15"].sum() == pytest.approx(15.0, abs=1e-6)
+    assert (dp["rank_hdi_low"] <= dp["rank_hdi_high"]).all()
+    assert (dp["rank_p10"] <= dp["rank_p25"]).all()
+    assert (dp["rank_p25"] <= dp["rank_p50"]).all()
+    assert (dp["rank_p50"] <= dp["rank_p75"]).all()
+    assert (dp["rank_p75"] <= dp["rank_p90"]).all()
+    # Exact shortest-interval check for compute_hdi on skewed 2D draws
+    skew_col = np.concatenate([np.zeros(700), np.linspace(1.0, 10.0, 300)])
+    sym_col = np.linspace(-2.0, 2.0, 1000)
+    hdi_lo, hdi_hi = compute_hdi(np.column_stack([skew_col, sym_col]), cred_mass=0.6827)
+    assert hdi_lo[0] == pytest.approx(0.0, abs=1e-9)
+    assert hdi_hi[0] == pytest.approx(0.0, abs=1e-9)
+    assert (hdi_hi[1] - hdi_lo[1]) == pytest.approx(4.0 * 0.6827, abs=0.02)
     assert dp.sort_values("expected_rank").iloc[0]["Driver"] == "D00"
     assert dp.set_index("Driver").loc["D00", "theta_hat"] > dp.set_index("Driver").loc["D19", "theta_hat"] + 2.0
 
@@ -502,6 +516,26 @@ def test_championship_backtest_end_to_end_synthetic():
         "attrition_pure_history_iid",
         "attrition_hierarchical_correlated",
     }
+    for col in ("pos_error_sum", "pos_mae"):
+        assert col in bundle.per_checkpoint_metrics.columns
+        assert col in bundle.summary_eval.columns
+        assert col in bundle.summary_stress_test.columns
+        assert (bundle.per_checkpoint_metrics[col] >= 0.0).all()
+    # Verify pos_error_sum == n_entities * pos_mae on every checkpoint row (10/5 in 2023-2025; 12/6 in 2026 with Cadillac)
+    wdc_rows = bundle.per_checkpoint_metrics[bundle.per_checkpoint_metrics["estimand"] == "wdc"]
+    wcc_rows = bundle.per_checkpoint_metrics[bundle.per_checkpoint_metrics["estimand"] == "wcc"]
+    expected_n_wdc = np.where(wdc_rows["year"] == 2026, 12.0, 10.0)
+    expected_n_wcc = np.where(wcc_rows["year"] == 2026, 6.0, 5.0)
+    assert np.allclose(wdc_rows["pos_error_sum"], wdc_rows["pos_mae"] * expected_n_wdc, atol=1e-6)
+    assert np.allclose(wcc_rows["pos_error_sum"], wcc_rows["pos_mae"] * expected_n_wcc, atol=1e-6)
+    # Verify championship HDI & IQR columns
+    fc_sample = simulate_remaining_championship(df, target_year=2025, upto_round=1, n_sims=400, seed=42)
+    for tbl in (fc_sample.wdc_table, fc_sample.wcc_table):
+        assert (tbl["points_hdi_low"] <= tbl["points_hdi_high"]).all()
+        assert (tbl["points_p10"] <= tbl["points_p25"]).all()
+        assert (tbl["points_p25"] <= tbl["points_p50"]).all()
+        assert (tbl["points_p50"] <= tbl["points_p75"]).all()
+        assert (tbl["points_p75"] <= tbl["points_p90"]).all()
     # Verify hierarchical correlated beats naive_ytd_pace on pooled 2023-2025 Brier champion score
     ev = bundle.summary_eval.set_index(["estimand", "model"])
     assert (

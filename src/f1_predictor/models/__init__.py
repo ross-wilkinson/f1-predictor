@@ -3,6 +3,7 @@
 from f1_predictor.models.attrition import (
     AttritionRaceForecast,
     HierarchicalAttritionModel,
+    compute_hdi,
     score_race_probabilities,
 )
 from f1_predictor.models.championship import (
@@ -32,6 +33,7 @@ __all__ = [
     "INTERACTION_PAIRS_RACE",
     "HierarchicalAttritionModel",
     "AttritionRaceForecast",
+    "compute_hdi",
     "score_race_probabilities",
     "evaluate_championship_backtest",
     "simulate_remaining_championship",

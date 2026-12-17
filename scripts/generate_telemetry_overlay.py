@@ -17,7 +17,20 @@ from scipy.ndimage import gaussian_filter, gaussian_filter1d
 
 from f1_predictor.config import PATHS
 from f1_predictor.data import FastF1Loader
-from f1_predictor.telemetry.exporter import CIRCUIT_CATALOG, build_lap_payload_from_fastf1
+from f1_predictor.data.openf1_client import OpenF1Client
+from f1_predictor.telemetry.exporter import (
+    CIRCUIT_CATALOG,
+    COMPOUND_ORDER,
+    DRIVER_NAMES_FALLBACK,
+    KNOWN_YOUTUBE_IDS,
+    SESSION_LABELS,
+    SESSION_ORDER,
+    _build_core_payload,
+    _format_lap_time,
+    _manifest_entry,
+    _resolve_team_color,
+    build_lap_payload_from_fastf1,
+)
 
 G_ACCEL = 9.80665
 DEFAULT_YOUTUBE_ID = "jSIAT0UYotQ"
@@ -89,6 +102,390 @@ def _build_g_heatmap_data_uri(
     return _encode_rgba_png_data_uri(rgba)
 
 
+_TELEMETRY_CIRCUIT_META: dict[str, dict[str, Any]] = {
+    "bahrain": {"track": "Bahrain", "event_name": "Bahrain Grand Prix", "circuit_full": "Bahrain International Circuit", "length_km": 5.412, "drs_zones": 3},
+    "jeddah": {"track": "Jeddah", "event_name": "Saudi Arabian Grand Prix", "circuit_full": "Jeddah Corniche Circuit", "length_km": 6.174, "drs_zones": 3},
+    "melbourne": {"track": "Melbourne", "event_name": "Australian Grand Prix", "circuit_full": "Albert Park Circuit", "length_km": 5.278, "drs_zones": 4},
+    "shanghai": {"track": "Shanghai", "event_name": "Chinese Grand Prix", "circuit_full": "Shanghai International Circuit", "length_km": 5.451, "drs_zones": 2},
+    "suzuka": {"track": "Suzuka", "event_name": "Japanese Grand Prix", "circuit_full": "Suzuka International Racing Course", "length_km": 5.807, "drs_zones": 1},
+    "baku": {"track": "Baku", "event_name": "Azerbaijan Grand Prix", "circuit_full": "Baku City Circuit", "length_km": 6.003, "drs_zones": 2},
+    "miami": {"track": "Miami", "event_name": "Miami Grand Prix", "circuit_full": "Miami International Autodrome", "length_km": 5.412, "drs_zones": 3},
+    "imola": {"track": "Imola", "event_name": "Emilia Romagna Grand Prix", "circuit_full": "Autodromo Enzo e Dino Ferrari", "length_km": 4.909, "drs_zones": 1},
+    "monaco": {"track": "Monaco", "event_name": "Monaco Grand Prix", "circuit_full": "Circuit de Monaco", "length_km": 3.337, "drs_zones": 1},
+    "catalunya": {"track": "Barcelona", "event_name": "Spanish Grand Prix", "circuit_full": "Circuit de Barcelona-Catalunya", "length_km": 4.657, "drs_zones": 2},
+    "montreal": {"track": "Montreal", "event_name": "Canadian Grand Prix", "circuit_full": "Circuit Gilles Villeneuve", "length_km": 4.361, "drs_zones": 3},
+    "austria": {"track": "Austria", "event_name": "Austrian Grand Prix", "circuit_full": "Red Bull Ring", "length_km": 4.318, "drs_zones": 3},
+    "silverstone": {"track": "Silverstone", "event_name": "British Grand Prix", "circuit_full": "Silverstone Circuit", "length_km": 5.891, "drs_zones": 2},
+    "hungaroring": {"track": "Budapest", "event_name": "Hungarian Grand Prix", "circuit_full": "Hungaroring", "length_km": 4.381, "drs_zones": 2},
+    "spa_francorchamps": {"track": "Spa", "event_name": "Belgian Grand Prix", "circuit_full": "Circuit de Spa-Francorchamps", "length_km": 7.004, "drs_zones": 2},
+    "zandvoort": {"track": "Zandvoort", "event_name": "Dutch Grand Prix", "circuit_full": "Circuit Zandvoort", "length_km": 4.259, "drs_zones": 2},
+    "monza": {"track": "Monza", "event_name": "Italian Grand Prix", "circuit_full": "Autodromo Nazionale Monza", "length_km": 5.793, "drs_zones": 2},
+    "madring": {"track": "Madrid", "event_name": "Madrid Grand Prix", "circuit_full": "Circuito de Madring", "length_km": 5.474, "drs_zones": 2},
+    "singapore": {"track": "Singapore", "event_name": "Singapore Grand Prix", "circuit_full": "Marina Bay Street Circuit", "length_km": 4.940, "drs_zones": 4},
+    "austin": {"track": "Austin", "event_name": "United States Grand Prix", "circuit_full": "Circuit of the Americas", "length_km": 5.513, "drs_zones": 2},
+    "mexico_city": {"track": "Mexico City", "event_name": "Mexico City Grand Prix", "circuit_full": "Autódromo Hermanos Rodríguez", "length_km": 4.304, "drs_zones": 3},
+    "interlagos": {"track": "Interlagos", "event_name": "São Paulo Grand Prix", "circuit_full": "Autódromo José Carlos Pace", "length_km": 4.309, "drs_zones": 2},
+    "las_vegas": {"track": "Las Vegas", "event_name": "Las Vegas Grand Prix", "circuit_full": "Las Vegas Strip Circuit", "length_km": 6.201, "drs_zones": 2},
+    "lusail": {"track": "Lusail", "event_name": "Qatar Grand Prix", "circuit_full": "Lusail International Circuit", "length_km": 5.419, "drs_zones": 1},
+    "yas_marina_circuit": {"track": "Abu Dhabi", "event_name": "Abu Dhabi Grand Prix", "circuit_full": "Yas Marina Circuit", "length_km": 5.281, "drs_zones": 2},
+    "kuala_lumpur": {"track": "Sepang", "event_name": "Malaysian Grand Prix", "circuit_full": "Sepang International Circuit", "length_km": 5.543, "drs_zones": 2},
+}
+
+
+def _load_circuit_corners_for_telemetry(
+    ckey: str,
+    fastf1_loader: FastF1Loader,
+    corner_cache: dict[str, tuple[pd.DataFrame, float]],
+) -> tuple[pd.DataFrame, float] | None:
+    """Resolve corners DataFrame + track length (m) for any 2022-2026 circuit without network calls."""
+    if ckey in corner_cache:
+        return corner_cache[ckey]
+
+    fastf1_map = {
+        "bahrain": ("Bahrain", "Q"),
+        "monaco": ("Monaco", "FP3"),
+        "silverstone": ("Silverstone", "FP3"),
+        "austria": ("Austria", "FP1"),
+        "monza": ("Monza", "FP3"),
+    }
+    if ckey in fastf1_map:
+        tkey, scode = fastf1_map[ckey]
+        cat = CIRCUIT_CATALOG[tkey]
+        sess = fastf1_loader.load_session(2022, cat["fastf1_event"], scode, telemetry=True)
+        corners_df, track_len = fastf1_loader.extract_circuit_corners(sess)
+        corner_cache[ckey] = (corners_df, float(track_len))
+        return corner_cache[ckey]
+
+    cmap_path = PATHS.root / "data" / "openf1_cache" / f"circuit_map_v1_{ckey}.json"
+    if not cmap_path.exists():
+        return None
+    cmap = json.loads(cmap_path.read_text(encoding="utf-8"))
+    corners_raw = cmap.get("corners") or []
+    corners_df = pd.DataFrame(
+        [
+            {
+                "CornerId": str(c.get("id", i + 1)),
+                "Number": int(c.get("number", i + 1)),
+                "Distance": float(c["distance"]),
+            }
+            for i, c in enumerate(corners_raw)
+            if c.get("distance") is not None
+        ]
+    )
+    track_len = float(cmap.get("trackLengthM") or 5000.0)
+    corner_cache[ckey] = (corners_df, track_len)
+    return corner_cache[ckey]
+
+
+def _build_cached_quali_lap_payload(
+    *,
+    raw_lap: dict[str, Any],
+    laps_df: pd.DataFrame,
+    drivers_df: pd.DataFrame,
+    stint_lookup: dict[tuple[int, int], str],
+    corners_df: pd.DataFrame,
+    track_len: float,
+    cmeta: dict[str, Any],
+) -> dict[str, Any]:
+    """Convert a cached 2025-2026 OpenF1 quali_laps JSON into a Telemetry Theatre lap payload."""
+    year = int(raw_lap["year"])
+    dnum = int(raw_lap["driver_number"])
+    lnum = int(raw_lap["lap_number"])
+    lap_time_s = float(raw_lap["lap_duration"])
+    compound = stint_lookup.get((dnum, lnum), "SOFT").upper()
+    if compound in ("", "NAN", "NONE", "UNKNOWN"):
+        compound = "SOFT"
+
+    d_hit = drivers_df[drivers_df["driver_number"] == dnum] if len(drivers_df) > 0 else pd.DataFrame()
+    if len(d_hit) > 0:
+        drow = d_hit.iloc[0]
+        drv_code = str(drow.get("name_acronym") or raw_lap.get("driver") or dnum)
+        driver_full = str(drow.get("full_name", "")).title() or DRIVER_NAMES_FALLBACK.get(drv_code, drv_code)
+        team_name = str(drow.get("team_name", ""))
+        team_color = _resolve_team_color(team_name, drow.get("team_colour"))
+    else:
+        drv_code = str(raw_lap.get("driver") or dnum)
+        driver_full = DRIVER_NAMES_FALLBACK.get(drv_code, drv_code)
+        team_name = ""
+        team_color = "#e8002d"
+
+    t0 = pd.to_datetime(raw_lap["date_start"], utc=True, errors="coerce")
+    cd = pd.DataFrame(raw_lap["car_data"])
+    cd["ts"] = pd.to_datetime(cd["date"], utc=True, errors="coerce")
+    cd = cd.dropna(subset=["ts"]).sort_values("ts").reset_index(drop=True)
+    cd["t_sec"] = (cd["ts"] - t0).dt.total_seconds()
+    cd = cd[(cd["t_sec"] >= -0.3) & (cd["t_sec"] <= lap_time_s + 0.3)].reset_index(drop=True)
+    cd["t_sec"] = cd["t_sec"].clip(lower=0.0, upper=lap_time_s)
+    cd = cd.drop_duplicates(subset=["t_sec"]).reset_index(drop=True)
+
+    loc = pd.DataFrame(raw_lap["location"])
+    loc["ts"] = pd.to_datetime(loc["date"], utc=True, errors="coerce")
+    loc["x"] = pd.to_numeric(loc["x"], errors="coerce")
+    loc["y"] = pd.to_numeric(loc["y"], errors="coerce")
+    loc = loc.dropna(subset=["ts", "x", "y"]).sort_values("ts").reset_index(drop=True)
+    loc["t_sec"] = (loc["ts"] - t0).dt.total_seconds()
+    loc = loc.drop_duplicates(subset=["t_sec"]).reset_index(drop=True)
+
+    t_cd = cd["t_sec"].to_numpy(dtype=float)
+    spd = pd.to_numeric(cd["speed"], errors="coerce").interpolate().bfill().ffill().to_numpy(dtype=float)
+    dt = np.diff(t_cd, prepend=t_cd[0])
+    dist = np.cumsum((spd / 3.6) * np.clip(dt, 0.0, 1.5))
+    if dist[-1] > 1000.0 and track_len > 1000.0:
+        dist = dist * (track_len / dist[-1])
+
+    x_interp = np.interp(t_cd, loc["t_sec"].to_numpy(dtype=float), loc["x"].to_numpy(dtype=float))
+    y_interp = np.interp(t_cd, loc["t_sec"].to_numpy(dtype=float), loc["y"].to_numpy(dtype=float))
+    brk_raw = pd.to_numeric(cd.get("brake", 0), errors="coerce").fillna(0.0).to_numpy(dtype=float)
+
+    tel = pd.DataFrame(
+        {
+            "t_sec": t_cd,
+            "Distance": dist,
+            "Speed": spd,
+            "Throttle": pd.to_numeric(cd.get("throttle", 0), errors="coerce").fillna(0.0).to_numpy(dtype=float),
+            "Brake": brk_raw > 0,
+            "BrakeNum": (brk_raw > 0).astype(int),
+            "DRSNum": (pd.to_numeric(cd.get("drs", 0), errors="coerce").fillna(0.0).to_numpy(dtype=float) >= 10).astype(int),
+            "nGear": pd.to_numeric(cd.get("n_gear", 1), errors="coerce").fillna(1).astype(int).to_numpy(),
+            "RPM": pd.to_numeric(cd.get("rpm", 0), errors="coerce").fillna(0.0).to_numpy(dtype=float),
+            "X": x_interp,
+            "Y": y_interp,
+        }
+    )
+
+    drv_acronym_map = {
+        int(r["driver_number"]): str(r.get("name_acronym", r["driver_number"]))
+        for _, r in drivers_df.iterrows()
+        if pd.notna(r.get("driver_number"))
+    }
+    valid_sec = laps_df.dropna(
+        subset=["lap_duration", "duration_sector_1", "duration_sector_2", "duration_sector_3", "date_start"]
+    ).copy()
+    valid_sec["lap_duration"] = pd.to_numeric(valid_sec["lap_duration"], errors="coerce")
+    valid_sec = valid_sec[(valid_sec["lap_duration"] >= 50.0) & (valid_sec["lap_duration"] <= 170.0)]
+    if "is_pit_out_lap" in valid_sec.columns:
+        valid_sec = valid_sec[~valid_sec["is_pit_out_lap"].fillna(False).astype(bool)]
+
+    lap_match = valid_sec[(valid_sec["driver_number"] == dnum) & (valid_sec["lap_number"] == lnum)]
+    lap_row = lap_match.iloc[0] if len(lap_match) > 0 else pd.Series(dtype=object)
+
+    valid_sec["ts_start"] = pd.to_datetime(valid_sec["date_start"], utc=True, errors="coerce")
+    prior = valid_sec[valid_sec["ts_start"] < t0] if len(valid_sec) > 0 else valid_sec
+    if len(prior) > 0:
+        ob_row = prior.loc[prior["lap_duration"].idxmin()]
+    elif len(valid_sec) > 0:
+        ob_row = valid_sec.loc[valid_sec["lap_duration"].idxmin()]
+    else:
+        ob_row = lap_row
+    prior_drv = prior[prior["driver_number"] == dnum] if len(prior) > 0 else prior
+    pb_row = prior_drv.loc[prior_drv["lap_duration"].idxmin()] if len(prior_drv) > 0 else lap_row
+    drv_all = valid_sec[valid_sec["driver_number"] == dnum] if len(valid_sec) > 0 else valid_sec
+    ob_drv = (
+        drv_acronym_map.get(int(ob_row["driver_number"]), "BEST")
+        if len(ob_row) > 0 and pd.notna(ob_row.get("driver_number"))
+        else "BEST"
+    )
+
+    sector_specs: list[dict[str, Any]] = []
+    cum_t = 0.0
+    for sec_num in (1, 2, 3):
+        col = f"duration_sector_{sec_num}"
+        val = lap_row.get(col) if len(lap_row) > 0 else None
+        if val is None or pd.isna(val):
+            continue
+        dur_s = float(val)
+        t_start_s = cum_t
+        t_end_s = min(lap_time_s, cum_t + dur_s) if sec_num < 3 else lap_time_s
+        cum_t = t_end_s
+
+        sess_best = float(valid_sec[col].min()) if len(valid_sec) > 0 else dur_s
+        drv_best = float(drv_all[col].min()) if len(drv_all) > 0 else dur_s
+        ob_sec = float(ob_row[col]) if len(ob_row) > 0 and pd.notna(ob_row.get(col)) else sess_best
+        pb_sec = float(pb_row[col]) if len(pb_row) > 0 and pd.notna(pb_row.get(col)) else drv_best
+        status = "purple" if dur_s <= sess_best + 1e-4 else ("green" if dur_s <= drv_best + 1e-4 else "yellow")
+        sector_specs.append(
+            {
+                "num": sec_num,
+                "tStart": t_start_s,
+                "tEnd": t_end_s,
+                "duration": dur_s,
+                "deltaOverallBest": dur_s - ob_sec,
+                "deltaPersonalBest": dur_s - pb_sec,
+                "overallBestDriver": ob_drv,
+                "status": status,
+            }
+        )
+
+    track_disp = str(cmeta["track"])
+    track_slug = track_disp.lower().replace(" ", "_")
+    lap_id = f"{year}_{track_slug}_Q_{drv_code}_{compound}"
+    meta_in = {
+        "lapId": lap_id,
+        "year": year,
+        "track": track_disp,
+        "eventName": cmeta["event_name"],
+        "circuit": track_disp,
+        "circuitFull": cmeta["circuit_full"],
+        "circuitLengthKm": cmeta["length_km"],
+        "drsZones": cmeta["drs_zones"],
+        "session": "Q",
+        "sessionLabel": SESSION_LABELS.get("Q", "Qualifying"),
+        "driver": drv_code,
+        "driverFull": driver_full,
+        "team": team_name,
+        "teamColor": team_color,
+        "lapTime": _format_lap_time(lap_time_s),
+        "lapDurationSec": round(lap_time_s, 3),
+        "compound": compound,
+        "youtubeId": KNOWN_YOUTUBE_IDS.get((year, track_disp, "Q", drv_code), ""),
+        "dataSource": "OpenF1",
+    }
+    return _build_core_payload(
+        tel_df=tel,
+        corners_df=corners_df,
+        track_len=track_len,
+        meta_in=meta_in,
+        sector_specs=sector_specs,
+    )
+
+
+def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
+    """Ingest cached 2025-2026 Qualifying laps from `data/openf1_cache/quali_laps/` into `web/public/telemetry/`."""
+    out_root = PATHS.root / "web" / "public" / "telemetry"
+    laps_dir = out_root / "laps"
+    laps_dir.mkdir(parents=True, exist_ok=True)
+    index_path = out_root / "index.json"
+
+    existing_laps: list[dict[str, Any]] = []
+    if index_path.exists():
+        try:
+            idx_old = json.loads(index_path.read_text(encoding="utf-8"))
+            existing_laps = [
+                entry for entry in (idx_old.get("laps") or [])
+                if int(entry.get("year", 0)) < 2025
+            ]
+        except Exception:
+            existing_laps = []
+
+    manifest_by_id: dict[str, dict[str, Any]] = {
+        str(entry["lapId"]): entry for entry in existing_laps if entry.get("lapId")
+    }
+
+    quali_dir = PATHS.root / "data" / "openf1_cache" / "quali_laps"
+    if quali_dir.exists():
+        loader = FastF1Loader(PATHS.cache_dir)
+        client = OpenF1Client(min_interval=0.55)
+        corner_cache: dict[str, tuple[pd.DataFrame, float]] = {}
+        session_cache: dict[int, tuple[pd.DataFrame, pd.DataFrame, dict[tuple[int, int], str]]] = {}
+
+        for qpath in sorted(quali_dir.glob("sk*_drv*.json")):
+            try:
+                raw_lap = json.loads(qpath.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if raw_lap.get("unavailable"):
+                continue
+            yr = int(raw_lap.get("year") or 0)
+            if yr not in (2025, 2026):
+                continue
+            if len(raw_lap.get("car_data") or []) < 40 or len(raw_lap.get("location") or []) < 40:
+                continue
+
+            ckey = str(raw_lap.get("circuit_key") or "")
+            cmeta = _TELEMETRY_CIRCUIT_META.get(ckey)
+            if cmeta is None:
+                short = ckey.replace("_", " ").title()
+                cmeta = {
+                    "track": short,
+                    "event_name": f"{short} Grand Prix",
+                    "circuit_full": f"{short} Circuit",
+                    "length_km": 5.0,
+                    "drs_zones": 2,
+                }
+
+            corners_res = _load_circuit_corners_for_telemetry(ckey, loader, corner_cache)
+            if corners_res is None:
+                continue
+            corners_df, track_len = corners_res
+
+            sk = int(raw_lap["session_key"])
+            if sk not in session_cache:
+                laps_cpath = client._cache_path("laps", {"session_key": sk}, None)
+                drv_cpath = client._cache_path("drivers", {"session_key": sk}, None)
+                if not laps_cpath.exists() or not drv_cpath.exists():
+                    continue
+                laps_df = client.get_laps(sk)
+                drivers_df = client.get_drivers(sk)
+                stint_lookup: dict[tuple[int, int], str] = {}
+                stint_cpath = client._cache_path("stints", {"session_key": sk}, None)
+                if stint_cpath.exists():
+                    try:
+                        stints_df = client.get_stints(sk)
+                        for _, srow in stints_df.iterrows():
+                            dn = srow.get("driver_number")
+                            ls = srow.get("lap_start")
+                            le = srow.get("lap_end")
+                            cp = str(srow.get("compound", "SOFT")).upper()
+                            if pd.notna(dn) and pd.notna(ls) and pd.notna(le):
+                                for li in range(int(ls), int(le) + 1):
+                                    stint_lookup[(int(dn), li)] = cp
+                    except Exception:
+                        pass
+                session_cache[sk] = (laps_df, drivers_df, stint_lookup)
+
+            laps_df, drivers_df, stint_lookup = session_cache[sk]
+            payload = _build_cached_quali_lap_payload(
+                raw_lap=raw_lap,
+                laps_df=laps_df,
+                drivers_df=drivers_df,
+                stint_lookup=stint_lookup,
+                corners_df=corners_df,
+                track_len=track_len,
+                cmeta=cmeta,
+            )
+            lid = payload["meta"]["lapId"]
+            rel = f"laps/{lid}.json"
+            (laps_dir / f"{lid}.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+            manifest_by_id[lid] = _manifest_entry(payload, rel)
+
+    track_order = {v["track"]: idx for idx, v in enumerate(_TELEMETRY_CIRCUIT_META.values())}
+    manifest_laps = sorted(
+        manifest_by_id.values(),
+        key=lambda x: (
+            int(x["year"]),
+            track_order.get(str(x["track"]), 99),
+            SESSION_ORDER.get(str(x["session"]), 99),
+            float(x["lapDurationSec"]),
+            COMPOUND_ORDER.get(str(x["compound"]), 99),
+        ),
+    )
+
+    default_lap_id = "2022_bahrain_Q_LEC_SOFT"
+    if not any(x["lapId"] == default_lap_id for x in manifest_laps) and manifest_laps:
+        default_lap_id = manifest_laps[0]["lapId"]
+
+    tracks_ordered = list(
+        dict.fromkeys(
+            [v["track"] for v in _TELEMETRY_CIRCUIT_META.values() if any(x["track"] == v["track"] for x in manifest_laps)]
+            + [str(x["track"]) for x in manifest_laps]
+        )
+    )
+    index_payload = {
+        "defaultLapId": default_lap_id,
+        "lapCount": len(manifest_laps),
+        "years": sorted({int(x["year"]) for x in manifest_laps}),
+        "tracks": tracks_ordered,
+        "laps": manifest_laps,
+    }
+    index_path.write_text(json.dumps(index_payload, indent=2), encoding="utf-8")
+    print(
+        f"Telemetry catalog updated: {len(manifest_laps)} laps across "
+        f"{len(index_payload['years'])} years {index_payload['years']} & "
+        f"{len(index_payload['tracks'])} circuits -> {index_path}"
+    )
+    return index_payload
+
+
 def build_overlay_html(
     year: int = 2022,
     event: str = "Bahrain",
@@ -97,6 +494,7 @@ def build_overlay_html(
     youtube_id: str = DEFAULT_YOUTUBE_ID,
     output_path: Path | None = None,
 ) -> Path:
+    extend_telemetry_catalog_from_quali_cache()
     default_json = PATHS.root / "web" / "public" / "telemetry" / "laps" / f"{year}_{event.lower()}_{session_code}_{driver}_SOFT.json"
     if default_json.exists():
         payload = json.loads(default_json.read_text(encoding="utf-8"))
