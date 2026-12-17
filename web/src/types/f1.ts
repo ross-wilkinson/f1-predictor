@@ -33,8 +33,13 @@ export interface ProbDistributionSummary {
   pWin: number;
   pTop3: number;
   pTop10: number;
+  pTop15: number;
+  rankHdiLow: number;
+  rankHdiHigh: number;
   rankP10: number;
+  rankP25: number;
   rankP50: number;
+  rankP75: number;
   rankP90: number;
 }
 
@@ -135,8 +140,13 @@ export interface DriverWeekendRow {
   pWin?: number | null;
   pTop3?: number | null;
   pTop10?: number | null;
+  pTop15?: number | null;
+  rankHdiLow?: number | null;
+  rankHdiHigh?: number | null;
   rankP10?: number | null;
+  rankP25?: number | null;
   rankP50?: number | null;
+  rankP75?: number | null;
   rankP90?: number | null;
   qualiProbs?: ProbDistributionSummary | null;
   raceProbs?: ProbDistributionSummary | null;
@@ -291,6 +301,9 @@ export interface CausalValidationPayload {
 export interface ChampionshipMetricRow {
   model: ChampionshipModelKey;
   label: string;
+  nCheckpoints?: number;
+  posErrorSum: number;
+  posMae: number;
   brierChampion: number;
   loglossChampion: number;
   championNll: number;
@@ -306,6 +319,8 @@ export interface ChampionshipCheckpointCurvePoint {
   nRemainingRounds: number;
   model: ChampionshipModelKey;
   label: string;
+  posErrorSum: number;
+  posMae: number;
   brierChampion: number;
   loglossChampion: number;
   championNll: number;
@@ -322,8 +337,12 @@ export interface ChampionshipStandingsForecastRow {
   lineageId: string;
   ytdPoints: number;
   expectedFinalPoints: number;
+  pointsHdiLow: number;
+  pointsHdiHigh: number;
   pointsP10: number;
+  pointsP25: number;
   pointsP50: number;
+  pointsP75: number;
   pointsP90: number;
   pChampion: number;
   pTop3: number;
@@ -347,6 +366,26 @@ export interface ChampionshipSeasonPayload {
   checkpoints: ChampionshipCheckpoint[];
 }
 
+export interface ChampionshipPhaseSummary {
+  r0: ChampionshipMetricRow[];
+  early_r1_r5: ChampionshipMetricRow[];
+  mid_r6_r15: ChampionshipMetricRow[];
+  late_r16_plus: ChampionshipMetricRow[];
+}
+
+export interface ChampionshipExecutiveSummary {
+  wdcPrimaryR0: ChampionshipMetricRow[];
+  wccPrimaryR0: ChampionshipMetricRow[];
+  wccByPhase: {
+    primary_2023_2025: ChampionshipPhaseSummary;
+    stress_2026: ChampionshipPhaseSummary;
+  };
+  wdcByPhase: {
+    primary_2023_2025: ChampionshipPhaseSummary;
+    stress_2026: ChampionshipPhaseSummary;
+  };
+}
+
 export interface ChampionshipPayload {
   backtestSummary: {
     primary_2023_2025: {
@@ -358,6 +397,7 @@ export interface ChampionshipPayload {
       wcc: ChampionshipMetricRow[];
     };
   };
+  executiveSummary: ChampionshipExecutiveSummary;
   checkpointCurves: Record<
     string,
     {
@@ -565,9 +605,30 @@ export const FEATURE_LABELS: Record<string, string> = {
 export const TELEMETRY_THEATRE_TRACKS = new Set([
   'bahrain',
   'monaco',
-  'monza',
   'austria',
   'silverstone',
+  'monza',
+  'austin',
+  'baku',
+  'catalunya',
+  'hungaroring',
+  'imola',
+  'interlagos',
+  'jeddah',
+  'kuala_lumpur',
+  'las_vegas',
+  'lusail',
+  'madring',
+  'melbourne',
+  'mexico_city',
+  'miami',
+  'montreal',
+  'shanghai',
+  'singapore',
+  'spa_francorchamps',
+  'suzuka',
+  'yas_marina_circuit',
+  'zandvoort',
 ]);
 
 export function formatCircuitLabel(

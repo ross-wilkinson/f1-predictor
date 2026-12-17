@@ -1,7 +1,18 @@
 import { useMemo, useState } from 'react';
-import { Award, Calendar, Layers, ShieldAlert, TrendingUp, Trophy } from 'lucide-react';
 import {
+  Award,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  ShieldAlert,
+  TrendingUp,
+  Trophy,
+} from 'lucide-react';
+import {
+  Area,
   CartesianGrid,
+  ComposedChart,
   Legend,
   Line,
   LineChart,
@@ -16,11 +27,14 @@ import {
   getTeamColor,
   type ChampionshipMetricRow,
   type ChampionshipModelKey,
+  type ChampionshipPhaseSummary,
   type ChampionshipStandingsForecastRow,
 } from '../types/f1';
 
 type ChampionshipMode = 'wdc' | 'wcc';
-type CurveMetricKey = 'brierChampion' | 'loglossChampion' | 'pointsMae';
+type CurveMetricKey = 'brierChampion' | 'loglossChampion' | 'posErrorSum' | 'pointsMae';
+type TrajectoryMode = 'points' | 'odds';
+type ExecutiveSplitKey = 'primary_2023_2025' | 'stress_2026';
 
 const CURVE_MODEL_META: Record<
   ChampionshipModelKey,
@@ -28,7 +42,7 @@ const CURVE_MODEL_META: Record<
 > = {
   attrition_hierarchical_correlated: {
     label: 'Hierarchical Correlated Attrition',
-    shortLabel: 'Hier. Correlated Attrition',
+    shortLabel: 'Hier. Correlated',
     color: '#0071E3',
     width: 2.5,
   },
@@ -40,7 +54,7 @@ const CURVE_MODEL_META: Record<
   },
   naive_ytd_pace: {
     label: 'Naive YTD Pace',
-    shortLabel: 'Naive YTD Pace',
+    shortLabel: 'Naive YTD',
     color: '#86868B',
     dash: '4 3',
     width: 2,
@@ -55,25 +69,45 @@ const CURVE_MODELS: ChampionshipModelKey[] = [
 
 const CURVE_METRIC_META: Record<
   CurveMetricKey,
-  { label: string; yLabel: string; decimals: number; unit?: string }
+  { label: string; yLabel: string; decimals: number; yAxisDecimals: number; unit?: string }
 > = {
   brierChampion: {
     label: 'Title Brier',
     yLabel: 'Brier Score (lower is better)',
     decimals: 4,
+    yAxisDecimals: 2,
   },
   loglossChampion: {
     label: 'Title Log Loss',
     yLabel: 'Binary Log Loss (lower is better)',
     decimals: 3,
+    yAxisDecimals: 2,
+  },
+  posErrorSum: {
+    label: 'Pos Sum Err',
+    yLabel: "Friends' League Σ|Δrank| (0 = perfect)",
+    decimals: 1,
+    yAxisDecimals: 0,
   },
   pointsMae: {
     label: 'Final Points MAE',
     yLabel: 'Final Points MAE (lower is better)',
     decimals: 1,
+    yAxisDecimals: 0,
     unit: ' pts',
   },
 };
+
+const PHASE_SPECS: Array<{
+  key: keyof ChampionshipPhaseSummary;
+  label: string;
+  sublabel: string;
+}> = [
+  { key: 'r0', label: 'R0 Pre-Season', sublabel: 'Round 0' },
+  { key: 'early_r1_r5', label: 'Early R1–R5', sublabel: 'Rounds 1–5' },
+  { key: 'mid_r6_r15', label: 'Mid R6–R15', sublabel: 'Rounds 6–15' },
+  { key: 'late_r16_plus', label: 'Late R16+', sublabel: 'Round 16+' },
+];
 
 function formatPct(p: number): string {
   if (!Number.isFinite(p) || p <= 0) return '0.0%';
@@ -83,8 +117,148 @@ function formatPct(p: number): string {
 
 function formatCheckpointLabel(round: number, totalRounds: number): string {
   if (round === 0) return 'R0 Pre-Season';
-  if (round === totalRounds) return 'Final';
+  if (round === totalRounds) return `R${round} Final`;
   return `R${round}`;
+}
+
+function getEntityKey(row: ChampionshipStandingsForecastRow, mode: ChampionshipMode): string {
+  return mode === 'wdc' ? (row.driver ?? row.lineageId) : row.lineageId;
+}
+
+interface TrajectoryPoint {
+  round: number;
+  afterEvent: string;
+  ytdPoints: number | null;
+  pointsP50: number | null;
+  pointsHdiLow: number | null;
+  pointsHdiHigh: number | null;
+  pointsP25: number | null;
+  pointsP75: number | null;
+  hdiRange: [number, number] | [null, null];
+  pChampionPct: number | null;
+  pTop3Pct: number | null;
+  expectedFinalRank: number | null;
+  actualFinalPoints: number | null;
+}
+
+function TrajectoryTooltip({
+  active,
+  payload,
+  trajMode,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload?: TrajectoryPoint }>;
+  trajMode: TrajectoryMode;
+}) {
+  const pt = payload?.[0]?.payload;
+  if (!active || !pt) return null;
+
+  return (
+    <div className="min-w-[205px] rounded-xl border border-hairline bg-surface px-3 py-2.5 text-[12px] text-ink-primary shadow-lg tabular-nums">
+      <div className="border-b border-hairline/70 pb-1.5 font-bold text-ink-primary">
+        R{pt.round} · {pt.afterEvent}
+      </div>
+      {pt.pointsP50 === null ? (
+        <p className="mt-1.5 text-[11.5px] text-ink-tertiary">Not yet on active season grid</p>
+      ) : trajMode === 'points' ? (
+        <div className="mt-1.5 space-y-1 text-[11.5px]">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-ink-secondary">Projected P50</span>
+            <span className="font-bold text-accent">{Math.round(pt.pointsP50)} pts</span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-ink-secondary">68% HDI (±1σ)</span>
+            <span className="font-semibold text-ink-primary">
+              {Math.round(pt.pointsHdiLow ?? 0)}–{Math.round(pt.pointsHdiHigh ?? 0)} pts
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-ink-secondary">IQR (P25–P75)</span>
+            <span className="text-ink-secondary">
+              {Math.round(pt.pointsP25 ?? 0)}–{Math.round(pt.pointsP75 ?? 0)} pts
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-ink-secondary">Realized YTD</span>
+            <span className="font-semibold text-regime-fast">
+              {Math.round(pt.ytdPoints ?? 0)} pts
+            </span>
+          </div>
+          {pt.actualFinalPoints !== null && (
+            <div className="flex items-center justify-between gap-4 border-t border-hairline/60 pt-1">
+              <span className="text-ink-secondary">Actual Final</span>
+              <span className="font-bold text-regime-medium">
+                {Math.round(pt.actualFinalPoints)} pts
+              </span>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="mt-1.5 space-y-1 text-[11.5px]">
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-ink-secondary">Title Odds</span>
+            <span className="font-bold text-accent">{(pt.pChampionPct ?? 0).toFixed(1)}%</span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-ink-secondary">Top-3 Odds</span>
+            <span className="font-bold text-regime-fast">{(pt.pTop3Pct ?? 0).toFixed(1)}%</span>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="text-ink-secondary">Realized YTD</span>
+            <span className="font-medium text-ink-primary">
+              {Math.round(pt.ytdPoints ?? 0)} pts
+            </span>
+          </div>
+          {pt.expectedFinalRank !== null && (
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-ink-secondary">Exp. Final Rank</span>
+              <span className="font-medium text-ink-secondary">
+                P{pt.expectedFinalRank.toFixed(1)}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CalibrationTooltip({
+  active,
+  payload,
+  label,
+  metricMeta,
+}: {
+  active?: boolean;
+  payload?: Array<{ name?: string; value?: number; color?: string }>;
+  label?: number | string;
+  metricMeta: (typeof CURVE_METRIC_META)[CurveMetricKey];
+}) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="min-w-[205px] rounded-xl border border-hairline bg-surface px-3 py-2.5 text-[12px] text-ink-primary shadow-lg tabular-nums">
+      <div className="border-b border-hairline/70 pb-1.5 font-bold text-ink-primary">
+        After Round {label}
+      </div>
+      <div className="mt-1.5 space-y-1 text-[11.5px]">
+        {payload.map((entry) => (
+          <div key={entry.name} className="flex items-center justify-between gap-3">
+            <span className="inline-flex items-center gap-1.5 text-ink-secondary">
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: entry.color ?? '#86868B' }}
+              />
+              <span>{entry.name}</span>
+            </span>
+            <span className="font-semibold text-ink-primary">
+              {Number(entry.value ?? 0).toFixed(metricMeta.decimals)}
+              {metricMeta.unit ?? ''}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function SummaryMetricTable({
@@ -99,8 +273,7 @@ function SummaryMetricTable({
   const ordered = useMemo(
     () =>
       [...rows].sort(
-        (a, b) =>
-          CURVE_MODELS.indexOf(a.model) - CURVE_MODELS.indexOf(b.model)
+        (a, b) => CURVE_MODELS.indexOf(a.model) - CURVE_MODELS.indexOf(b.model)
       ),
     [rows]
   );
@@ -109,6 +282,8 @@ function SummaryMetricTable({
   const bestLogLoss = Math.min(...ordered.map((r) => r.loglossChampion));
   const bestTop3 = Math.min(...ordered.map((r) => r.brierTop3));
   const bestRho = Math.max(...ordered.map((r) => r.spearman));
+  const bestPosSum = Math.min(...ordered.map((r) => r.posErrorSum));
+  const bestPosMae = Math.min(...ordered.map((r) => r.posMae));
   const bestMae = Math.min(...ordered.map((r) => r.pointsMae));
 
   return (
@@ -120,14 +295,26 @@ function SummaryMetricTable({
         </span>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-[12px] tabular-nums">
+        <table className="w-full border-collapse text-left text-[11.5px] tabular-nums">
           <thead>
             <tr className="border-b border-hairline text-[10px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
               <th className="px-3 py-2">Model</th>
-              <th className="px-2 py-2 text-right">Title Brier</th>
-              <th className="px-2 py-2 text-right">Title LogLoss</th>
-              <th className="px-2 py-2 text-right">Top-3 Brier</th>
-              <th className="px-2 py-2 text-right normal-case">ρ</th>
+              <th className="px-1.5 py-2 text-right">Title Brier</th>
+              <th className="px-1.5 py-2 text-right">LogLoss</th>
+              <th className="px-1.5 py-2 text-right">Top-3 Brier</th>
+              <th className="px-1.5 py-2 text-right normal-case">ρ</th>
+              <th
+                className="px-1.5 py-2 text-right"
+                title="Friends' League position sum error Σ|Δrank| (0 = perfect)"
+              >
+                Pos Sum Err
+              </th>
+              <th
+                className="px-1.5 py-2 text-right"
+                title="Mean absolute final rank error |Δrank|"
+              >
+                Pos MAE
+              </th>
               <th className="px-3 py-2 text-right">Pts MAE</th>
             </tr>
           </thead>
@@ -147,7 +334,7 @@ function SummaryMetricTable({
                     </span>
                   </td>
                   <td
-                    className={`px-2 py-2 text-right ${
+                    className={`px-1.5 py-2 text-right ${
                       Math.abs(r.brierChampion - bestBrier) < 1e-6
                         ? 'font-bold text-ink-primary'
                         : 'text-ink-secondary'
@@ -156,7 +343,7 @@ function SummaryMetricTable({
                     {r.brierChampion.toFixed(4)}
                   </td>
                   <td
-                    className={`px-2 py-2 text-right ${
+                    className={`px-1.5 py-2 text-right ${
                       Math.abs(r.loglossChampion - bestLogLoss) < 1e-6
                         ? 'font-bold text-ink-primary'
                         : 'text-ink-secondary'
@@ -165,7 +352,7 @@ function SummaryMetricTable({
                     {r.loglossChampion.toFixed(4)}
                   </td>
                   <td
-                    className={`px-2 py-2 text-right ${
+                    className={`px-1.5 py-2 text-right ${
                       Math.abs(r.brierTop3 - bestTop3) < 1e-6
                         ? 'font-bold text-ink-primary'
                         : 'text-ink-secondary'
@@ -174,13 +361,31 @@ function SummaryMetricTable({
                     {r.brierTop3.toFixed(4)}
                   </td>
                   <td
-                    className={`px-2 py-2 text-right ${
+                    className={`px-1.5 py-2 text-right ${
                       Math.abs(r.spearman - bestRho) < 1e-6
                         ? 'font-bold text-ink-primary'
                         : 'text-ink-secondary'
                     }`}
                   >
                     {r.spearman.toFixed(3)}
+                  </td>
+                  <td
+                    className={`px-1.5 py-2 text-right ${
+                      Math.abs(r.posErrorSum - bestPosSum) < 1e-6
+                        ? 'font-bold text-regime-fast'
+                        : 'text-ink-secondary'
+                    }`}
+                  >
+                    {r.posErrorSum.toFixed(1)}
+                  </td>
+                  <td
+                    className={`px-1.5 py-2 text-right ${
+                      Math.abs(r.posMae - bestPosMae) < 1e-6
+                        ? 'font-bold text-regime-fast'
+                        : 'text-ink-secondary'
+                    }`}
+                  >
+                    {r.posMae.toFixed(2)}
                   </td>
                   <td
                     className={`px-3 py-2 text-right ${
@@ -217,14 +422,17 @@ export function ChampionshipPage() {
   const [mode, setMode] = useState<ChampionshipMode>('wdc');
   const [selectedRound, setSelectedRound] = useState<number>(5);
   const [curveMetric, setCurveMetric] = useState<CurveMetricKey>('brierChampion');
+  const [selectedEntityId, setSelectedEntityId] = useState<string | null>(null);
+  const [trajMode, setTrajMode] = useState<TrajectoryMode>('points');
+  const [execSplit, setExecSplit] = useState<ExecutiveSplitKey>('primary_2023_2025');
 
   const season = seasonsMap[String(selectedYear)] ?? seasonsMap[String(availableYears[0])];
   const checkpoints = season.checkpoints;
+  const midRound = Math.floor(season.totalRounds / 2);
 
   const activeCheckpointIndex = useMemo(() => {
     const exactIdx = checkpoints.findIndex((c) => c.round === selectedRound);
     if (exactIdx >= 0) return exactIdx;
-    // Closest checkpoint when switching across seasons with different totalRounds (22 vs 23 vs 24)
     if (selectedRound >= season.totalRounds) return checkpoints.length - 1;
     let bestIdx = 0;
     let bestDiff = Infinity;
@@ -254,7 +462,7 @@ export function ChampionshipPage() {
 
   const pointsScaleMax = useMemo(() => {
     const maxVal = standingsRows.reduce(
-      (acc, r) => Math.max(acc, r.pointsP90, r.actualFinalPoints, r.expectedFinalPoints),
+      (acc, r) => Math.max(acc, r.pointsHdiHigh, r.actualFinalPoints, r.expectedFinalPoints),
       100
     );
     return Math.ceil(maxVal / 50) * 50;
@@ -265,6 +473,76 @@ export function ChampionshipPage() {
     () => [...standingsRows].sort((a, b) => a.actualFinalRank - b.actualFinalRank)[0],
     [standingsRows]
   );
+
+  // Active traced entity defaults to P1 leader whenever season or WDC/WCC changes
+  const activeEntityRow = useMemo(() => {
+    if (!standingsRows.length) return undefined;
+    if (selectedEntityId) {
+      const found = standingsRows.find((r) => getEntityKey(r, mode) === selectedEntityId);
+      if (found) return found;
+    }
+    return standingsRows[0];
+  }, [standingsRows, selectedEntityId, mode]);
+
+  const activeEntityKey = activeEntityRow ? getEntityKey(activeEntityRow, mode) : '';
+
+  // Round-by-round trajectory R0 -> Final for clicked driver / constructor
+  const { trajectoryData, trajectoryYMax, trajectoryTicks } = useMemo(() => {
+    if (!activeEntityKey) {
+      return {
+        trajectoryData: [] as TrajectoryPoint[],
+        trajectoryYMax: 100,
+        trajectoryTicks: [0, 5, 10, 15, 20],
+      };
+    }
+    let maxY = 50;
+    const pts: TrajectoryPoint[] = checkpoints.map((cp) => {
+      const list = mode === 'wdc' ? cp.wdc : cp.wcc;
+      const match = list.find((r) => getEntityKey(r, mode) === activeEntityKey);
+      if (!match) {
+        return {
+          round: cp.round,
+          afterEvent: cp.afterEvent,
+          ytdPoints: null,
+          pointsP50: null,
+          pointsHdiLow: null,
+          pointsHdiHigh: null,
+          pointsP25: null,
+          pointsP75: null,
+          hdiRange: [null, null],
+          pChampionPct: null,
+          pTop3Pct: null,
+          expectedFinalRank: null,
+          actualFinalPoints: activeEntityRow?.actualFinalPoints ?? null,
+        };
+      }
+      maxY = Math.max(maxY, match.pointsHdiHigh, match.actualFinalPoints, match.pointsP50);
+      return {
+        round: cp.round,
+        afterEvent: cp.afterEvent,
+        ytdPoints: match.ytdPoints,
+        pointsP50: match.pointsP50,
+        pointsHdiLow: match.pointsHdiLow,
+        pointsHdiHigh: match.pointsHdiHigh,
+        pointsP25: match.pointsP25,
+        pointsP75: match.pointsP75,
+        hdiRange: [match.pointsHdiLow, match.pointsHdiHigh],
+        pChampionPct: Number((match.pChampion * 100).toFixed(1)),
+        pTop3Pct: Number((match.pTop3 * 100).toFixed(1)),
+        expectedFinalRank: match.expectedFinalRank,
+        actualFinalPoints: match.actualFinalPoints,
+      };
+    });
+
+    const ticks = [0, 5, 10, 15, 20, season.totalRounds].filter(
+      (v, idx, arr) => v <= season.totalRounds && arr.indexOf(v) === idx
+    );
+    return {
+      trajectoryData: pts,
+      trajectoryYMax: Math.ceil(maxY / 50) * 50,
+      trajectoryTicks: ticks,
+    };
+  }, [checkpoints, mode, activeEntityKey, activeEntityRow, season.totalRounds]);
 
   // Round-by-round calibration curve data for active season & mode
   const curveRows = useMemo(() => {
@@ -298,7 +576,38 @@ export function ChampionshipPage() {
   }, [season.totalRounds]);
 
   const summaryData = f1Data.championship.backtestSummary;
+  const execSummary = f1Data.championship.executiveSummary;
   const metricMeta = CURVE_METRIC_META[curveMetric];
+
+  const wcc26Hier = summaryData.stress_2026.wcc.find(
+    (r) => r.model === 'attrition_hierarchical_correlated'
+  );
+  const wcc26Naive = summaryData.stress_2026.wcc.find((r) => r.model === 'naive_ytd_pace');
+
+  const activePhaseBreakdown = useMemo(
+    () =>
+      mode === 'wdc'
+        ? execSummary.wdcByPhase[execSplit]
+        : execSummary.wccByPhase[execSplit],
+    [execSummary, mode, execSplit]
+  );
+
+  const r0CalloutRows = useMemo(() => {
+    const sortByOrder = (rows: ChampionshipMetricRow[]) =>
+      [...rows].sort(
+        (a, b) => CURVE_MODELS.indexOf(a.model) - CURVE_MODELS.indexOf(b.model)
+      );
+    if (execSplit === 'primary_2023_2025') {
+      return {
+        wdc: sortByOrder(execSummary.wdcPrimaryR0),
+        wcc: sortByOrder(execSummary.wccPrimaryR0),
+      };
+    }
+    return {
+      wdc: sortByOrder(execSummary.wdcByPhase.stress_2026.r0),
+      wcc: sortByOrder(execSummary.wccByPhase.stress_2026.r0),
+    };
+  }, [execSummary, execSplit]);
 
   const contenderName = (r: ChampionshipStandingsForecastRow | undefined) => {
     if (!r) return '—';
@@ -349,7 +658,10 @@ export function ChampionshipPage() {
                 type="button"
                 role="radio"
                 aria-checked={mode === mKey}
-                onClick={() => setMode(mKey)}
+                onClick={() => {
+                  setMode(mKey);
+                  setSelectedEntityId(null);
+                }}
                 className={`rounded-full px-3.5 py-1.5 text-center text-[13px] font-semibold whitespace-nowrap transition-colors ${
                   mode === mKey
                     ? 'bg-accent-fill text-white shadow-xs'
@@ -362,7 +674,7 @@ export function ChampionshipPage() {
           </div>
         </div>
 
-        {/* Control Bar: Season Selector, Era Rule Metadata & Checkpoint Scrubber */}
+        {/* Control Bar: Season Selector, Era Rule Metadata & Every-Round Checkpoint Slider */}
         <div className="space-y-4 rounded-2xl border border-hairline bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -382,7 +694,11 @@ export function ChampionshipPage() {
                       type="button"
                       role="radio"
                       aria-checked={active}
-                      onClick={() => setSelectedYear(yr)}
+                      onClick={() => {
+                        setSelectedYear(yr);
+                        setSelectedEntityId(null);
+                        setExecSplit(yr === 2026 ? 'stress_2026' : 'primary_2023_2025');
+                      }}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold tabular-nums transition-colors ${
                         active
                           ? 'bg-accent-fill text-white shadow-xs'
@@ -420,14 +736,14 @@ export function ChampionshipPage() {
             </div>
           </div>
 
-          {/* Interactive Round Checkpoint Scrubber */}
+          {/* Every-Round Checkpoint Slider (r = 0..totalRounds) + Steppers + Quick Jumps */}
           <div className="space-y-2.5 border-t border-hairline/70 pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
                   Checkpoint
                 </span>
-                <span className="text-[14px] font-bold text-ink-primary">
+                <span className="text-[14px] font-bold text-ink-primary tabular-nums">
                   {formatCheckpointLabel(activeCheckpoint.round, season.totalRounds)} ·{' '}
                   {activeCheckpoint.afterEvent}
                 </span>
@@ -439,16 +755,66 @@ export function ChampionshipPage() {
               </span>
             </div>
 
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  aria-label="Previous round"
+                  disabled={activeCheckpoint.round <= 0}
+                  onClick={() => setSelectedRound(Math.max(0, activeCheckpoint.round - 1))}
+                  className="inline-flex items-center gap-1 rounded-full border border-hairline bg-surface-subtle px-2.5 py-1 text-[11.5px] font-semibold text-ink-primary transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft size={13} aria-hidden="true" />
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next round"
+                  disabled={activeCheckpoint.round >= season.totalRounds}
+                  onClick={() =>
+                    setSelectedRound(Math.min(season.totalRounds, activeCheckpoint.round + 1))
+                  }
+                  className="inline-flex items-center gap-1 rounded-full border border-hairline bg-surface-subtle px-2.5 py-1 text-[11.5px] font-semibold text-ink-primary transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                  <ChevronRight size={13} aria-hidden="true" />
+                </button>
+              </div>
+
+              <label className="flex min-w-0 flex-1 items-center gap-2.5">
+                <span className="sr-only">Round checkpoint scrubber</span>
+                <span className="text-[11px] font-semibold text-ink-tertiary tabular-nums">
+                  R0
+                </span>
+                <input
+                  type="range"
+                  aria-label="Round checkpoint scrubber"
+                  min={0}
+                  max={season.totalRounds}
+                  step={1}
+                  value={activeCheckpoint.round}
+                  onChange={(e) => setSelectedRound(Number(e.target.value))}
+                  className="h-1.5 w-full cursor-pointer"
+                />
+                <span className="text-[11px] font-semibold text-ink-tertiary tabular-nums">
+                  R{season.totalRounds}
+                </span>
+              </label>
+
               <div className="flex flex-wrap items-center gap-1.5">
-                {checkpoints.map((cp, idx) => {
-                  const isActive = idx === activeCheckpointIndex;
-                  const cpLabel = formatCheckpointLabel(cp.round, season.totalRounds);
+                {(
+                  [
+                    ['R0 Pre-Season', 0],
+                    ['Mid', midRound],
+                    ['Final', season.totalRounds],
+                  ] as const
+                ).map(([pillLabel, targetRound]) => {
+                  const isActive = activeCheckpoint.round === targetRound;
                   return (
                     <button
-                      key={cp.round}
+                      key={pillLabel}
                       type="button"
-                      onClick={() => setSelectedRound(cp.round)}
+                      onClick={() => setSelectedRound(targetRound)}
                       aria-pressed={isActive}
                       className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold tabular-nums transition-colors ${
                         isActive
@@ -456,28 +822,11 @@ export function ChampionshipPage() {
                           : 'border-hairline bg-surface-subtle text-ink-secondary hover:text-ink-primary'
                       }`}
                     >
-                      {cpLabel}
+                      {pillLabel}
                     </button>
                   );
                 })}
               </div>
-
-              <label className="flex min-w-0 flex-1 items-center gap-2 sm:pl-2">
-                <span className="sr-only">Round checkpoint scrubber</span>
-                <input
-                  type="range"
-                  aria-label="Round checkpoint scrubber"
-                  min={0}
-                  max={checkpoints.length - 1}
-                  step={1}
-                  value={activeCheckpointIndex}
-                  onChange={(e) => {
-                    const nextCp = checkpoints[Number(e.target.value)];
-                    if (nextCp) setSelectedRound(nextCp.round);
-                  }}
-                  className="h-1.5 w-full cursor-pointer"
-                />
-              </label>
             </div>
           </div>
         </div>
@@ -501,11 +850,10 @@ export function ChampionshipPage() {
             )}
           </div>
           <p className="mt-1 text-[12px] text-ink-tertiary tabular-nums">
-            Proj {topContender?.expectedFinalPoints.toFixed(1) ?? '—'} pts (P10–P90:{' '}
+            Proj {topContender?.expectedFinalPoints.toFixed(1) ?? '—'} pts · 68% HDI (±1σ):{' '}
             {topContender
-              ? `${Math.round(topContender.pointsP10)}–${Math.round(topContender.pointsP90)}`
+              ? `${Math.round(topContender.pointsHdiLow)}–${Math.round(topContender.pointsHdiHigh)}`
               : '—'}
-            )
           </p>
         </div>
 
@@ -518,17 +866,20 @@ export function ChampionshipPage() {
             <span className="text-[22px] font-bold tracking-tight text-ink-primary">
               {contenderName(actualChampion)}
             </span>
-            {actualChampion && topContender && actualChampion.lineageId === topContender.lineageId && (
-              mode === 'wcc' || actualChampion.driver === topContender.driver
-            ) && (
-              <span className="rounded-full bg-regime-fast-bg px-2 py-0.5 text-[11px] font-semibold text-regime-fast">
-                Matches Proj #1
-              </span>
-            )}
+            {actualChampion &&
+              topContender &&
+              actualChampion.lineageId === topContender.lineageId &&
+              (mode === 'wcc' || actualChampion.driver === topContender.driver) && (
+                <span className="rounded-full bg-regime-fast-bg px-2 py-0.5 text-[11px] font-semibold text-regime-fast">
+                  Matches Proj #1
+                </span>
+              )}
           </div>
           <p className="mt-1 text-[12px] text-ink-tertiary tabular-nums">
             Realized {actualChampion ? `${Math.round(actualChampion.actualFinalPoints)} pts` : '—'} ·{' '}
-            {actualChampion ? `Title odds at checkpoint: ${formatPct(actualChampion.pChampion)}` : ''}
+            {actualChampion
+              ? `Title odds at checkpoint: ${formatPct(actualChampion.pChampion)}`
+              : ''}
           </p>
         </div>
 
@@ -548,18 +899,18 @@ export function ChampionshipPage() {
           <p className="mt-1 text-[12px] text-ink-tertiary tabular-nums">
             {activeRoundCurveSnapshot.hier && activeRoundCurveSnapshot.naive ? (
               <>
-                vs Naive YTD {activeRoundCurveSnapshot.naive.brierChampion.toFixed(4)} · Pts MAE{' '}
-                {activeRoundCurveSnapshot.hier.pointsMae.toFixed(1)} vs{' '}
-                {activeRoundCurveSnapshot.naive.pointsMae.toFixed(1)}
+                vs Naive YTD {activeRoundCurveSnapshot.naive.brierChampion.toFixed(4)} · Pos Sum{' '}
+                {activeRoundCurveSnapshot.hier.posErrorSum.toFixed(0)} vs{' '}
+                {activeRoundCurveSnapshot.naive.posErrorSum.toFixed(0)}
               </>
             ) : (
-              'Sequential round-by-round Brier & MAE'
+              'Sequential round-by-round Brier & Pos Error'
             )}
           </p>
         </div>
       </section>
 
-      {/* Projected Final Standings Table with P10–P50–P90 Monte Carlo Range Bars */}
+      {/* Projected Final Standings Table with 68% HDI (±1σ) Uncertainty Bars */}
       <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
           <div>
@@ -568,9 +919,8 @@ export function ChampionshipPage() {
               Standings
             </h2>
             <p className="text-[12px] text-ink-secondary">
-              {selectedYear} · {activeCheckpoint.afterEvent} · Horizontal bars span Monte Carlo
-              P10–P90 points with P50 median tick; Actual Final column provides transparent
-              hindsight calibration.
+              {selectedYear} · {activeCheckpoint.afterEvent} · Horizontal bars span 68% HDI
+              (≈ ±1σ) with P50 dot marker. Click any row to trace round-by-round progression.
             </p>
           </div>
           <span className="rounded-full bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-ink-secondary">
@@ -583,11 +933,14 @@ export function ChampionshipPage() {
             <thead>
               <tr className="border-b border-hairline bg-surface-subtle/60 text-[10.5px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
                 <th className="px-3.5 py-2.5">Rank</th>
-                <th className="px-2.5 py-2.5">
-                  {mode === 'wdc' ? 'Driver' : 'Constructor'}
-                </th>
+                <th className="px-2.5 py-2.5">{mode === 'wdc' ? 'Driver' : 'Constructor'}</th>
                 <th className="px-2.5 py-2.5 text-right">YTD Pts</th>
-                <th className="min-w-[230px] px-3 py-2.5">Projected Final (P10–P50–P90)</th>
+                <th
+                  className="min-w-[230px] px-3 py-2.5"
+                  title="68% Highest Density Interval (≈ ±1σ) around P50 median · Hover cells for IQR (P25–P75)"
+                >
+                  Projected Final (68% HDI)
+                </th>
                 <th className="px-2.5 py-2.5 text-right">Title %</th>
                 <th className="px-2.5 py-2.5 text-right">Top-3 %</th>
                 <th className="px-3.5 py-2.5 text-right">Actual Final</th>
@@ -597,17 +950,29 @@ export function ChampionshipPage() {
               {standingsRows.map((row, idx) => {
                 const projRank = idx + 1;
                 const ytdPct = Math.min(100, Math.max(0, (row.ytdPoints / pointsScaleMax) * 100));
-                const p10Pct = Math.min(100, Math.max(0, (row.pointsP10 / pointsScaleMax) * 100));
+                const hdiLowPct = Math.min(
+                  100,
+                  Math.max(0, (row.pointsHdiLow / pointsScaleMax) * 100)
+                );
                 const p50Pct = Math.min(100, Math.max(0, (row.pointsP50 / pointsScaleMax) * 100));
-                const p90Pct = Math.min(100, Math.max(0, (row.pointsP90 / pointsScaleMax) * 100));
-                const bandWidth = Math.max(1.5, p90Pct - p10Pct);
+                const hdiHighPct = Math.min(
+                  100,
+                  Math.max(0, (row.pointsHdiHigh / pointsScaleMax) * 100)
+                );
+                const bandWidth = Math.max(1.5, hdiHighPct - hdiLowPct);
                 const rankDelta = projRank - row.actualFinalRank;
                 const isTitleContender = row.pChampion >= 0.01;
-                const rowKey =
-                  mode === 'wdc' ? `${row.driver ?? row.team}-${row.lineageId}` : row.lineageId;
+                const entityKey = getEntityKey(row, mode);
+                const isTraced = entityKey === activeEntityKey;
 
                 return (
-                  <tr key={rowKey} className="hover:bg-surface-subtle/70">
+                  <tr
+                    key={`${entityKey}-${row.lineageId}`}
+                    onClick={() => setSelectedEntityId(entityKey)}
+                    className={`cursor-pointer transition-colors hover:bg-surface-subtle/80 ${
+                      isTraced ? 'bg-accent/8' : ''
+                    }`}
+                  >
                     <td className="px-3.5 py-2.5 font-bold text-ink-primary">P{projRank}</td>
                     <td className="px-2.5 py-2.5">
                       <div className="flex items-center gap-2">
@@ -624,6 +989,11 @@ export function ChampionshipPage() {
                         ) : (
                           <span className="font-bold text-ink-primary">{row.team}</span>
                         )}
+                        {isTraced && (
+                          <span className="rounded-full bg-accent-fill px-1.5 py-0.2 text-[9.5px] font-bold text-white">
+                            Tracing
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="px-2.5 py-2.5 text-right font-medium text-ink-secondary">
@@ -632,38 +1002,37 @@ export function ChampionshipPage() {
                     <td className="px-3 py-2.5">
                       <div
                         className="space-y-1"
-                        title={`Expected: ${row.expectedFinalPoints.toFixed(1)} · P10: ${Math.round(row.pointsP10)} · P50: ${Math.round(row.pointsP50)} · P90: ${Math.round(row.pointsP90)}`}
+                        title={`P50: ${Math.round(row.pointsP50)} pts · Expected: ${row.expectedFinalPoints.toFixed(1)} · 68% HDI (±1σ): ${Math.round(row.pointsHdiLow)}–${Math.round(row.pointsHdiHigh)} · IQR (P25–P75): ${Math.round(row.pointsP25)}–${Math.round(row.pointsP75)}`}
                       >
                         <div className="flex items-baseline justify-between gap-2">
                           <span className="font-bold text-ink-primary">
                             {row.expectedFinalPoints.toFixed(1)}
                           </span>
                           <span className="text-[10.5px] text-ink-tertiary">
-                            {Math.round(row.pointsP10)}–{Math.round(row.pointsP90)}
+                            {Math.round(row.pointsHdiLow)}–{Math.round(row.pointsHdiHigh)}
                           </span>
                         </div>
-                        <div className="relative h-2 w-full overflow-hidden rounded-full bg-surface-subtle">
-                          {/* Realized YTD baseline */}
+                        <div className="relative flex h-2.5 w-full items-center overflow-hidden rounded-full bg-surface-subtle">
                           {ytdPct > 0 && (
                             <div
                               style={{ width: `${ytdPct.toFixed(1)}%` }}
                               className="absolute inset-y-0 left-0 bg-ink-tertiary/25"
                             />
                           )}
-                          {/* Monte Carlo P10–P90 spread */}
                           <div
                             style={{
-                              left: `${p10Pct.toFixed(1)}%`,
+                              left: `${hdiLowPct.toFixed(1)}%`,
                               width: `${bandWidth.toFixed(1)}%`,
                             }}
-                            className={`absolute inset-y-0 rounded-full ${
-                              projRank === 1 ? 'bg-accent/45' : 'bg-ink-secondary/35'
+                            className={`absolute inset-y-0.5 rounded-full ${
+                              isTraced || projRank === 1
+                                ? 'bg-accent/45'
+                                : 'bg-ink-secondary/35'
                             }`}
                           />
-                          {/* P50 Median tick */}
                           <div
                             style={{ left: `${p50Pct.toFixed(1)}%` }}
-                            className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-ink-primary"
+                            className="absolute h-2.5 w-2.5 -translate-x-1/2 rounded-full border-[1.5px] border-surface bg-ink-primary shadow-xs"
                           />
                         </div>
                       </div>
@@ -721,9 +1090,263 @@ export function ChampionshipPage() {
         </div>
       </section>
 
+      {/* Clickable Driver / Constructor Round-by-Round Progression Panel */}
+      {activeEntityRow && (
+        <section className="rounded-2xl border border-hairline bg-surface p-5">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="h-3.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: getTeamColor(activeEntityRow.team) }}
+                  aria-hidden="true"
+                />
+                <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+                  Round-by-Round Forecast Progression (R0 → Final) ·{' '}
+                  {contenderName(activeEntityRow)}
+                </h2>
+                {mode === 'wdc' && (
+                  <span className="rounded-full border border-hairline bg-surface-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink-secondary">
+                    {activeEntityRow.team}
+                  </span>
+                )}
+              </div>
+              <p className="text-[12px] text-ink-secondary">
+                {trajMode === 'points'
+                  ? `Shaded 68% HDI (≈ ±1σ) uncertainty fan narrowing around Projected P50 as realized YTD points accumulate toward Actual Final (${Math.round(activeEntityRow.actualFinalPoints)} pts).`
+                  : `Sequential championship win (%) and top-3 (%) odds across all ${season.totalRounds} rounds (${selectedYear}).`}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Trace driver or constructor"
+                value={activeEntityKey}
+                onChange={(e) => setSelectedEntityId(e.target.value)}
+                className="rounded-full border border-hairline bg-surface-subtle px-3 py-1 text-[12px] font-semibold text-ink-primary"
+              >
+                {standingsRows.map((r, i) => {
+                  const key = getEntityKey(r, mode);
+                  return (
+                    <option key={key} value={key}>
+                      P{i + 1} · {contenderName(r)}
+                      {mode === 'wdc' ? ` (${r.team})` : ''}
+                    </option>
+                  );
+                })}
+              </select>
+
+              <div
+                role="radiogroup"
+                aria-label="Progression chart mode"
+                className="inline-flex rounded-full border border-hairline bg-surface-subtle p-0.5 text-[11.5px] font-semibold"
+              >
+                {(
+                  [
+                    ['points', 'Points & 68% HDI'],
+                    ['odds', 'Title & Top-3 %'],
+                  ] as const
+                ).map(([mKey, label]) => (
+                  <button
+                    key={mKey}
+                    type="button"
+                    role="radio"
+                    aria-checked={trajMode === mKey}
+                    onClick={() => setTrajMode(mKey)}
+                    className={`rounded-full px-3 py-1 transition-colors ${
+                      trajMode === mKey
+                        ? 'bg-accent-fill text-white'
+                        : 'text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="h-64 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              {trajMode === 'points' ? (
+                <ComposedChart
+                  data={trajectoryData}
+                  margin={{ top: 18, right: 16, left: -4, bottom: 4 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="var(--color-hairline)"
+                    opacity={0.45}
+                  />
+                  <XAxis
+                    dataKey="round"
+                    ticks={trajectoryTicks}
+                    tickFormatter={(v) => `R${v}`}
+                    tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                  />
+                  <YAxis
+                    domain={[0, trajectoryYMax]}
+                    tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                  />
+                  <Tooltip content={<TrajectoryTooltip trajMode="points" />} />
+                  <Area
+                    type="monotone"
+                    dataKey="hdiRange"
+                    name="68% HDI (≈ ±1σ)"
+                    stroke="none"
+                    fill="#0071E3"
+                    fillOpacity={0.2}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
+                  <ReferenceLine
+                    y={activeEntityRow.actualFinalPoints}
+                    stroke="#D97706"
+                    strokeDasharray="5 4"
+                    strokeWidth={1.5}
+                  />
+                  <ReferenceLine
+                    x={activeCheckpoint.round}
+                    stroke="var(--color-ink-secondary)"
+                    strokeDasharray="3 3"
+                    strokeWidth={1.5}
+                    label={{
+                      value: `R${activeCheckpoint.round}`,
+                      position: 'top',
+                      fontSize: 11,
+                      fill: 'var(--color-ink-primary)',
+                      fontWeight: 700,
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="pointsP50"
+                    name="Projected P50"
+                    stroke="#0071E3"
+                    strokeWidth={2.5}
+                    dot={{ r: 2, fill: '#0071E3' }}
+                    activeDot={{ r: 4 }}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    type="stepAfter"
+                    dataKey="ytdPoints"
+                    name="Realized YTD Pts"
+                    stroke="#059669"
+                    strokeWidth={2}
+                    strokeDasharray="4 2"
+                    dot={false}
+                    activeDot={{ r: 4 }}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
+                </ComposedChart>
+              ) : (
+                <LineChart
+                  data={trajectoryData}
+                  margin={{ top: 18, right: 16, left: -4, bottom: 4 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="var(--color-hairline)"
+                    opacity={0.45}
+                  />
+                  <XAxis
+                    dataKey="round"
+                    ticks={trajectoryTicks}
+                    tickFormatter={(v) => `R${v}`}
+                    tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                  />
+                  <YAxis
+                    domain={[0, 100]}
+                    tickFormatter={(v) => `${v}%`}
+                    tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                  />
+                  <Tooltip content={<TrajectoryTooltip trajMode="odds" />} />
+                  <ReferenceLine
+                    x={activeCheckpoint.round}
+                    stroke="var(--color-ink-secondary)"
+                    strokeDasharray="3 3"
+                    strokeWidth={1.5}
+                    label={{
+                      value: `R${activeCheckpoint.round}`,
+                      position: 'top',
+                      fontSize: 11,
+                      fill: 'var(--color-ink-primary)',
+                      fontWeight: 700,
+                    }}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="pChampionPct"
+                    name="Title %"
+                    stroke="#0071E3"
+                    strokeWidth={2.5}
+                    dot={{ r: 2, fill: '#0071E3' }}
+                    activeDot={{ r: 4 }}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="pTop3Pct"
+                    name="Top-3 %"
+                    stroke="#059669"
+                    strokeWidth={2}
+                    dot={false}
+                    activeDot={{ r: 4 }}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
+                </LineChart>
+              )}
+            </ResponsiveContainer>
+          </div>
+
+          <div className="mt-2.5 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[11.5px] text-ink-secondary tabular-nums">
+            {trajMode === 'points' ? (
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-4 rounded-xs bg-[#0071E3]/25 border border-[#0071E3]/50" />
+                  68% HDI (≈ ±1σ)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-0.5 w-4 bg-[#0071E3]" />
+                  Projected P50
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-0.5 w-4 border-t-2 border-dashed border-[#059669]" />
+                  Realized YTD Pts
+                </span>
+                <span className="inline-flex items-center gap-1.5 font-semibold text-regime-medium">
+                  <span className="h-0.5 w-4 border-t-2 border-dashed border-[#D97706]" />
+                  Actual Final ({Math.round(activeEntityRow.actualFinalPoints)} pts)
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-0.5 w-4 bg-[#0071E3]" />
+                  Title %
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-0.5 w-4 bg-[#059669]" />
+                  Top-3 %
+                </span>
+              </>
+            )}
+            <span className="inline-flex items-center gap-1.5 text-ink-tertiary">
+              <span className="h-3 w-0 border-l-2 border-dashed border-ink-secondary" />
+              Selected R{activeCheckpoint.round}
+            </span>
+          </div>
+        </section>
+      )}
+
       {/* Round-by-Round Calibration Curves + Backtest Summary Strip */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="min-w-0 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-6">
+        <section className="min-w-0 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-5">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
               <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
@@ -737,26 +1360,28 @@ export function ChampionshipPage() {
             <div
               role="radiogroup"
               aria-label="Calibration curve metric"
-              className="inline-flex flex-wrap rounded-2xl border border-hairline bg-surface-subtle p-0.5 text-[11.5px] font-semibold sm:rounded-full"
+              className="inline-flex flex-wrap rounded-2xl border border-hairline bg-surface-subtle p-0.5 text-[11px] font-semibold sm:rounded-full"
             >
-              {(Object.entries(CURVE_METRIC_META) as Array<[CurveMetricKey, (typeof CURVE_METRIC_META)[CurveMetricKey]]>).map(
-                ([key, info]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="radio"
-                    aria-checked={curveMetric === key}
-                    onClick={() => setCurveMetric(key)}
-                    className={`rounded-full px-2.5 py-1 transition-colors ${
-                      curveMetric === key
-                        ? 'bg-accent-fill text-white'
-                        : 'text-ink-secondary hover:text-ink-primary'
-                    }`}
-                  >
-                    {info.label}
-                  </button>
-                )
-              )}
+              {(
+                Object.entries(CURVE_METRIC_META) as Array<
+                  [CurveMetricKey, (typeof CURVE_METRIC_META)[CurveMetricKey]]
+                >
+              ).map(([key, info]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={curveMetric === key}
+                  onClick={() => setCurveMetric(key)}
+                  className={`rounded-full px-2.5 py-1 transition-colors ${
+                    curveMetric === key
+                      ? 'bg-accent-fill text-white'
+                      : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  {info.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -775,7 +1400,7 @@ export function ChampionshipPage() {
                   tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
                 />
                 <YAxis
-                  tickFormatter={(v) => Number(v).toFixed(curveMetric === 'pointsMae' ? 0 : 2)}
+                  tickFormatter={(v) => Number(v).toFixed(metricMeta.yAxisDecimals)}
                   tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
                 />
                 {!isFinal && (
@@ -786,22 +1411,7 @@ export function ChampionshipPage() {
                     strokeOpacity={0.7}
                   />
                 )}
-                <Tooltip
-                  labelFormatter={(r) => `After Round ${r}`}
-                  formatter={(value: number, name: string) => [
-                    `${Number(value).toFixed(metricMeta.decimals)}${metricMeta.unit ?? ''}`,
-                    name,
-                  ]}
-                  contentStyle={{
-                    backgroundColor: 'var(--color-surface)',
-                    borderColor: 'var(--color-hairline)',
-                    borderRadius: '12px',
-                    fontSize: '12px',
-                    color: 'var(--color-ink-primary)',
-                  }}
-                  itemStyle={{ color: 'var(--color-ink-primary)' }}
-                  labelStyle={{ color: 'var(--color-ink-primary)', fontWeight: 700 }}
-                />
+                <Tooltip content={<CalibrationTooltip metricMeta={metricMeta} />} />
                 <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} iconType="line" />
                 {CURVE_MODELS.map((mk) => {
                   const meta = CURVE_MODEL_META[mk];
@@ -826,7 +1436,7 @@ export function ChampionshipPage() {
         </section>
 
         {/* Backtest Summary Strip (Primary 2023–2025 vs 2026 Stress Test) */}
-        <section className="min-w-0 space-y-4 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-6">
+        <section className="min-w-0 space-y-4 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-7">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="space-y-1">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-accent uppercase">
@@ -837,8 +1447,8 @@ export function ChampionshipPage() {
                 Primary 2023–2025 vs. 2026 Stress Test
               </h2>
               <p className="text-[12px] text-ink-secondary">
-                Mean calibration across all rounds r = 0…R−1; lower Brier, LogLoss, and Pts MAE
-                are better.
+                Mean calibration across rounds r = 0…R−1; lower Brier, LogLoss, Pos Sum Err (Σ|Δrank|),
+                and Pts MAE are better.
               </p>
             </div>
           </div>
@@ -857,6 +1467,275 @@ export function ChampionshipPage() {
           </div>
         </section>
       </div>
+
+      {/* Executive Summary & Key Takeaways Card */}
+      <section className="space-y-5 rounded-2xl border border-hairline bg-surface p-5">
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-[11px] font-bold tracking-[0.14em] text-accent uppercase">
+                Executive Summary &amp; Key Takeaways
+              </p>
+              <h2 className="text-[18px] font-bold tracking-tight text-ink-primary">
+                Does Hierarchical Attrition Outperform Naive YTD Extrapolation?
+              </h2>
+            </div>
+
+            <div
+              role="radiogroup"
+              aria-label="Executive summary split"
+              className="inline-flex rounded-full border border-hairline bg-surface-subtle p-0.5 text-[12px] font-semibold"
+            >
+              {(
+                [
+                  ['primary_2023_2025', 'Primary 2023–2025'],
+                  ['stress_2026', '2026 Stress Test'],
+                ] as const
+              ).map(([sKey, label]) => (
+                <button
+                  key={sKey}
+                  type="button"
+                  role="radio"
+                  aria-checked={execSplit === sKey}
+                  onClick={() => setExecSplit(sKey)}
+                  className={`rounded-full px-3 py-1 transition-colors ${
+                    execSplit === sKey
+                      ? 'bg-accent-fill text-white'
+                      : 'text-ink-secondary hover:text-ink-primary'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <p className="max-w-5xl text-[13px] leading-relaxed text-ink-secondary">
+            <strong className="text-ink-primary">Yes across 2023–2025 and on 2026 points/ranks:</strong>{' '}
+            Hierarchical Correlated Attrition beats Naive YTD in{' '}
+            <strong className="text-ink-primary">every WCC phase</strong> (R0, R1–R5, R6–R15, R16+)
+            on Title Brier, LogLoss, and Points MAE—capturing mid-season swings such as McLaren vs.
+            Red Bull in 2024. On <strong className="text-ink-primary">2026 WCC</strong>, Naive YTD
+            shows slightly lower post-R0 LogLoss (
+            <span className="tabular-nums">
+              {wcc26Naive ? wcc26Naive.loglossChampion.toFixed(4) : '0.0160'}
+            </span>{' '}
+            vs.{' '}
+            <span className="tabular-nums">
+              {wcc26Hier ? wcc26Hier.loglossChampion.toFixed(4) : '0.0172'}
+            </span>
+            ) solely because Mercedes led wire-to-wire and linear extrapolation naively locks ~100%
+            odds early, whereas Attrition preserves honest upgrade uncertainty while beating Naive
+            YTD on Title Brier (
+            <span className="tabular-nums">
+              {wcc26Hier ? wcc26Hier.brierChampion.toFixed(4) : '0.0041'}
+            </span>{' '}
+            vs.{' '}
+            <span className="tabular-nums">
+              {wcc26Naive ? wcc26Naive.brierChampion.toFixed(4) : '0.0054'}
+            </span>
+            ), Points MAE (
+            <span className="tabular-nums">
+              {wcc26Hier ? wcc26Hier.pointsMae.toFixed(1) : '37.6'}
+            </span>{' '}
+            vs.{' '}
+            <span className="tabular-nums">
+              {wcc26Naive ? wcc26Naive.pointsMae.toFixed(1) : '52.5'}
+            </span>{' '}
+            pts), and Pos Sum Err (
+            <span className="tabular-nums">
+              {wcc26Hier ? wcc26Hier.posErrorSum.toFixed(1) : '5.1'}
+            </span>{' '}
+            vs.{' '}
+            <span className="tabular-nums">
+              {wcc26Naive ? wcc26Naive.posErrorSum.toFixed(1) : '5.2'}
+            </span>
+            ).
+          </p>
+        </div>
+
+        {/* Phase-by-Phase Table (R0, Early R1–R5, Mid R6–R15, Late R16+) */}
+        <div className="overflow-hidden rounded-xl border border-hairline bg-surface-subtle/30">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-subtle px-4 py-2.5">
+            <h3 className="text-[13px] font-bold text-ink-primary">
+              Phase-by-Phase Breakdown · {mode.toUpperCase()} (
+              {execSplit === 'primary_2023_2025' ? 'Primary 2023–2025' : '2026 Stress Test'})
+            </h3>
+            <span className="text-[11px] font-medium text-ink-tertiary">
+              Best model per phase bolded
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-[12px] tabular-nums">
+              <thead>
+                <tr className="border-b border-hairline bg-surface-subtle/60 text-[10px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
+                  <th className="px-3.5 py-2">Season Phase</th>
+                  <th className="px-2.5 py-2">Model</th>
+                  <th className="px-2 py-2 text-right">Title Brier</th>
+                  <th className="px-2 py-2 text-right">Title LogLoss</th>
+                  <th className="px-2 py-2 text-right">Pos Sum Err</th>
+                  <th className="px-2 py-2 text-right">Pos MAE</th>
+                  <th className="px-3.5 py-2 text-right">Pts MAE</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline/60 whitespace-nowrap">
+                {PHASE_SPECS.flatMap((phase) => {
+                  const phaseRows = [...(activePhaseBreakdown[phase.key] ?? [])].sort(
+                    (a, b) => CURVE_MODELS.indexOf(a.model) - CURVE_MODELS.indexOf(b.model)
+                  );
+                  if (!phaseRows.length) return [];
+                  const bestBrier = Math.min(...phaseRows.map((r) => r.brierChampion));
+                  const bestLogLoss = Math.min(...phaseRows.map((r) => r.loglossChampion));
+                  const bestPosSum = Math.min(...phaseRows.map((r) => r.posErrorSum));
+                  const bestPosMae = Math.min(...phaseRows.map((r) => r.posMae));
+                  const bestPtsMae = Math.min(...phaseRows.map((r) => r.pointsMae));
+
+                  return phaseRows.map((r, rIdx) => {
+                    const meta = CURVE_MODEL_META[r.model];
+                    return (
+                      <tr
+                        key={`${phase.key}-${r.model}`}
+                        className={`${
+                          rIdx === 0 && phase.key !== 'r0' ? 'border-t-2 border-hairline' : ''
+                        } hover:bg-surface/70`}
+                      >
+                        {rIdx === 0 && (
+                          <td
+                            rowSpan={phaseRows.length}
+                            className="bg-surface-subtle/40 px-3.5 py-2 align-top font-bold text-ink-primary"
+                          >
+                            <div>{phase.label}</div>
+                            <div className="text-[10.5px] font-medium text-ink-tertiary">
+                              {phase.sublabel} · n={r.nCheckpoints ?? '—'}
+                            </div>
+                          </td>
+                        )}
+                        <td className="px-2.5 py-2 font-semibold text-ink-primary">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span
+                              className="h-2 w-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: meta?.color ?? '#86868B' }}
+                              aria-hidden="true"
+                            />
+                            <span>{meta?.shortLabel ?? r.label}</span>
+                          </span>
+                        </td>
+                        <td
+                          className={`px-2 py-2 text-right ${
+                            Math.abs(r.brierChampion - bestBrier) < 1e-6
+                              ? 'font-bold text-ink-primary'
+                              : 'text-ink-secondary'
+                          }`}
+                        >
+                          {r.brierChampion.toFixed(4)}
+                        </td>
+                        <td
+                          className={`px-2 py-2 text-right ${
+                            Math.abs(r.loglossChampion - bestLogLoss) < 1e-6
+                              ? 'font-bold text-ink-primary'
+                              : 'text-ink-secondary'
+                          }`}
+                        >
+                          {r.loglossChampion.toFixed(4)}
+                        </td>
+                        <td
+                          className={`px-2 py-2 text-right ${
+                            Math.abs(r.posErrorSum - bestPosSum) < 1e-6
+                              ? 'font-bold text-regime-fast'
+                              : 'text-ink-secondary'
+                          }`}
+                        >
+                          {r.posErrorSum.toFixed(1)}
+                        </td>
+                        <td
+                          className={`px-2 py-2 text-right ${
+                            Math.abs(r.posMae - bestPosMae) < 1e-6
+                              ? 'font-bold text-regime-fast'
+                              : 'text-ink-secondary'
+                          }`}
+                        >
+                          {r.posMae.toFixed(2)}
+                        </td>
+                        <td
+                          className={`px-3.5 py-2 text-right ${
+                            Math.abs(r.pointsMae - bestPtsMae) < 1e-6
+                              ? 'font-bold text-ink-primary'
+                              : 'text-ink-secondary'
+                          }`}
+                        >
+                          {r.pointsMae.toFixed(1)}
+                        </td>
+                      </tr>
+                    );
+                  });
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Explicit Pre-Season Friends' League (R0) Callout */}
+        <div className="rounded-xl border border-hairline bg-surface-subtle/50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold tracking-wider text-accent uppercase">
+                Pre-Season Friends&apos; League (R0) Callout ·{' '}
+                {execSplit === 'primary_2023_2025' ? '2023–2025 Mean' : '2026 Reg-Break'}
+              </p>
+              <p className="mt-0.5 text-[12px] text-ink-secondary">
+                Round-0 full-grid prediction error (<span className="font-semibold text-ink-primary">Σ |Δrank|</span>{' '}
+                = 0 is a perfect pre-season bracket; lower Pos Sum Err &amp; Pos MAE win).
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 tabular-nums">
+            {(
+              [
+                ['Drivers’ Championship (WDC R0)', r0CalloutRows.wdc],
+                ['Constructors’ Championship (WCC R0)', r0CalloutRows.wcc],
+              ] as const
+            ).map(([heading, rows]) => {
+              const bestSum = Math.min(...rows.map((r) => r.posErrorSum));
+              return (
+                <div
+                  key={heading}
+                  className="rounded-lg border border-hairline bg-surface p-3"
+                >
+                  <h4 className="text-[12px] font-bold text-ink-primary">{heading}</h4>
+                  <div className="mt-2 space-y-1.5 text-[12px]">
+                    {rows.map((r) => {
+                      const meta = CURVE_MODEL_META[r.model];
+                      const isBest = Math.abs(r.posErrorSum - bestSum) < 1e-6;
+                      return (
+                        <div
+                          key={r.model}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ backgroundColor: meta?.color ?? '#86868B' }}
+                            />
+                            <span>{meta?.shortLabel ?? r.label}</span>
+                          </span>
+                          <span
+                            className={
+                              isBest ? 'font-bold text-regime-fast' : 'text-ink-primary'
+                            }
+                          >
+                            Σ |Δ| {r.posErrorSum.toFixed(1)} · MAE {r.posMae.toFixed(2)} pos
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

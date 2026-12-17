@@ -482,11 +482,14 @@ function computeDriverWaterfall(
 }
 
 export function RacePredictorPage() {
-  // Sort newest year first, then cleanly by eventName; also pre-group by year for the dropdown
+  // Sort newest season and highest round first so the latest Grand Prix opens by default
   const sortedWeekends = useMemo(
     () =>
       [...f1Data.weekends].sort(
-        (a, b) => b.year - a.year || a.eventName.localeCompare(b.eventName)
+        (a, b) =>
+          b.year - a.year ||
+          (b.roundNum ?? b.calendarRound ?? 0) - (a.roundNum ?? a.calendarRound ?? 0) ||
+          a.eventName.localeCompare(b.eventName)
       ),
     []
   );
@@ -501,14 +504,13 @@ export function RacePredictorPage() {
     return Array.from(groups.entries()).sort((a, b) => b[0] - a[0]);
   }, [sortedWeekends]);
 
-  const [selectedWeekendId, setSelectedWeekendId] = useState<string>(() => {
-    const monaco23 = sortedWeekends.find((w) => w.id === '2023-monaco');
-    return monaco23 ? monaco23.id : sortedWeekends[0].id;
-  });
+  const [selectedWeekendId, setSelectedWeekendId] = useState<string>(() => sortedWeekends[0].id);
   const [targetMode, setTargetMode] = useState<TargetMode>('quali');
   const [modelKey, setModelKey] = useState<ModelKey>('pooled_hierarchical_elasticnet');
   const [sandboxEnabled, setSandboxEnabled] = useState<boolean>(false);
-  const [weights, setWeights] = useState<SandboxWeights>(PRESET_PROFILES.monaco.weights);
+  const [weights, setWeights] = useState<SandboxWeights>(
+    () => PRESET_PROFILES[sortedWeekends[0]?.circuitKey]?.weights ?? PRESET_PROFILES.balanced.weights
+  );
   const [compareDrivers, setCompareDrivers] = useState<[string, string]>(['', '']);
   const [evidenceTab, setEvidenceTab] = useState<'waterfall' | 'h2h'>('waterfall');
 
@@ -812,7 +814,8 @@ export function RacePredictorPage() {
                   <optgroup key={yr} label={`${yr} Season (${list.length} GPs)`}>
                     {list.map((w) => (
                       <option key={w.id} value={w.id}>
-                        {w.year} {w.eventName} {w.weekendFormat === 'sprint' ? '(Sprint)' : ''}
+                        {w.year} R{w.roundNum ?? w.calendarRound ?? ''} · {w.eventName}{' '}
+                        {w.weekendFormat === 'sprint' ? '(Sprint)' : ''}
                       </option>
                     ))}
                   </optgroup>
@@ -960,7 +963,7 @@ export function RacePredictorPage() {
 
         <div className="rounded-2xl border border-hairline bg-surface p-4">
           <div className="flex items-center justify-between text-[12px] font-medium text-ink-secondary">
-            <span>Top-3 Podium Hits</span>
+            <span>{targetMode === 'quali' ? 'Top-3 Grid Hits' : 'Top-3 Podium Hits'}</span>
             <Sparkles size={15} className="text-accent" aria-hidden="true" />
           </div>
           <div className="mt-2 flex items-baseline gap-2 tabular-nums">
@@ -974,7 +977,9 @@ export function RacePredictorPage() {
             )}
           </div>
           <p className="mt-1 text-[12px] text-ink-tertiary">
-            Projected top-3 drivers finishing in actual top 3
+            {targetMode === 'quali'
+              ? 'Projected top-3 qualifiers finishing in actual top 3'
+              : 'Projected top-3 drivers finishing in actual top 3'}
           </p>
         </div>
       </section>
@@ -1014,46 +1019,58 @@ export function RacePredictorPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[12px]">
+              <table className="w-full border-collapse text-left text-[11.5px]">
                 <thead>
                   <tr className="border-b border-hairline bg-surface-subtle/60 text-[10px] font-semibold tracking-[0.02em] whitespace-nowrap text-ink-tertiary uppercase">
-                    <th className="px-2 py-2.5">Pred</th>
-                    <th className="px-1.5 py-2.5">Driver</th>
+                    <th className="px-1.5 py-2.5">Pred</th>
+                    <th className="px-1 py-2.5">Driver</th>
                     {targetMode === 'race_post_quali' && (
-                      <th className="px-1.5 py-2.5 text-right">Grid</th>
+                      <th className="px-1 py-2.5 text-right">Grid</th>
                     )}
-                    <th className="px-1.5 py-2.5 text-right">Actual</th>
+                    <th className="px-1 py-2.5 text-right">Actual</th>
                     <th
                       className="px-1 py-2.5 text-right"
-                      title="Calibrated Attrition probability of finishing P1"
+                      title={
+                        targetMode === 'quali'
+                          ? 'Calibrated Attrition probability of taking Pole (P1)'
+                          : 'Calibrated Attrition probability of finishing P1'
+                      }
                     >
-                      Win %
+                      {targetMode === 'quali' ? 'Pole %' : 'Win %'}
                     </th>
                     <th
                       className="px-1 py-2.5 text-right"
-                      title="Calibrated Attrition probability of finishing Top 3"
+                      title={
+                        targetMode === 'quali'
+                          ? 'Calibrated Attrition probability of reaching Q3 (Top 10)'
+                          : 'Calibrated Attrition probability of finishing Top 3'
+                      }
                     >
-                      Podium %
+                      {targetMode === 'quali' ? 'Q3 %' : 'Podium %'}
                     </th>
                     <th
                       className="px-1 py-2.5 text-right"
-                      title="Calibrated Attrition probability of finishing Top 10"
+                      title={
+                        targetMode === 'quali'
+                          ? 'Calibrated Attrition probability of reaching Q2 (Top 15)'
+                          : 'Calibrated Attrition probability of finishing Top 10'
+                      }
                     >
-                      Pts %
+                      {targetMode === 'quali' ? 'Q2 %' : 'Pts %'}
                     </th>
                     <th
                       className="px-1 py-2.5 text-right"
-                      title="Calibrated P10–P90 finishing rank band"
+                      title="68% HDI (≈ ±1σ) rank interval · Hover row cells for IQR (P25–P75)"
                     >
-                      P10–P90
+                      68% HDI
                     </th>
-                    <th className="px-1.5 py-2.5 text-right">
+                    <th className="px-1 py-2.5 text-right">
                       {targetMode === 'quali' ? 'FP Q Δ' : 'Long-Run Δ'}
                     </th>
                     <th className="px-1 py-2.5 text-right text-regime-slow">Slow Δ</th>
                     <th className="px-1 py-2.5 text-right text-regime-medium">Med Δ</th>
                     <th className="px-1 py-2.5 text-right text-regime-fast">Fast Δ</th>
-                    <th className="px-2 py-2.5 text-right">Top Spd Δ</th>
+                    <th className="px-1.5 py-2.5 text-right">Top Spd Δ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-hairline/60 whitespace-nowrap tabular-nums">
@@ -1079,12 +1096,10 @@ export function RacePredictorPage() {
                         : targetMode === 'race_post_quali'
                           ? row.racePostQualiProbs
                           : row.raceProbs;
-                    const fmtWinProb = (p: number) =>
+                    const fmtFineProb = (p: number) =>
                       p <= 0 ? '0%' : p < 0.001 ? '<0.1%' : `${(p * 100).toFixed(1)}%`;
-                    const fmtPodiumProb = (p: number) =>
-                      p <= 0 ? '0%' : p < 0.001 ? '<0.1%' : `${(p * 100).toFixed(1)}%`;
-                    const fmtPtsProb = (p: number) =>
-                      p <= 0 ? '0%' : `${Math.round(p * 100)}%`;
+                    const fmtWholeProb = (p: number) =>
+                      p <= 0 ? '0%' : p < 0.01 ? '<1%' : `${Math.round(p * 100)}%`;
 
                     return (
                       <tr
@@ -1094,8 +1109,8 @@ export function RacePredictorPage() {
                           isPinned ? 'bg-accent/6' : ''
                         }`}
                       >
-                        <td className="px-2 py-2 font-bold text-ink-primary">P{row.predPos}</td>
-                        <td className="px-1.5 py-2" title={row.team}>
+                        <td className="px-1.5 py-2 font-bold text-ink-primary">P{row.predPos}</td>
+                        <td className="px-1 py-2" title={row.team}>
                           <div className="flex items-center gap-1.5">
                             <span
                               className="h-3.5 w-1 shrink-0 rounded-full"
@@ -1104,19 +1119,19 @@ export function RacePredictorPage() {
                             />
                             <span className="font-bold text-ink-primary">{row.driver}</span>
                             {row.driver === drvA && (
-                              <span className="rounded bg-accent-fill px-1.5 py-0.2 text-[10px] font-bold text-white">
+                              <span className="rounded bg-accent-fill px-1 py-0.2 text-[9.5px] font-bold text-white">
                                 A
                               </span>
                             )}
                             {row.driver === drvB && (
-                              <span className="rounded bg-[#B45309] px-1.5 py-0.2 text-[10px] font-bold text-white">
+                              <span className="rounded bg-[#B45309] px-1 py-0.2 text-[9.5px] font-bold text-white">
                                 B
                               </span>
                             )}
                           </div>
                         </td>
                         {targetMode === 'race_post_quali' && (
-                          <td className="px-1.5 py-2 text-right text-ink-secondary">
+                          <td className="px-1 py-2 text-right text-ink-secondary">
                             {officialGrid !== null ? (
                               <span className="inline-flex items-center gap-1">
                                 <span className="font-medium text-ink-primary">
@@ -1152,7 +1167,7 @@ export function RacePredictorPage() {
                             )}
                           </td>
                         )}
-                        <td className="px-1.5 py-2 text-right">
+                        <td className="px-1 py-2 text-right">
                           {row.actualPos !== null ? (
                             <span className="inline-flex items-center gap-1">
                               <span className="font-semibold text-ink-primary">
@@ -1195,22 +1210,41 @@ export function RacePredictorPage() {
                           )}
                         </td>
                         <td className="px-1 py-2 text-right font-medium text-ink-primary">
-                          {probs ? fmtWinProb(probs.pWin) : <span className="text-ink-tertiary">—</span>}
+                          {probs ? fmtFineProb(probs.pWin) : <span className="text-ink-tertiary">—</span>}
                         </td>
                         <td className="px-1 py-2 text-right text-ink-secondary">
-                          {probs ? fmtPodiumProb(probs.pTop3) : <span className="text-ink-tertiary">—</span>}
-                        </td>
-                        <td className="px-1 py-2 text-right text-ink-secondary">
-                          {probs ? fmtPtsProb(probs.pTop10) : <span className="text-ink-tertiary">—</span>}
-                        </td>
-                        <td className="px-1 py-2 text-right text-[11px] text-ink-secondary">
                           {probs ? (
-                            `P${Math.round(probs.rankP10)}–${Math.round(probs.rankP90)}`
+                            targetMode === 'quali' ? (
+                              fmtWholeProb(probs.pTop10)
+                            ) : (
+                              fmtFineProb(probs.pTop3)
+                            )
                           ) : (
                             <span className="text-ink-tertiary">—</span>
                           )}
                         </td>
-                        <td className="px-1.5 py-2 text-right font-medium text-ink-primary">
+                        <td className="px-1 py-2 text-right text-ink-secondary">
+                          {probs ? (
+                            fmtWholeProb(targetMode === 'quali' ? probs.pTop15 : probs.pTop10)
+                          ) : (
+                            <span className="text-ink-tertiary">—</span>
+                          )}
+                        </td>
+                        <td
+                          className="px-1 py-2 text-right text-[11px] text-ink-secondary"
+                          title={
+                            probs
+                              ? `68% HDI ≈ ±1σ: P${Math.round(probs.rankHdiLow)}–P${Math.round(probs.rankHdiHigh)} · IQR (P25–P75): P${Math.round(probs.rankP25)}–P${Math.round(probs.rankP75)} · P50: P${Math.round(probs.rankP50)}`
+                              : undefined
+                          }
+                        >
+                          {probs ? (
+                            `P${Math.round(probs.rankHdiLow)}–${Math.round(probs.rankHdiHigh)}`
+                          ) : (
+                            <span className="text-ink-tertiary">—</span>
+                          )}
+                        </td>
+                        <td className="px-1 py-2 text-right font-medium text-ink-primary">
                           {fmtDeltaSeconds(
                             targetMode === 'quali'
                               ? row.qualiPaceDelta
@@ -1226,7 +1260,7 @@ export function RacePredictorPage() {
                         <td className="px-1 py-2 text-right text-ink-secondary">
                           {fmtDeltaSpeed(row.fastCornerDelta)}
                         </td>
-                        <td className="px-2 py-2 text-right text-ink-secondary">
+                        <td className="px-1.5 py-2 text-right text-ink-secondary">
                           {fmtDeltaSpeed(row.topSpeedDelta ?? row.speedTrapDelta)}
                         </td>
                       </tr>
@@ -1307,7 +1341,7 @@ export function RacePredictorPage() {
                       title={
                         TELEMETRY_THEATRE_TRACKS.has(weekend.circuitKey)
                           ? `Open ${circuit?.shortName ?? weekend.circuitKey} replay in Telemetry Theatre`
-                          : 'Open Telemetry Theatre (5 core replay circuits available)'
+                          : 'Open Telemetry Theatre (26 circuits available)'
                       }
                       className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface-subtle px-2.5 py-1 font-semibold text-accent hover:border-accent"
                     >

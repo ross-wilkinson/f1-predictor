@@ -210,13 +210,13 @@ export function CircuitLabPage() {
           ) : (
             <Link
               to="/telemetry"
-              title="Audio-telemetry replay laps are available for Bahrain, Monaco, Monza, Austria & Silverstone"
+              title="Audio-telemetry replay laps are available across 26 circuits (2022–2026)"
               className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-hairline bg-surface-subtle px-4 py-2 text-[13px] font-semibold text-ink-secondary transition-colors hover:border-accent hover:text-accent"
             >
               <Activity size={14} aria-hidden="true" />
               Open Telemetry Theatre
               <span className="hidden text-[11px] font-normal text-ink-tertiary md:inline">
-                (5 core tracks)
+                (26 circuits)
               </span>
               <span aria-hidden="true">→</span>
             </Link>
