@@ -710,15 +710,18 @@ def _cache_quali_top3(
     circuit_key: str,
     meeting_sessions: pd.DataFrame,
     stats: dict[str, int],
+    *,
+    top_n: int = 3,
 ) -> None:
-    """Cache pole/P2/P3 Qualifying car_data + location laps into data/openf1_cache/quali_laps/."""
+    """Cache top-N Qualifying car_data + location laps into data/openf1_cache/quali_laps/."""
+    top_n = max(1, int(top_n))
     q_hits = meeting_sessions[meeting_sessions["session_name"] == "Qualifying"]
     if len(q_hits) == 0:
         return
     q_sk = int(q_hits.iloc[-1]["session_key"])
 
     existing_quali = list(QUALI_LAPS_DIR.glob(f"sk{q_sk}_drv*.json"))
-    if len(existing_quali) >= 3:
+    if len(existing_quali) >= top_n:
         stats["quali_cache_hits"] += len(existing_quali)
         return
 
@@ -749,32 +752,39 @@ def _cache_quali_top3(
     if len(laps) == 0:
         return
 
-    top3_rows = sorted(
+    ordered_rows = sorted(
         [
             r
             for r in (q_res or [])
-            if _safe_pos(r.get("position")) in (1, 2, 3)
+            if _safe_pos(r.get("position")) is not None
+            and (_safe_pos(r.get("position")) or 0) >= 1
             and _safe_pos(r.get("driver_number")) is not None
         ],
         key=lambda r: _safe_pos(r.get("position")) or 999,
     )
-    if not top3_rows:
-        best_by_drv = (
-            laps.sort_values("lap_duration")
-            .groupby("driver_number", as_index=False)
-            .first()
-            .sort_values("lap_duration")
-            .head(3)
-        )
-        top3_rows = [
-            {"position": i + 1, "driver_number": int(row["driver_number"])}
-            for i, (_, row) in enumerate(best_by_drv.iterrows())
-        ]
-    if not top3_rows:
+    seen_dns = {_safe_pos(r.get("driver_number")) for r in ordered_rows}
+    best_by_drv = (
+        laps.sort_values("lap_duration")
+        .groupby("driver_number", as_index=False)
+        .first()
+        .sort_values("lap_duration")
+    )
+    next_pos = (max((_safe_pos(r.get("position")) or 0 for r in ordered_rows), default=0)) + 1
+    for _, row in best_by_drv.iterrows():
+        dn_fb = int(row["driver_number"])
+        if dn_fb in seen_dns:
+            continue
+        ordered_rows.append({"position": next_pos, "driver_number": dn_fb})
+        seen_dns.add(dn_fb)
+        next_pos += 1
+    if not ordered_rows:
         return
 
     fmt = "%Y-%m-%dT%H:%M:%S.%fZ"
-    for r in top3_rows:
+    kept_count = 0
+    for r in ordered_rows:
+        if kept_count >= top_n:
+            break
         dn = _safe_pos(r.get("driver_number"))
         pos = _safe_pos(r.get("position"))
         if dn is None or pos is None:
@@ -783,49 +793,65 @@ def _cache_quali_top3(
         cache_path = QUALI_LAPS_DIR / f"sk{q_sk}_drv{dn}.json"
         if cache_path.exists():
             stats["quali_cache_hits"] += 1
+            kept_count += 1
             continue
 
         dlaps = laps[laps["driver_number"] == dn].sort_values("lap_duration")
         if len(dlaps) == 0:
             continue
-        best = dlaps.iloc[0]
-        dur = float(best["lap_duration"])
-        t0 = pd.to_datetime(best["date_start"], utc=True, errors="coerce")
-        if pd.isna(t0):
-            continue
-        t1 = t0 + pd.Timedelta(seconds=dur)
-        q = (
-            f"session_key={q_sk}&driver_number={dn}"
-            f"&date>={(t0 - pd.Timedelta(seconds=0.5)).strftime(fmt)}"
-            f"&date<={(t1 + pd.Timedelta(seconds=0.5)).strftime(fmt)}"
-        )
-        try:
-            cd_rows = _polite_get_raw(client, "car_data", q, max_retries=10)
-            stats["api_calls"] += 1
-            loc_rows = _polite_get_raw(client, "location", q, max_retries=10)
-            stats["api_calls"] += 1
-        except OpenF1Error as exc:
-            logger.warning("Quali fetch failed for %d %s P%d %s: %s", year, circuit_key, pos, code, exc)
-            continue
-        if len(cd_rows) < 40:
-            logger.warning("Empty Quali telemetry for %d %s P%d %s", year, circuit_key, pos, code)
-            continue
+        cached_this_drv = False
+        for _, best in dlaps.head(2).iterrows():
+            dur = float(best["lap_duration"])
+            t0 = pd.to_datetime(best["date_start"], utc=True, errors="coerce")
+            if pd.isna(t0):
+                continue
+            t1 = t0 + pd.Timedelta(seconds=dur)
+            q = (
+                f"session_key={q_sk}&driver_number={dn}"
+                f"&date>={(t0 - pd.Timedelta(seconds=0.5)).strftime(fmt)}"
+                f"&date<={(t1 + pd.Timedelta(seconds=0.5)).strftime(fmt)}"
+            )
+            try:
+                cd_rows = _polite_get_raw(client, "car_data", q, max_retries=10)
+                stats["api_calls"] += 1
+                loc_rows = _polite_get_raw(client, "location", q, max_retries=10)
+                stats["api_calls"] += 1
+            except OpenF1Error as exc:
+                logger.warning("Quali fetch failed for %d %s P%d %s: %s", year, circuit_key, pos, code, exc)
+                break
+            if len(cd_rows) < 40 or len(loc_rows or []) < 40:
+                logger.warning(
+                    "Incomplete Quali telemetry for %d %s P%d %s (lap %s: cd=%d, loc=%d)",
+                    year,
+                    circuit_key,
+                    pos,
+                    code,
+                    best.get("lap_number"),
+                    len(cd_rows),
+                    len(loc_rows or []),
+                )
+                continue
 
-        payload = {
-            "year": year,
-            "circuit_key": circuit_key,
-            "session_key": q_sk,
-            "quali_position": pos,
-            "driver_number": dn,
-            "driver": code,
-            "lap_number": int(best["lap_number"]) if pd.notna(best.get("lap_number")) else -1,
-            "lap_duration": dur,
-            "date_start": str(best["date_start"]),
-            "car_data": cd_rows,
-            "location": loc_rows or [],
-        }
-        _atomic_write_json(cache_path, payload)
-        stats["quali_cached"] += 1
+            payload = {
+                "year": year,
+                "circuit_key": circuit_key,
+                "session_key": q_sk,
+                "quali_position": pos,
+                "driver_number": dn,
+                "driver": code,
+                "lap_number": int(best["lap_number"]) if pd.notna(best.get("lap_number")) else -1,
+                "lap_duration": dur,
+                "date_start": str(best["date_start"]),
+                "car_data": cd_rows,
+                "location": loc_rows or [],
+            }
+            _atomic_write_json(cache_path, payload)
+            stats["quali_cached"] += 1
+            kept_count += 1
+            cached_this_drv = True
+            break
+        if not cached_this_drv:
+            logger.warning("No usable Quali telemetry found for %d %s P%d %s", year, circuit_key, pos, code)
 
 
 def process_weekend(
@@ -959,6 +985,7 @@ def run_pipeline(
     circuit_filter: str | None = None,
     also_cache_quali_top3: bool = False,
     quali_only: bool = False,
+    quali_top_n: int = 3,
     min_interval: float = 0.55,
     out_path: Path = DEFAULT_OUT_PARQUET,
 ) -> pd.DataFrame:
@@ -1001,12 +1028,13 @@ def run_pipeline(
     stats: dict[str, int] = {"api_calls": 0, "cache_hits": 0, "quali_cache_hits": 0, "quali_cached": 0}
     total_wk = len(target_pairs)
     logger.info(
-        "Starting OpenF1 %s across %d weekend(s) (years=%s, circuit=%s, quali_top3=%s)",
-        "quali-only top-3 backfill" if quali_only else "corner-speed extraction",
+        "Starting OpenF1 %s across %d weekend(s) (years=%s, circuit=%s, quali_enabled=%s, quali_top_n=%d)",
+        f"quali-only top-{quali_top_n} backfill" if quali_only else "corner-speed extraction",
         total_wk,
         years,
         circuit_filter or "ALL",
         also_cache_quali_top3 or quali_only,
+        quali_top_n,
     )
 
     for idx, (yr, ckey, target_drivers) in enumerate(target_pairs, start=1):
@@ -1027,7 +1055,7 @@ def run_pipeline(
         wk_df = pd.DataFrame() if quali_only else process_weekend(client, yr, ckey, c_sub, target_drivers, geom, stats)
 
         if also_cache_quali_top3 or quali_only:
-            _cache_quali_top3(client, yr, ckey, c_sub, stats)
+            _cache_quali_top3(client, yr, ckey, c_sub, stats, top_n=quali_top_n)
 
         if not quali_only and len(wk_df) > 0:
             if len(existing_df) > 0:
@@ -1078,7 +1106,13 @@ def main() -> None:
     parser.add_argument(
         "--quali-only",
         action="store_true",
-        help="Skip corner-speed extraction and only backfill top-3 Qualifying laps into data/openf1_cache/quali_laps/",
+        help="Skip corner-speed extraction and only backfill top-N Qualifying laps into data/openf1_cache/quali_laps/",
+    )
+    parser.add_argument(
+        "--quali-top-n",
+        type=int,
+        default=3,
+        help="Number of top Qualifying drivers per weekend to cache (default: 3)",
     )
     parser.add_argument("--min-interval", type=float, default=0.55, help="Minimum seconds between OpenF1 HTTP requests")
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT_PARQUET, help="Output parquet checkpoint path")
@@ -1089,6 +1123,7 @@ def main() -> None:
         circuit_filter=args.circuit,
         also_cache_quali_top3=args.also_cache_quali_top3,
         quali_only=args.quali_only,
+        quali_top_n=args.quali_top_n,
         min_interval=args.min_interval,
         out_path=args.out,
     )

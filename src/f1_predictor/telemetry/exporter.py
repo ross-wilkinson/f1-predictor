@@ -1477,21 +1477,14 @@ def export_telemetry_library(
     seen_ids: set[str] = set()
     track_corner_cache: dict[str, tuple[pd.DataFrame, float]] = {}
 
-    # 1. Local Cached 2022 FastF1 Sessions (instant, zero auth/network)
+    # 1. Local Cached 2022 FastF1 Sessions (uniform Top-10 Qualifying P1-P10 across all 5 circuits)
     fastf1_plan: list[tuple[int, str, str, int, bool]] = [
         # (year, track_key, session_code, top_n_drivers, include_multi_compound)
-        (2022, "Bahrain", "Q", 8, True),
-        (2022, "Bahrain", "FP1", 4, True),
-        (2022, "Bahrain", "FP2", 5, True),
-        (2022, "Bahrain", "FP3", 4, True),
-        (2022, "Monaco", "FP2", 4, True),
-        (2022, "Monaco", "FP3", 5, True),
-        (2022, "Silverstone", "FP2", 4, True),
-        (2022, "Silverstone", "FP3", 5, True),
-        (2022, "Austria", "FP1", 4, True),
-        (2022, "Austria", "S", 5, True),
-        (2022, "Monza", "FP2", 4, True),
-        (2022, "Monza", "FP3", 5, True),
+        (2022, "Bahrain", "Q", 10, False),
+        (2022, "Monaco", "Q", 10, False),
+        (2022, "Austria", "Q", 10, False),
+        (2022, "Silverstone", "Q", 10, False),
+        (2022, "Monza", "Q", 10, False),
     ]
 
     for year, track_key, sess_code, top_n, multi_comp in fastf1_plan:
@@ -1511,7 +1504,24 @@ def export_telemetry_library(
             continue
         valid["LapSec"] = pd.to_timedelta(valid["LapTime"]).dt.total_seconds()
         best_per_drv = valid.sort_values("LapSec").groupby("Driver", as_index=False).first().sort_values("LapSec")
-        top_drivers = list(best_per_drv["Driver"].head(top_n))
+        valid_drivers = set(best_per_drv["Driver"].astype(str))
+        top_drivers: list[str] = []
+        if sess_code == "Q" and getattr(sess, "results", None) is not None and len(sess.results) > 0:
+            res_df = sess.results.copy()
+            if "Position" in res_df.columns and "Abbreviation" in res_df.columns:
+                res_df["PosNum"] = pd.to_numeric(res_df["Position"], errors="coerce")
+                res_df = res_df.dropna(subset=["PosNum", "Abbreviation"]).sort_values("PosNum")
+                for drv_abbr in res_df["Abbreviation"].astype(str):
+                    if drv_abbr in valid_drivers and drv_abbr not in top_drivers:
+                        top_drivers.append(drv_abbr)
+                        if len(top_drivers) >= top_n:
+                            break
+        if len(top_drivers) < top_n:
+            for drv_abbr in best_per_drv["Driver"].astype(str):
+                if drv_abbr not in top_drivers:
+                    top_drivers.append(drv_abbr)
+                    if len(top_drivers) >= top_n:
+                        break
 
         for drv in top_drivers:
             drv_laps = valid[valid["Driver"] == drv].sort_values("LapSec")
@@ -1555,12 +1565,12 @@ def export_telemetry_library(
     if include_openf1:
         client = OpenF1Client(min_interval=0.55)
         openf1_plan: list[tuple[int, str, str, int]] = [
-            (2023, "Bahrain", "Q", 5),
-            (2023, "Monaco", "Q", 4),
-            (2023, "Silverstone", "Q", 4),
-            (2023, "Austria", "Q", 4),
-            (2023, "Monza", "Q", 4),
-            (2024, "Bahrain", "Q", 5),
+            (2023, "Bahrain", "Q", 10),
+            (2023, "Monaco", "Q", 10),
+            (2023, "Silverstone", "Q", 10),
+            (2023, "Austria", "Q", 10),
+            (2023, "Monza", "Q", 10),
+            (2024, "Bahrain", "Q", 10),
         ]
         for year, track_key, sess_code, top_n in openf1_plan:
             if track_key not in track_corner_cache:

@@ -358,15 +358,26 @@ def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
         try:
             idx_old = json.loads(index_path.read_text(encoding="utf-8"))
             existing_laps = [
-                entry for entry in (idx_old.get("laps") or [])
-                if int(entry.get("year", 0)) < 2025
+                entry
+                for entry in (idx_old.get("laps") or [])
+                if int(entry.get("year", 0)) == 2022 and str(entry.get("session", "")) == "Q"
             ]
         except Exception:
             existing_laps = []
 
-    manifest_by_id: dict[str, dict[str, Any]] = {
-        str(entry["lapId"]): entry for entry in existing_laps if entry.get("lapId")
-    }
+    manifest_by_id: dict[str, dict[str, Any]] = {}
+    seen_2022_yt: dict[tuple[int, str], set[str]] = {}
+    for entry in sorted(existing_laps, key=lambda x: float(x.get("lapDurationSec") or 999.0)):
+        lid = str(entry.get("lapId") or "")
+        if not lid or not (out_root / str(entry.get("path") or "")).exists():
+            continue
+        yt = (int(entry["year"]), str(entry["track"]))
+        drv = str(entry.get("driver") or "")
+        drv_set = seen_2022_yt.setdefault(yt, set())
+        if drv in drv_set or len(drv_set) >= 10:
+            continue
+        drv_set.add(drv)
+        manifest_by_id[lid] = entry
 
     quali_dir = PATHS.root / "data" / "openf1_cache" / "quali_laps"
     if quali_dir.exists():
@@ -375,6 +386,7 @@ def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
         corner_cache: dict[str, tuple[pd.DataFrame, float]] = {}
         session_cache: dict[int, tuple[pd.DataFrame, pd.DataFrame, dict[tuple[int, int], str]]] = {}
 
+        grouped_quali: dict[tuple[int, str], list[dict[str, Any]]] = {}
         for qpath in sorted(quali_dir.glob("sk*_drv*.json")):
             try:
                 raw_lap = json.loads(qpath.read_text(encoding="utf-8"))
@@ -387,87 +399,114 @@ def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
                 continue
             if len(raw_lap.get("car_data") or []) < 40 or len(raw_lap.get("location") or []) < 40:
                 continue
-
             ckey = str(raw_lap.get("circuit_key") or "")
-            cmeta = _TELEMETRY_CIRCUIT_META.get(ckey)
-            if cmeta is None:
-                short = ckey.replace("_", " ").title()
-                cmeta = {
-                    "track": short,
-                    "event_name": f"{short} Grand Prix",
-                    "circuit_full": f"{short} Circuit",
-                    "length_km": 5.0,
-                    "drs_zones": 2,
-                }
+            grouped_quali.setdefault((yr, ckey), []).append(raw_lap)
 
-            corners_res = _load_circuit_corners_for_telemetry(ckey, loader, corner_cache)
-            if corners_res is None:
-                continue
-            corners_df, track_len = corners_res
-
-            sk = int(raw_lap["session_key"])
-            if sk not in session_cache:
-                laps_cpath = client._cache_path("laps", {"session_key": sk}, None)
-                drv_cpath = client._cache_path("drivers", {"session_key": sk}, None)
-                if not laps_cpath.exists() or not drv_cpath.exists():
+        for (yr, ckey), raw_group in sorted(grouped_quali.items()):
+            raw_group_sorted = sorted(
+                raw_group,
+                key=lambda r: (
+                    int(r["quali_position"]) if r.get("quali_position") is not None else 999,
+                    float(r["lap_duration"]) if r.get("lap_duration") is not None else 999.0,
+                ),
+            )
+            seen_drvs: set[str] = set()
+            selected_group: list[dict[str, Any]] = []
+            for raw_lap in raw_group_sorted:
+                drv_key = str(raw_lap.get("driver") or raw_lap.get("driver_number") or "")
+                if drv_key in seen_drvs:
                     continue
-                laps_df = client.get_laps(sk)
-                drivers_df = client.get_drivers(sk)
-                stint_lookup: dict[tuple[int, int], str] = {}
-                stint_cpath = client._cache_path("stints", {"session_key": sk}, None)
-                if stint_cpath.exists():
-                    try:
-                        stints_df = client.get_stints(sk)
-                        for _, srow in stints_df.iterrows():
-                            dn = srow.get("driver_number")
-                            ls = srow.get("lap_start")
-                            le = srow.get("lap_end")
-                            cp = str(srow.get("compound", "SOFT")).upper()
-                            if pd.notna(dn) and pd.notna(ls) and pd.notna(le):
-                                for li in range(int(ls), int(le) + 1):
-                                    stint_lookup[(int(dn), li)] = cp
-                    except Exception:
-                        pass
-                session_cache[sk] = (laps_df, drivers_df, stint_lookup)
+                seen_drvs.add(drv_key)
+                selected_group.append(raw_lap)
+                if len(selected_group) >= 10:
+                    break
 
-            laps_df, drivers_df, stint_lookup = session_cache[sk]
-            payload = _build_cached_quali_lap_payload(
-                raw_lap=raw_lap,
-                laps_df=laps_df,
-                drivers_df=drivers_df,
-                stint_lookup=stint_lookup,
-                corners_df=corners_df,
-                track_len=track_len,
-                cmeta=cmeta,
-            )
-            lid = payload["meta"]["lapId"]
-            rel = f"laps/{lid}.json"
-            # Deduplicate against any legacy entry for the same (year, track, session, driver)
-            new_key = (
-                int(payload["meta"]["year"]),
-                str(payload["meta"]["track"]),
-                str(payload["meta"]["session"]),
-                str(payload["meta"]["driver"]),
-            )
-            stale_lids = [
-                k
-                for k, v in manifest_by_id.items()
-                if k != lid
-                and (
-                    int(v.get("year", 0)),
-                    str(v.get("track", "")),
-                    str(v.get("session", "")),
-                    str(v.get("driver", "")),
+            for raw_lap in selected_group:
+                cmeta = _TELEMETRY_CIRCUIT_META.get(ckey)
+                if cmeta is None:
+                    short = ckey.replace("_", " ").title()
+                    cmeta = {
+                        "track": short,
+                        "event_name": f"{short} Grand Prix",
+                        "circuit_full": f"{short} Circuit",
+                        "length_km": 5.0,
+                        "drs_zones": 2,
+                    }
+
+                corners_res = _load_circuit_corners_for_telemetry(ckey, loader, corner_cache)
+                if corners_res is None:
+                    continue
+                corners_df, track_len = corners_res
+
+                sk = int(raw_lap["session_key"])
+                if sk not in session_cache:
+                    laps_cpath = client._cache_path("laps", {"session_key": sk}, None)
+                    drv_cpath = client._cache_path("drivers", {"session_key": sk}, None)
+                    if not laps_cpath.exists() or not drv_cpath.exists():
+                        continue
+                    laps_df = client.get_laps(sk)
+                    drivers_df = client.get_drivers(sk)
+                    stint_lookup: dict[tuple[int, int], str] = {}
+                    stint_cpath = client._cache_path("stints", {"session_key": sk}, None)
+                    if stint_cpath.exists():
+                        try:
+                            stints_df = client.get_stints(sk)
+                            for _, srow in stints_df.iterrows():
+                                dn = srow.get("driver_number")
+                                ls = srow.get("lap_start")
+                                le = srow.get("lap_end")
+                                cp = str(srow.get("compound", "SOFT")).upper()
+                                if pd.notna(dn) and pd.notna(ls) and pd.notna(le):
+                                    for li in range(int(ls), int(le) + 1):
+                                        stint_lookup[(int(dn), li)] = cp
+                        except Exception:
+                            pass
+                    session_cache[sk] = (laps_df, drivers_df, stint_lookup)
+
+                laps_df, drivers_df, stint_lookup = session_cache[sk]
+                payload = _build_cached_quali_lap_payload(
+                    raw_lap=raw_lap,
+                    laps_df=laps_df,
+                    drivers_df=drivers_df,
+                    stint_lookup=stint_lookup,
+                    corners_df=corners_df,
+                    track_len=track_len,
+                    cmeta=cmeta,
                 )
-                == new_key
-            ]
-            for old_lid in stale_lids:
-                manifest_by_id.pop(old_lid, None)
-                old_file = laps_dir / f"{old_lid}.json"
-                if old_file.exists():
-                    old_file.unlink()
-            (laps_dir / f"{lid}.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
-            manifest_by_id[lid] = _manifest_entry(payload, rel)
+                lid = payload["meta"]["lapId"]
+                rel = f"laps/{lid}.json"
+                # Deduplicate against any legacy entry for the same (year, track, session, driver)
+                new_key = (
+                    int(payload["meta"]["year"]),
+                    str(payload["meta"]["track"]),
+                    str(payload["meta"]["session"]),
+                    str(payload["meta"]["driver"]),
+                )
+                stale_lids = [
+                    k
+                    for k, v in manifest_by_id.items()
+                    if k != lid
+                    and (
+                        int(v.get("year", 0)),
+                        str(v.get("track", "")),
+                        str(v.get("session", "")),
+                        str(v.get("driver", "")),
+                    )
+                    == new_key
+                ]
+                for old_lid in stale_lids:
+                    manifest_by_id.pop(old_lid, None)
+                    old_file = laps_dir / f"{old_lid}.json"
+                    if old_file.exists():
+                        old_file.unlink()
+                (laps_dir / f"{lid}.json").write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+                manifest_by_id[lid] = _manifest_entry(payload, rel)
+
+    # Prune any stale non-Q, >P10, or unreferenced lap JSON files so web/public/telemetry/laps/ matches catalog 1:1
+    valid_lids = set(manifest_by_id.keys())
+    for lap_file in laps_dir.glob("*.json"):
+        if lap_file.stem not in valid_lids:
+            lap_file.unlink()
 
     round_lookup = _load_round_lookup()
     track_order = {v["track"]: idx for idx, v in enumerate(_TELEMETRY_CIRCUIT_META.values())}
