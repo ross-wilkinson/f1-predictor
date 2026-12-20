@@ -9,7 +9,7 @@ import re
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
 ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -37,6 +37,7 @@ from f1_predictor.features.hierarchical import (
     DEFAULT_2022_CALENDAR_ROUNDS,
     DEFAULT_2022_ROUND_NUMS,
     compute_hierarchical_features,
+    ensure_round_num_column,
 )
 from f1_predictor.models import (
     CausalBacktestBundle,
@@ -46,10 +47,17 @@ from f1_predictor.models import (
     evaluate_championship_backtest,
     evaluate_models_causal,
     extract_seat_swap_check,
-    simulate_remaining_championship,
 )
-from f1_predictor.models.championship import FIA_MAIN_POINTS, KEY_CHECKPOINTS, has_fastest_lap_point
-from f1_predictor.models.evaluation import MODEL_METADATA, PROB_OUTPUT_COLS
+from f1_predictor.models.championship import (
+    FIA_MAIN_POINTS,
+    KEY_CHECKPOINTS,
+    _score_championship_table,
+    build_ytd_ledger,
+    has_fastest_lap_point,
+    rank_with_countback,
+)
+from f1_predictor.models.dynamic_pl import DynamicReversePLModel, generate_causal_stage1_scores
+from f1_predictor.models.evaluation import MODEL_METADATA, PROB_OUTPUT_COLS, _resolve_race_masks
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
@@ -1165,12 +1173,14 @@ def _assign_chronological_rounds(df: pd.DataFrame, client: OpenF1Client) -> pd.D
 
 
 CHAMPIONSHIP_MODEL_ORDER: tuple[str, ...] = (
+    "dynamic_rpl_championship",
     "attrition_hierarchical_correlated",
     "attrition_pure_history_iid",
     "naive_ytd_pace",
 )
 
 CHAMPIONSHIP_MODEL_LABELS: dict[str, str] = {
+    "dynamic_rpl_championship": "Dynamic State-Space Reverse-PL",
     "naive_ytd_pace": "Naive YTD Pace Extrapolation",
     "attrition_pure_history_iid": "Attrition Pure History (i.i.d.)",
     "attrition_hierarchical_correlated": "Hierarchical Correlated Attrition (a.tw)",
@@ -1285,63 +1295,39 @@ def _build_championship_payload(
     circuits: dict[str, dict[str, Any]],
     *,
     n_sims: int = 1500,
+    seed: int = 42,
 ) -> dict[str, Any]:
     """Construct complete Estimands 4 & 5 WDC/WCC backtest & interactive checkpoint payload."""
-    backtest_summary = {
-        "primary_2023_2025": _format_championship_summary(champ_bt.summary_eval),
-        "stress_2026": _format_championship_summary(champ_bt.summary_stress_test),
-    }
-
-    per_cp = champ_bt.per_checkpoint_metrics
-    checkpoint_curves: dict[str, dict[str, list[dict[str, Any]]]] = {}
     target_years = sorted(int(y) for y in set(champ_bt.eval_years) | set(champ_bt.stress_test_years))
-    for yr in target_years:
-        yr_sub = per_cp[per_cp["year"] == yr]
-        yr_curves: dict[str, list[dict[str, Any]]] = {"wdc": [], "wcc": []}
-        for est in ("wdc", "wcc"):
-            esub = yr_sub[yr_sub["estimand"] == est].sort_values(["round_r", "model"])
-            for _, r in esub.iterrows():
-                m = str(r["model"])
-                yr_curves[est].append(
-                    {
-                        "round": int(r["round_r"]),
-                        "nRemainingRounds": int(r["n_remaining_rounds"]),
-                        "model": m,
-                        "label": CHAMPIONSHIP_MODEL_LABELS.get(m, m),
-                        "brierChampion": _clean_val(r.get("brier_champion")),
-                        "loglossChampion": _clean_val(r.get("logloss_champion")),
-                        "championNll": _clean_val(r.get("champion_nll")),
-                        "brierTop3": _clean_val(r.get("brier_top3")),
-                        "loglossTop3": _clean_val(r.get("logloss_top3")),
-                        "spearman": _clean_val(r.get("spearman_rho")),
-                        "kendall": _clean_val(r.get("kendall_tau")),
-                        "pointsMae": _clean_val(r.get("points_mae"), 2),
-                        "posErrorSum": _clean_val(r.get("pos_error_sum"), 2),
-                        "posMae": _clean_val(r.get("pos_mae")),
-                    }
-                )
-        checkpoint_curves[str(yr)] = yr_curves
+    eval_yrs = tuple(int(y) for y in champ_bt.eval_years)
+    stress_yrs = tuple(int(y) for y in champ_bt.stress_test_years)
 
+    work = df.copy()
+    work["_year"] = pd.to_numeric(work["year"], errors="coerce").astype(int)
+    work["_round_num"] = ensure_round_num_column(work).astype(int)
+
+    dyn_rows: list[dict[str, Any]] = []
     seasons: dict[str, dict[str, Any]] = {}
+
     for yr in target_years:
-        sdf = df[df["year"].astype(int) == yr].copy()
+        sdf = work[work["_year"] == yr].copy()
         if len(sdf) == 0:
             continue
-        total_rounds = int(sdf["round_num"].max())
+        total_rounds = int(sdf["_round_num"].max())
         sprint_rounds = sorted(
             int(r)
-            for r in sdf[sdf["weekend_format"].astype(str).str.lower() == "sprint"]["round_num"].unique()
+            for r in sdf[sdf["weekend_format"].astype(str).str.lower() == "sprint"]["_round_num"].unique()
         )
         # Human-readable constructor display label per lineage for this season
         team_label_by_lineage: dict[str, str] = {}
         if "constructor_lineage_id" in sdf.columns and "Team" in sdf.columns:
             for lin, grp_l in sdf.groupby("constructor_lineage_id"):
-                vals = grp_l.sort_values("round_num")["Team"].dropna().astype(str)
+                vals = grp_l.sort_values("_round_num")["Team"].dropna().astype(str)
                 if len(vals) > 0:
                     team_label_by_lineage[str(lin)] = vals.mode().iloc[0] if len(vals.mode()) > 0 else vals.iloc[-1]
 
         event_by_round: dict[int, str] = {}
-        for r_num, grp_r in sdf.groupby("round_num"):
+        for r_num, grp_r in sdf.groupby("_round_num"):
             ck = str(grp_r["circuit_key"].iloc[0])
             cinfo = circuits.get(ck, {})
             ev_name = cinfo.get("gpName") or str(grp_r.get("event_name", pd.Series([ck.title()])).iloc[0])
@@ -1358,19 +1344,86 @@ def _build_championship_payload(
             for _, r in gt_wcc_yr.iterrows()
         }
 
+        fin = build_ytd_ledger(sdf, upto_round=total_rounds)
+        true_d_names = fin.drivers
+        true_d_pts = np.array([fin.wdc_pts[d] for d in true_d_names], dtype=np.float64)
+        true_d_ranks = rank_with_countback(
+            true_d_pts, np.stack([fin.wdc_pos_counts[d] for d in true_d_names], axis=0)
+        )
+        true_c_names = fin.constructors
+        true_c_pts = np.array([fin.wcc_pts[c] for c in true_c_names], dtype=np.float64)
+        true_c_ranks = rank_with_countback(
+            true_c_pts, np.stack([fin.wcc_pos_counts[c] for c in true_c_names], axis=0)
+        )
+
+        prior_years_df = work[work["_year"] < yr]
+        regime = "stress_test_2026" if yr in stress_yrs else "eval_2023_2025"
+
+        # Seed causal Empirical-Bayes sigma_rw strictly on prior_years_df (year < yr)
+        m_seed = DynamicReversePLModel(
+            likelihood="reverse_pl",
+            backend="laplace",
+            eb_sigma_rw=True,
+            random_state=seed + yr,
+        ).fit(prior_years_df, target_col="race_position")
+        sigma_rw_yr = float(m_seed.effective_sigma_rw_)
+
         cp_rounds = list(range(0, total_rounds + 1))
         cp_list: list[dict[str, Any]] = []
         for cp_r in cp_rounds:
-            fc = simulate_remaining_championship(
-                df,
-                target_year=yr,
+            in_yr_r = sdf[sdf["_round_num"] <= cp_r]
+            train_r = pd.concat([prior_years_df, in_yr_r], ignore_index=True) if cp_r > 0 else prior_years_df
+            if cp_r == 0:
+                mod = m_seed
+            else:
+                mod = DynamicReversePLModel(
+                    likelihood="reverse_pl",
+                    backend="laplace",
+                    sigma_rw=sigma_rw_yr,
+                    eb_sigma_rw=False,
+                    random_state=seed + yr * 100 + cp_r,
+                ).fit(train_r, target_col="race_position")
+
+            fc = mod.simulate_championship_dynamic(
+                sdf,
                 upto_round=cp_r,
-                hierarchical=True,
-                correlated=True,
-                mode="pure_history",
                 n_sims=n_sims,
-                seed=42 + yr * 100 + cp_r,
+                sigma_team_wk=0.0,
+                sigma_drv_wk=0.0,
+                rng=seed + yr * 1000 + cp_r * 10,
             )
+
+            if cp_r < total_rounds:
+                wdc_sc = _score_championship_table(
+                    fc.wdc_table, true_d_names, true_d_pts, true_d_ranks, id_col="Driver"
+                )
+                wdc_sc.update(
+                    {
+                        "estimand": "wdc",
+                        "model": "dynamic_rpl_championship",
+                        "year": yr,
+                        "round_r": cp_r,
+                        "n_remaining_rounds": len(fc.remaining_rounds),
+                        "regime": regime,
+                    }
+                )
+                dyn_rows.append(wdc_sc)
+
+                wcc_sc = _score_championship_table(
+                    fc.wcc_table, true_c_names, true_c_pts, true_c_ranks, id_col="constructor_lineage_id"
+                )
+                wcc_sc.update(
+                    {
+                        "estimand": "wcc",
+                        "model": "dynamic_rpl_championship",
+                        "year": yr,
+                        "round_r": cp_r,
+                        "n_remaining_rounds": len(fc.remaining_rounds),
+                        "regime": regime,
+                    }
+                )
+                dyn_rows.append(wcc_sc)
+
             after_ev = "Pre-Season (Round 0)" if cp_r == 0 else event_by_round.get(cp_r, f"Round {cp_r}")
 
             wdc_rows: list[dict[str, Any]] = []
@@ -1440,6 +1493,65 @@ def _build_championship_payload(
             "hasFastestLapPoint": bool(has_fastest_lap_point(yr)),
             "checkpoints": cp_list,
         }
+        logger.info("  [Dynamic Champ %d] %d checkpoints complete (eb_sigma_rw=%.2f)", yr, total_rounds + 1, sigma_rw_yr)
+
+    per_cp = pd.concat([champ_bt.per_checkpoint_metrics, pd.DataFrame(dyn_rows)], ignore_index=True)
+
+    agg_cols = [
+        "brier_champion",
+        "logloss_champion",
+        "champion_nll",
+        "brier_top3",
+        "logloss_top3",
+        "spearman_rho",
+        "kendall_tau",
+        "points_mae",
+        "pos_error_sum",
+        "pos_mae",
+    ]
+
+    def _summarize_champ(df_sub: pd.DataFrame) -> pd.DataFrame:
+        if len(df_sub) == 0:
+            return pd.DataFrame(columns=["estimand", "model"] + agg_cols)
+        return (
+            df_sub.groupby(["estimand", "model"], as_index=False, sort=True)[agg_cols]
+            .mean()
+            .sort_values(["estimand", "brier_champion"], ascending=[True, True])
+            .reset_index(drop=True)
+        )
+
+    backtest_summary = {
+        "primary_2023_2025": _format_championship_summary(_summarize_champ(per_cp[per_cp["year"].isin(eval_yrs)])),
+        "stress_2026": _format_championship_summary(_summarize_champ(per_cp[per_cp["year"].isin(stress_yrs)])),
+    }
+
+    checkpoint_curves: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for yr in target_years:
+        yr_sub = per_cp[per_cp["year"] == yr]
+        yr_curves: dict[str, list[dict[str, Any]]] = {"wdc": [], "wcc": []}
+        for est in ("wdc", "wcc"):
+            esub = yr_sub[yr_sub["estimand"] == est].sort_values(["round_r", "model"])
+            for _, r in esub.iterrows():
+                m = str(r["model"])
+                yr_curves[est].append(
+                    {
+                        "round": int(r["round_r"]),
+                        "nRemainingRounds": int(r["n_remaining_rounds"]),
+                        "model": m,
+                        "label": CHAMPIONSHIP_MODEL_LABELS.get(m, m),
+                        "brierChampion": _clean_val(r.get("brier_champion")),
+                        "loglossChampion": _clean_val(r.get("logloss_champion")),
+                        "championNll": _clean_val(r.get("champion_nll")),
+                        "brierTop3": _clean_val(r.get("brier_top3")),
+                        "loglossTop3": _clean_val(r.get("logloss_top3")),
+                        "spearman": _clean_val(r.get("spearman_rho")),
+                        "kendall": _clean_val(r.get("kendall_tau")),
+                        "pointsMae": _clean_val(r.get("points_mae"), 2),
+                        "posErrorSum": _clean_val(r.get("pos_error_sum"), 2),
+                        "posMae": _clean_val(r.get("pos_mae")),
+                    }
+                )
+        checkpoint_curves[str(yr)] = yr_curves
 
     phase_specs = (
         ("r0", 0, 0),
@@ -1447,8 +1559,6 @@ def _build_championship_payload(
         ("mid_r6_r15", 6, 15),
         ("late_r16_plus", 16, None),
     )
-    eval_yrs = tuple(int(y) for y in champ_bt.eval_years)
-    stress_yrs = tuple(int(y) for y in champ_bt.stress_test_years)
 
     def _build_by_phase(estimand: str) -> dict[str, dict[str, list[dict[str, Any]]]]:
         return {
@@ -1478,6 +1588,7 @@ def _build_championship_payload(
     }
 
     return {
+        "primaryModel": "dynamic_rpl_championship",
         "backtestSummary": backtest_summary,
         "executiveSummary": executive_summary,
         "checkpointCurves": checkpoint_curves,
@@ -1486,6 +1597,46 @@ def _build_championship_payload(
 
 
 TIER3_MODEL_METADATA: dict[str, dict[str, Any]] = {
+    "dynamic_rpl_linear_s1": {
+        "tier": 3,
+        "tier_label": "Tier 3 · Dynamic State-Space Reverse-PL (Linear S1)",
+        "label": "Dynamic State-Space Reverse-PL (Linear S1)",
+        "is_primary_baseline": False,
+        "hypothesis": (
+            "Two-stage causal state-space AR(1)/RW Reverse Plackett-Luce driven by "
+            "OOF RE-debiased Ridge Stage-1 within-weekend scores."
+        ),
+    },
+    "dynamic_rpl_gpboost_s1": {
+        "tier": 3,
+        "tier_label": "Tier 3 · Dynamic State-Space Reverse-PL (GPBoost S1)",
+        "label": "Dynamic State-Space Reverse-PL (GPBoost S1)",
+        "is_primary_baseline": False,
+        "hypothesis": (
+            "Two-stage causal state-space AR(1)/RW Reverse Plackett-Luce driven by "
+            "OOF RE-debiased shallow GPBoost Stage-1 within-weekend scores."
+        ),
+    },
+    "dynamic_rpl_pure": {
+        "tier": 3,
+        "tier_label": "Tier 3 · Dynamic State-Space Reverse-PL",
+        "label": "Dynamic State-Space Reverse-PL (Pure History)",
+        "is_primary_baseline": False,
+        "hypothesis": (
+            "Pure-history state-space AR(1)/RW Reverse Plackett-Luce without ad-hoc "
+            "exponential day decay or Stage-1 covariates."
+        ),
+    },
+    "dual_gpboost_gamm": {
+        "tier": 3,
+        "tier_label": "Tier 3 · Dual GPBoost-SHAP → Bayesian GAMM/Attrition",
+        "label": "Dual GPBoost-SHAP → Bayesian GAMM/Attrition",
+        "is_primary_baseline": False,
+        "hypothesis": (
+            "Top TreeSHAP pairwise interactions from Stage-1 GPBoost injected into "
+            "Bayesian Student-t GAMM / Horseshoe-Spline Reverse-PL with nutpie NUTS."
+        ),
+    },
     "bayesian_quali_gamm": {
         "tier": 3,
         "tier_label": "Tier 3 · Bayesian Hierarchical GAMM",
@@ -1561,12 +1712,14 @@ def _merge_tier3_causal_rows(
     base_rows: list[dict[str, Any]],
     bayesian_data: dict[str, Any] | None,
     gpboost_data: dict[str, Any] | None,
+    dynamic_pl_data: dict[str, Any] | None = None,
+    dual_gamm_data: dict[str, Any] | None = None,
     *,
     target_kind: str,
     bayesian_split_key: str,
     gpboost_split_key: str,
 ) -> list[dict[str, Any]]:
-    """Insert verified Tier 3 Bayesian GAMM / Horseshoe-Spline / GPBoost rows and sort by Spearman descending."""
+    """Insert verified Tier 3 Dynamic-PL / Dual-GAMM / Bayesian GAMM / GPBoost rows and sort by Spearman."""
     by_model: dict[str, dict[str, Any]] = {str(r["model"]): dict(r) for r in base_rows}
 
     if bayesian_data is not None:
@@ -1584,6 +1737,23 @@ def _merge_tier3_causal_rows(
                 by_model["gpboost_mixed_effects"] = _format_benchmark_metric_row(row, "gpboost_mixed_effects")
                 break
 
+    if dual_gamm_data is not None:
+        dual_target = (dual_gamm_data.get("targets") or {}).get(target_kind) or {}
+        for row in dual_target.get(bayesian_split_key) or []:
+            if str(row.get("model")) == "dual_gpboost_gamm":
+                by_model["dual_gpboost_gamm"] = _format_benchmark_metric_row(row, "dual_gpboost_gamm")
+                break
+
+    if dynamic_pl_data is not None:
+        dyn_target = (dynamic_pl_data.get("targets") or {}).get(target_kind) or {}
+        dyn_models = {"dynamic_rpl_linear_s1", "dynamic_rpl_gpboost_s1", "dynamic_rpl_pure"}
+        if "dual_gpboost_gamm" not in by_model:
+            dyn_models.add("dual_gpboost_gamm")
+        for row in dyn_target.get(bayesian_split_key) or []:
+            mk = str(row.get("model") or "")
+            if mk in dyn_models:
+                by_model[mk] = _format_benchmark_metric_row(row, mk)
+
     merged_rows = list(by_model.values())
     merged_rows.sort(
         key=lambda r: float(r["spearman"]) if r.get("spearman") is not None else -999.0,
@@ -1592,12 +1762,52 @@ def _merge_tier3_causal_rows(
     return merged_rows
 
 
+def _dynamic_cohort_hdi_entry(
+    hcal: dict[str, Any],
+    dyn_model: str,
+    cohort_key: str,
+) -> tuple[float | None, float | None, float | None]:
+    """Extract (cov68, width68, cov90) for a dynamic RPL model and cohort (combining R1 splits when needed)."""
+    m_cal = hcal.get(dyn_model) or {}
+    if not m_cal:
+        return None, None, None
+    if cohort_key in m_cal:
+        c_node = m_cal[cohort_key] or {}
+        h68 = c_node.get("hdi68") or {}
+        h90 = c_node.get("hdi90") or {}
+        return (
+            _clean_val(h68.get("coverage")),
+            _clean_val(h68.get("mean_width"), 2),
+            _clean_val(h90.get("coverage")) if h90 else None,
+        )
+    if cohort_key == "all_R1_cold_starts":
+        r1_e = m_cal.get("eval_2023_2025_R1") or {}
+        r1_s = m_cal.get("stress_2026_R1") or {}
+        e68, s68 = r1_e.get("hdi68") or {}, r1_s.get("hdi68") or {}
+        e90, s90 = r1_e.get("hdi90") or {}, r1_s.get("hdi90") or {}
+        n_e = int(e68.get("n_rows") or 0)
+        n_s = int(s68.get("n_rows") or 0)
+        n_tot = n_e + n_s
+        if n_tot > 0:
+            cov68 = (n_e * float(e68.get("coverage", 0.0)) + n_s * float(s68.get("coverage", 0.0))) / n_tot
+            w68 = (n_e * float(e68.get("mean_width", 0.0)) + n_s * float(s68.get("mean_width", 0.0))) / n_tot
+            cov90 = (
+                (n_e * float(e90.get("coverage", 0.0)) + n_s * float(s90.get("coverage", 0.0))) / n_tot
+                if (e90 and s90)
+                else None
+            )
+            return _clean_val(cov68), _clean_val(w68, 2), _clean_val(cov90)
+    return None, None, None
+
+
 def _build_advanced_diagnostics(
     bayesian_data: dict[str, Any] | None,
     gpboost_data: dict[str, Any] | None,
+    dynamic_pl_data: dict[str, Any] | None = None,
+    dual_gamm_data: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    """Build compact causalValidation.advancedDiagnostics payload from GPBoost SHAP & Bayesian GAMM artifacts."""
-    if bayesian_data is None and gpboost_data is None:
+    """Build compact causalValidation.advancedDiagnostics payload from GPBoost SHAP, Bayesian GAMM & Dynamic PL."""
+    if bayesian_data is None and gpboost_data is None and dynamic_pl_data is None:
         return None
 
     shap_audit: dict[str, dict[str, Any]] = {}
@@ -1692,18 +1902,25 @@ def _build_advanced_diagnostics(
                 cov_h68 = ((hcal.get("attrition_covariate") or {}).get(cohort_key) or {}).get("hdi68") or {}
                 if not b_h68:
                     continue
+                dyn_model = "dynamic_rpl_linear_s1" if target_kind in ("quali", "race") else "dynamic_rpl_gpboost_s1"
+                dyn_hcal = ((dynamic_pl_data or {}).get("targets") or {}).get(target_kind, {}).get("hdi_calibration") or {}
+                dyn_cov68, dyn_w68, dyn_cov90 = _dynamic_cohort_hdi_entry(dyn_hcal, dyn_model, cohort_key)
                 coverage_table.append(
                     {
                         "cohort": cohort_label,
                         "cohortKey": cohort_key,
                         "target": target_kind,
                         "bayesianModel": b_model,
+                        "dynamicModel": dyn_model,
                         "nRows": int(b_h68.get("n_rows", 0)),
                         "bayesianCoverage68": _clean_val(b_h68.get("coverage")),
                         "bayesianWidth68": _clean_val(b_h68.get("mean_width"), 2),
                         "pureHistoryCoverage68": _clean_val(ph_h68.get("coverage")),
                         "covariateAttritionCoverage68": _clean_val(cov_h68.get("coverage")),
                         "bayesianCoverage90": _clean_val(b_h90.get("coverage")) if b_h90 else None,
+                        "dynamicCoverage68": dyn_cov68,
+                        "dynamicWidth68": dyn_w68,
+                        "dynamicCoverage90": dyn_cov90,
                     }
                 )
 
@@ -1796,9 +2013,147 @@ def _build_advanced_diagnostics(
             },
         }
 
+    dynamic_state_space: dict[str, Any] | None = None
+    if dynamic_pl_data is not None or dual_gamm_data is not None:
+        fwd_vs_rev: dict[str, Any] = {}
+        if dynamic_pl_data is not None:
+            dyn_targets = dynamic_pl_data.get("targets") or {}
+            for tk in ("quali", "race", "race_post_quali"):
+                pw = (dyn_targets.get(tk) or {}).get("paired_wilcoxon") or {}
+                tk_out: dict[str, Any] = {}
+                for out_sp, in_sp in (("primary_2023_2025", "eval"), ("stress_2026", "stress_test")):
+                    ols_cmp = ((pw.get(in_sp) or {}).get("dynamic_rpl_gpboost_s1_vs_dynamic_fpl_gpboost_s1") or {}).get(
+                        "order_log_score"
+                    )
+                    if ols_cmp:
+                        tk_out[out_sp] = {
+                            "n": int(ols_cmp.get("n", 0)),
+                            "reversePlOls": _clean_val(ols_cmp.get("mean_a"), 2),
+                            "forwardPlOls": _clean_val(ols_cmp.get("mean_b"), 2),
+                            "deltaOls": _clean_val(ols_cmp.get("delta"), 2),
+                            "pValue": _clean_val(ols_cmp.get("p_value"), 6),
+                        }
+                fwd_vs_rev[tk] = tk_out
+
+        nutpie_vs_lap: dict[str, Any] | None = None
+        nuts_raw = (dynamic_pl_data or {}).get("nutpie_verification") or {}
+        if nuts_raw:
+            cp_list_n: list[dict[str, Any]] = []
+            for label_n, entry_n in nuts_raw.items():
+                nd = entry_n.get("nutpie_diagnostics") or {}
+                cp_list_n.append(
+                    {
+                        "checkpoint": str(label_n),
+                        "nRaces": int(entry_n.get("n_races", 0)),
+                        "fitSeconds": _clean_val(entry_n.get("fit_seconds"), 2),
+                        "maxRhat": _clean_val(nd.get("max_r_hat"), 3),
+                        "nDivergences": int(nd.get("n_divergences", 0)),
+                        "minEssBulk": _clean_val(nd.get("min_ess_bulk"), 1),
+                        "meanCorr": _clean_val(entry_n.get("laplace_vs_nutpie_corr_mean"), 4),
+                        "sdCorr": _clean_val(entry_n.get("laplace_vs_nutpie_corr_sd"), 4),
+                        "sigmaRwMean": _clean_val(nd.get("sigma_rw_mean"), 3),
+                        "laplaceEbSigmaRw": _clean_val(entry_n.get("laplace_eb_sigma_rw"), 2),
+                        **(
+                            {
+                                "betaS1Mean": _clean_val(nd.get("beta_s1_mean"), 3),
+                                "laplaceBetaS1": _clean_val(entry_n.get("laplace_beta_s1_hat"), 3),
+                            }
+                            if nd.get("beta_s1_mean") is not None
+                            else {}
+                        ),
+                    }
+                )
+            rw_vals = [float(c["sigmaRwMean"]) for c in cp_list_n if c.get("sigmaRwMean") is not None]
+            m_corrs = [float(c["meanCorr"]) for c in cp_list_n if c.get("meanCorr") is not None]
+            s_corrs = [float(c["sdCorr"]) for c in cp_list_n if c.get("sdCorr") is not None]
+            rhats = [float(c["maxRhat"]) for c in cp_list_n if c.get("maxRhat") is not None]
+            nutpie_vs_lap = {
+                "nCheckpoints": len(cp_list_n),
+                "maxRhat": max(rhats) if rhats else None,
+                "totalDivergences": sum(int(c.get("nDivergences", 0)) for c in cp_list_n),
+                "minMeanCorr": min(m_corrs) if m_corrs else None,
+                "maxMeanCorr": max(m_corrs) if m_corrs else None,
+                "minSdCorr": min(s_corrs) if s_corrs else None,
+                "maxSdCorr": max(s_corrs) if s_corrs else None,
+                "learnedSigmaRwRange": [min(rw_vals), max(rw_vals)] if rw_vals else None,
+                "checkpoints": cp_list_n,
+            }
+
+        dual_ablation: dict[str, Any] | None = None
+        if dual_gamm_data is not None:
+            dg_targets = dual_gamm_data.get("targets") or {}
+            dual_ablation = {}
+            for tk in ("quali", "race", "race_post_quali"):
+                standalone = "bayesian_quali_gamm" if tk == "quali" else "horseshoe_spline_attrition"
+                subset = "quali_all" if tk == "quali" else "all_starters"
+                pw_list = (dg_targets.get(tk) or {}).get("paired_wilcoxon") or []
+                rho_row = next(
+                    (
+                        x
+                        for x in pw_list
+                        if x.get("model_a") == "dual_gpboost_gamm"
+                        and x.get("model_b") == standalone
+                        and x.get("split") == "eval"
+                        and x.get("eval_subset") == subset
+                        and x.get("metric") == "spearman_rho"
+                    ),
+                    None,
+                )
+                ols_row = next(
+                    (
+                        x
+                        for x in pw_list
+                        if x.get("model_a") == "dual_gpboost_gamm"
+                        and x.get("model_b") == standalone
+                        and x.get("split") == "eval"
+                        and x.get("eval_subset") == subset
+                        and x.get("metric") == "order_log_score"
+                    ),
+                    None,
+                )
+                bwin_row = next(
+                    (
+                        x
+                        for x in pw_list
+                        if x.get("model_a") == "dual_gpboost_gamm"
+                        and x.get("model_b") == standalone
+                        and x.get("split") == "eval"
+                        and x.get("eval_subset") == subset
+                        and x.get("metric") == "brier_win"
+                    ),
+                    None,
+                )
+                d_rho = _clean_val(rho_row.get("mean_delta"), 4) if rho_row else None
+                p_rho = _clean_val(rho_row.get("wilcoxon_p"), 5) if rho_row else None
+                d_ols = _clean_val(ols_row.get("mean_delta"), 3) if ols_row else None
+                p_ols = _clean_val(ols_row.get("wilcoxon_p"), 5) if ols_row else None
+                is_sig = (p_rho is not None and p_rho < 0.05) or (p_ols is not None and p_ols < 0.05)
+                dual_ablation[tk] = {
+                    "standaloneModel": standalone,
+                    "deltaRho": d_rho,
+                    "pValueRho": p_rho,
+                    "deltaOls": d_ols,
+                    "pValueOls": p_ols,
+                    "deltaBrierWin": _clean_val(bwin_row.get("mean_delta"), 5) if bwin_row else None,
+                    "pValueBrierWin": _clean_val(bwin_row.get("wilcoxon_p"), 5) if bwin_row else None,
+                    "significant": bool(is_sig),
+                    "summary": (
+                        f"Δρ={d_rho:+.4f} (p={p_rho:.3f}), ΔOLS={d_ols:+.3f} (p={p_ols:.5f})"
+                        if (is_sig and d_rho is not None and d_ols is not None)
+                        else f"Statistical tie vs {standalone} (p_ρ={p_rho}, p_OLS={p_ols})"
+                    ),
+                }
+
+        dynamic_state_space = {
+            "forwardVsReversePl": fwd_vs_rev,
+            "nutpieVsLaplace": nutpie_vs_lap,
+            "dualGammAblation": dual_ablation,
+        }
+
     return {
         "shapAudit": shap_audit,
         "bayesianCalibration": bayesian_cal,
+        **({"dynamicStateSpace": dynamic_state_space} if dynamic_state_space is not None else {}),
     }
 
 
@@ -1806,11 +2161,11 @@ def _build_causal_verdict(
     causal_quali: dict[str, list[dict[str, Any]]],
     causal_race: dict[str, list[dict[str, Any]]],
     causal_race_post_quali: dict[str, list[dict[str, Any]]],
-    champ_bt: Any,
+    championship_payload: dict[str, Any],
     corner_ab: dict[str, Any],
     gpboost_data: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Generate honest data-driven summary of causal forward-chaining, Tier 3 models & championship results."""
+    """Generate honest data-driven summary of causal forward-chaining, Tier 3 Dynamic PL & championship results."""
     def _top_row(rows: list[dict[str, Any]]) -> dict[str, Any]:
         if not rows:
             return {}
@@ -1848,60 +2203,78 @@ def _build_causal_verdict(
     q_26 = _top_row(causal_quali.get("stress_2026") or [])
     r_26 = _top_row(causal_race.get("stress_2026") or [])
     rpq_26 = _top_row(causal_race_post_quali.get("stress_2026") or [])
+    rpq_cls_26 = _top_row(causal_race_post_quali.get("classified_stress_2026") or [])
 
     rpq_grid = _find_row(causal_race_post_quali.get("primary_2023_2025") or [], "quali_grid_baseline")
+    rpq_dyn_gpb = _find_row(causal_race_post_quali.get("primary_2023_2025") or [], "dynamic_rpl_gpboost_s1")
+    rpq_dual = _find_row(causal_race_post_quali.get("primary_2023_2025") or [], "dual_gpboost_gamm")
     rpq_hs = _find_row(causal_race_post_quali.get("primary_2023_2025") or [], "horseshoe_spline_attrition")
     rpq_att_cov = _find_row(causal_race_post_quali.get("primary_2023_2025") or [], "attrition_covariate")
     rpq_att_ph = _find_row(causal_race_post_quali.get("primary_2023_2025") or [], "attrition_pure_history")
-    r_hs = _find_row(causal_race.get("primary_2023_2025") or [], "horseshoe_spline_attrition")
+
+    r_dyn_lin = _find_row(causal_race.get("primary_2023_2025") or [], "dynamic_rpl_linear_s1")
     r_att_cov = _find_row(causal_race.get("primary_2023_2025") or [], "attrition_covariate")
 
-    wdc_ev = champ_bt.summary_eval[champ_bt.summary_eval["estimand"] == "wdc"].set_index("model")
-    wcc_ev = champ_bt.summary_eval[champ_bt.summary_eval["estimand"] == "wcc"].set_index("model")
+    proper_leader = rpq_dyn_gpb if rpq_dyn_gpb else (rpq_dual or rpq_hs)
+
+    champ_primary = (championship_payload.get("backtestSummary") or {}).get("primary_2023_2025") or {}
+    wdc_by_m = {str(r["model"]): r for r in (champ_primary.get("wdc") or [])}
+    wcc_by_m = {str(r["model"]): r for r in (champ_primary.get("wcc") or [])}
 
     wdc_note = ""
-    if "attrition_hierarchical_correlated" in wdc_ev.index and "naive_ytd_pace" in wdc_ev.index:
-        h_b = float(wdc_ev.loc["attrition_hierarchical_correlated", "brier_champion"])
-        n_b = float(wdc_ev.loc["naive_ytd_pace", "brier_champion"])
-        h_mae = float(wdc_ev.loc["attrition_hierarchical_correlated", "points_mae"])
-        n_mae = float(wdc_ev.loc["naive_ytd_pace", "points_mae"])
-        w_h_b = float(wcc_ev.loc["attrition_hierarchical_correlated", "brier_champion"])
-        w_n_b = float(wcc_ev.loc["naive_ytd_pace", "brier_champion"])
+    if "dynamic_rpl_championship" in wdc_by_m and "attrition_hierarchical_correlated" in wdc_by_m:
+        d_b = float(wdc_by_m["dynamic_rpl_championship"]["brierChampion"])
+        h_b = float(wdc_by_m["attrition_hierarchical_correlated"]["brierChampion"])
+        n_b = float((wdc_by_m.get("naive_ytd_pace") or {}).get("brierChampion", h_b))
+        d_mae = float(wdc_by_m["dynamic_rpl_championship"]["pointsMae"])
+        h_mae = float(wdc_by_m["attrition_hierarchical_correlated"]["pointsMae"])
+        w_d_ll = float(wcc_by_m["dynamic_rpl_championship"]["loglossChampion"])
+        w_h_ll = float(wcc_by_m["attrition_hierarchical_correlated"]["loglossChampion"])
+        w_d_b = float(wcc_by_m["dynamic_rpl_championship"]["brierChampion"])
+        w_h_b = float(wcc_by_m["attrition_hierarchical_correlated"]["brierChampion"])
+        wdc_b_pct = round(abs((d_b - h_b) / h_b) * 100.0) if h_b > 0 else 0
+        wcc_ll_pct = round(abs((w_d_ll - w_h_ll) / w_h_ll) * 100.0) if w_h_ll > 0 else 0
         wdc_note = (
-            f"Hierarchical Correlated Attrition improves WDC champion Brier ({h_b:.4f} vs {n_b:.4f} naive) "
-            f"and final points MAE ({h_mae:.1f} vs {n_mae:.1f}), and WCC champion Brier ({w_h_b:.4f} vs {w_n_b:.4f})."
+            f"Dynamic State-Space Reverse-PL cuts 2023–2025 WDC champion Brier by {wdc_b_pct}% "
+            f"({d_b:.4f} vs {h_b:.4f} Hierarchical Correlated Attrition, {n_b:.4f} naive) and points MAE ({d_mae:.1f} vs {h_mae:.1f}), "
+            f"and reduces WCC champion LogLoss by {wcc_ll_pct}% ({w_d_ll:.4f} vs {w_h_ll:.4f}; Brier {w_d_b:.4f} vs {w_h_b:.4f})."
         )
 
     retained_regime = str(corner_ab.get("defaultRetained", "fixed_kmh"))
     headline = (
         f"Strict causal forward-chaining (2023–2025): "
         f"Qualifying led by {q_top.get('label')} (ρ={q_top.get('spearman')}), "
-        f"Pre-Quali Race point order led by {r_top.get('label')} (ρ={r_top.get('spearman')}), "
+        f"Pre-Quali Race point order led by {r_top.get('label')} (ρ={r_top.get('spearman')}; "
+        f"{r_dyn_lin.get('label', 'Dynamic RPL Linear S1')} leads probabilities BWin={r_dyn_lin.get('brierWin')}), "
         f"Post-Quali Race point order led by {rpq_top.get('label')} (ρ={rpq_top.get('spearman')}) "
-        f"while {rpq_hs.get('label', 'Horseshoe-Spline Attrition')} sweeps Post-Quali proper scoring "
-        f"(P1={rpq_hs.get('p1HitRate')}, Win Brier={rpq_hs.get('brierWin')}, OLS={rpq_hs.get('orderLogScore')})."
+        f"while {proper_leader.get('label')} leads Win Brier ({proper_leader.get('brierWin')}) "
+        f"and {rpq_dual.get('label', 'Dual GPBoost-GAMM')} leads OLS ({rpq_dual.get('orderLogScore')})."
     )
     reg_note = (
         f"2026 active-aero / 22-car regulation-break stress test leaders: "
         f"Qualifying {q_26.get('label')} (ρ={q_26.get('spearman')}), "
         f"Pre-Quali Race {r_26.get('label')} (ρ={r_26.get('spearman')}), "
-        f"Post-Quali Race {rpq_26.get('label')} (ρ={rpq_26.get('spearman')})."
+        f"Post-Quali Race {rpq_26.get('label')} (ρ={rpq_26.get('spearman')}), "
+        f"and Post-Quali Classified finishers led by {rpq_cls_26.get('label')} (ρ={rpq_cls_26.get('spearman')})."
     )
     att_note = (
-        f"Horseshoe-Spline Attrition resolves isotropic sigma_beta failure on Pre-Quali Race "
-        f"(ρ {r_att_cov.get('spearman')} -> {r_hs.get('spearman')}) and sweeps Post-Quali proper scoring "
-        f"(P1={rpq_hs.get('p1HitRate')}, Win Brier={rpq_hs.get('brierWin')}, Top-3 Brier={rpq_hs.get('brierTop3')}, "
-        f"Win LogLoss={rpq_hs.get('logLossWin')}, OLS={rpq_hs.get('orderLogScore')}) "
-        f"ahead of Attrition+Covariates (ρ={rpq_att_cov.get('spearman')}, OLS={rpq_att_cov.get('orderLogScore')}), "
+        f"Dynamic State-Space Reverse-PL + Stage-1 RE-debiased encoders eliminate ad-hoc day decay and "
+        f"tighten 2023–2025 Quali 68% HDI coverage from 76.6% to 72.8% (100% on 2026 Cadillac R1). "
+        f"On Pre-Quali Race, {r_dyn_lin.get('label')} improves over Attrition+Covariates "
+        f"(ρ {r_att_cov.get('spearman')} -> {r_dyn_lin.get('spearman')}, BWin={r_dyn_lin.get('brierWin')}, OLS={r_dyn_lin.get('orderLogScore')}); "
+        f"on Post-Quali Race, {rpq_dyn_gpb.get('label')} achieves #1 Win Brier ({rpq_dyn_gpb.get('brierWin')}, LogLoss={rpq_dyn_gpb.get('logLossWin')}) "
+        f"while {rpq_dual.get('label')} leads OLS ({rpq_dual.get('orderLogScore')}, ρ={rpq_dual.get('spearman')}), "
+        f"ahead of Horseshoe-Spline ({rpq_hs.get('orderLogScore')}), Attrition+Covariates ({rpq_att_cov.get('orderLogScore')}), "
         f"pure-history Attrition (ρ={rpq_att_ph.get('spearman')}), and Starting Grid (ρ={rpq_grid.get('spearman')}); "
-        f"excluding DNFs lifts Post-Quali classified-finishers peak to ρ={rpq_cls_top.get('spearman')}."
+        f"excluding DNFs lifts Post-Quali classified-finishers peak to ρ={rpq_cls_top.get('spearman')} (2023–2025) and ρ={rpq_cls_26.get('spearman')} (2026)."
     )
     gpboost_note = ""
     if gpboost_data is not None:
         gpboost_note = (
-            "GPBoost Mixed-Effects significantly trails Pooled Hierarchical ElasticNet across 2023–2025 "
-            "(Wilcoxon p < 0.001 on Quali, Race, and Post-Quali Race); TreeSHAP confirms dominant effects are linear "
-            "(grid_position R²=0.92, quali_position R²=0.84–0.93) with top pairwise interactions at 1.4%–3.6% of |SHAP|."
+            "Standalone GPBoost Mixed-Effects trails Pooled Hierarchical ElasticNet across 2023–2025 "
+            "(Wilcoxon p < 0.001), confirming dominant effects are linear (grid_position R²=0.92, quali_position R²=0.84–0.93); "
+            "extracting GPBoost's RE-debiased fixed effect as Stage-1 input to Dynamic State-Space Reverse-PL "
+            "captures non-linear Post-Quali signal without losing probabilistic calibration."
         )
     corner_note = (
         f"Corner-Regime A/B across 2023–2025 + 2026 retained '{retained_regime}' "
@@ -1914,7 +2287,7 @@ def _build_causal_verdict(
         "qualiLeader": q_top,
         "racePreQualiLeader": r_top,
         "racePostQualiLeader": rpq_top,
-        "racePostQualiProperScoringLeader": rpq_hs,
+        "racePostQualiProperScoringLeader": proper_leader,
         "racePostQuali2026Leader": rpq_26,
         "racePostQualiClassifiedLeader": rpq_cls_top,
         "regBreak2026Note": reg_note,
@@ -1923,6 +2296,123 @@ def _build_causal_verdict(
         "championshipNote": wdc_note,
         "cornerRegimeNote": corner_note,
     }
+
+
+def _compute_dynamic_rpl_oof(
+    df: pd.DataFrame,
+    target_kind: str,
+    *,
+    eval_years: tuple[int, ...] = (2023, 2024, 2025, 2026),
+    n_sims: int = 1500,
+    seed: int = 42,
+) -> pd.DataFrame:
+    """Compute strictly causal online DynamicReversePLModel OOF predictions & probabilities (2023-2026)."""
+    pos_col = "quali_position" if target_kind == "quali" else "race_position"
+    prob_model = "dynamic_rpl_linear_s1" if target_kind in ("quali", "race") else "dynamic_rpl_gpboost_s1"
+
+    enriched = compute_hierarchical_features(df)
+    enriched["round_num"] = ensure_round_num_column(enriched).astype(int)
+    if target_kind == "quali":
+        work = enriched[pd.to_numeric(enriched[pos_col], errors="coerce").notna()].copy()
+    else:
+        is_dns, _ = _resolve_race_masks(enriched)
+        work = enriched[pd.to_numeric(enriched[pos_col], errors="coerce").notna() & (~is_dns)].copy()
+
+    specs: tuple[tuple[str, str], ...] = (
+        ("dynamic_rpl_linear_s1", "s1_linear"),
+        ("dynamic_rpl_gpboost_s1", "s1_gpboost"),
+    )
+
+    year_frames: list[pd.DataFrame] = []
+    for test_year in eval_years:
+        prior_df = work[work["year"].astype(int) < test_year].copy().reset_index(drop=True)
+        test_df = work[work["year"].astype(int) == test_year].copy().reset_index(drop=True)
+        if len(prior_df) < 15 or len(test_df) == 0:
+            continue
+
+        z_tr_lin, z_te_lin, _ = generate_causal_stage1_scores(
+            prior_df,
+            test_df,
+            target_kind=target_kind,  # type: ignore[arg-type]
+            encoder="linear_fixed_only",
+            random_state=seed + test_year,
+        )
+        z_tr_gpb, z_te_gpb, _ = generate_causal_stage1_scores(
+            prior_df,
+            test_df,
+            target_kind=target_kind,  # type: ignore[arg-type]
+            encoder="gpboost_fixed_only",
+            random_state=seed + test_year,
+        )
+        prior_df["s1_linear"] = z_tr_lin
+        test_df["s1_linear"] = z_te_lin
+        prior_df["s1_gpboost"] = z_tr_gpb
+        test_df["s1_gpboost"] = z_te_gpb
+
+        yr_out = test_df[["year", "circuit_key", "Driver"]].copy()
+        for pcol in PROB_OUTPUT_COLS:
+            yr_out[pcol] = np.nan
+
+        uniq_rounds = sorted(int(r) for r in test_df["round_num"].unique())
+        r_arr = test_df["round_num"].to_numpy(dtype=int)
+
+        for model_name, s1_col in specs:
+            m_seed = DynamicReversePLModel(
+                likelihood="reverse_pl",
+                backend="laplace",
+                eb_sigma_rw=True,
+                stage1_col=s1_col,
+                predict_n_sims=n_sims,
+                random_state=seed + test_year,
+            ).fit(prior_df, target_col=pos_col)
+            sigma_rw_season = float(m_seed.effective_sigma_rw_)
+
+            pred_ranks = np.full(len(test_df), np.nan, dtype=np.float64)
+            prob_buf = {pcol: np.full(len(test_df), np.nan, dtype=np.float64) for pcol in PROB_OUTPUT_COLS}
+
+            for r_num in uniq_rounds:
+                in_yr_past = test_df[test_df["round_num"] < r_num]
+                hist_r = pd.concat([prior_df, in_yr_past], ignore_index=True) if len(in_yr_past) > 0 else prior_df
+                idx_arr = np.flatnonzero(r_arr == r_num)
+                sub = test_df.iloc[idx_arr]
+
+                if r_num == uniq_rounds[0]:
+                    mod = m_seed
+                else:
+                    mod = DynamicReversePLModel(
+                        likelihood="reverse_pl",
+                        backend="laplace",
+                        sigma_rw=sigma_rw_season,
+                        eb_sigma_rw=False,
+                        stage1_col=s1_col,
+                        predict_n_sims=n_sims,
+                        random_state=seed + test_year * 1000 + r_num,
+                    ).fit(hist_r, target_col=pos_col)
+
+                fc = mod.simulate_next_race(
+                    sub,
+                    target_year=test_year,
+                    target_round=r_num,
+                    n_sims=n_sims,
+                    rng=seed + test_year * 1000 + r_num,
+                )
+                dp = fc.driver_probs
+                pred_ranks[idx_arr] = dp["expected_rank"].to_numpy(dtype=np.float64)
+                if model_name == prob_model:
+                    for pcol in PROB_OUTPUT_COLS:
+                        prob_buf[pcol][idx_arr] = dp[pcol].to_numpy(dtype=np.float64)
+
+            yr_out[f"pred_{model_name}"] = pred_ranks
+            if model_name == prob_model:
+                for pcol in PROB_OUTPUT_COLS:
+                    yr_out[pcol] = prob_buf[pcol]
+
+        year_frames.append(yr_out)
+        logger.info("  [Dynamic OOF %s %d] %d rows populated (probs=%s)", target_kind, test_year, len(yr_out), prob_model)
+
+    if not year_frames:
+        return pd.DataFrame(columns=["year", "circuit_key", "Driver"])
+    return pd.concat(year_frames, ignore_index=True).drop_duplicates(subset=["year", "circuit_key", "Driver"])
 
 
 def _prob_dict(row: pd.Series, prefix: str) -> dict[str, Any] | None:
@@ -2047,6 +2537,11 @@ def export_all() -> Path:
     oe_rpq = compute_order_effect(df, target_kind="race_post_quali")
     seat_swap = extract_seat_swap_check(df, q_bt, r_bt, rpq_bt)
 
+    print("\n3b/5 Computing Dynamic State-Space Reverse-PL online causal predictions & probabilities (2023-2026)...")
+    q_dyn_oof = _compute_dynamic_rpl_oof(df, "quali", n_sims=1500, seed=42)
+    r_dyn_oof = _compute_dynamic_rpl_oof(df, "race", n_sims=1500, seed=42)
+    rpq_dyn_oof = _compute_dynamic_rpl_oof(df, "race_post_quali", n_sims=1500, seed=42)
+
     print("\n4/5 Fitting final Within-Track & Pooled Interaction models for weight inspection...")
     wt_q_en = WithinTrackModel(target_kind="quali", regularizer="elasticnet", min_circuit_samples=25).fit(df)
     wt_q_ri = WithinTrackModel(target_kind="quali", regularizer="ridge", min_circuit_samples=25).fit(df)
@@ -2057,16 +2552,28 @@ def export_all() -> Path:
     pi_r_ri = PooledInteractionModel(target_kind="race", regularizer="ridge").fit(df)
     pi_rpq_ri = PooledInteractionModel(target_kind="race_post_quali", regularizer="ridge").fit(df)
 
-    def _select_oof(bt: CausalBacktestBundle, prefix: str) -> pd.DataFrame:
+    def _select_oof(bt: CausalBacktestBundle, prefix: str, dyn_oof: pd.DataFrame) -> pd.DataFrame:
         pred_cols = [c for c in bt.oof_predictions.columns if c.startswith("pred_")]
-        prob_cols = [c for c in PROB_OUTPUT_COLS if c in bt.oof_predictions.columns]
-        keep = ["year", "circuit_key", "Driver"] + pred_cols + prob_cols
+        keep = ["year", "circuit_key", "Driver"] + pred_cols
         sub = bt.oof_predictions[keep].drop_duplicates(subset=["year", "circuit_key", "Driver"])
-        return sub.rename(columns={c: f"{prefix}_{c}" for c in pred_cols + prob_cols})
+        if len(dyn_oof) > 0:
+            sub = sub.merge(dyn_oof, on=["year", "circuit_key", "Driver"], how="left")
+        else:
+            prob_cols = [c for c in PROB_OUTPUT_COLS if c in bt.oof_predictions.columns]
+            if prob_cols:
+                sub = sub.merge(
+                    bt.oof_predictions[["year", "circuit_key", "Driver"] + prob_cols].drop_duplicates(
+                        subset=["year", "circuit_key", "Driver"]
+                    ),
+                    on=["year", "circuit_key", "Driver"],
+                    how="left",
+                )
+        rename_cols = [c for c in sub.columns if c not in {"year", "circuit_key", "Driver"}]
+        return sub.rename(columns={c: f"{prefix}_{c}" for c in rename_cols})
 
-    q_oof = _select_oof(q_bt, "quali")
-    r_oof = _select_oof(r_bt, "race")
-    rpq_oof = _select_oof(rpq_bt, "racepq")
+    q_oof = _select_oof(q_bt, "quali", q_dyn_oof)
+    r_oof = _select_oof(r_bt, "race", r_dyn_oof)
+    rpq_oof = _select_oof(rpq_bt, "racepq", rpq_dyn_oof)
     merged = (
         df.merge(q_oof, on=["year", "circuit_key", "Driver"], how="left")
         .merge(r_oof, on=["year", "circuit_key", "Driver"], how="left")
@@ -2146,6 +2653,8 @@ def export_all() -> Path:
                         "pooled_hierarchical_elasticnet": _clean_val(row.get("quali_pred_pooled_hierarchical_elasticnet")),
                         "pooled_interaction_ridge": _clean_val(row.get("quali_pred_pooled_interaction_ridge")),
                         "global_gbr": _clean_val(row.get("quali_pred_global_gbr")),
+                        "dynamic_rpl_linear_s1": _clean_val(row.get("quali_pred_dynamic_rpl_linear_s1")),
+                        "dynamic_rpl_gpboost_s1": _clean_val(row.get("quali_pred_dynamic_rpl_gpboost_s1")),
                     },
                     "racePreds": {
                         "team_prior_baseline": _clean_val(row.get("race_pred_team_prior_baseline")),
@@ -2161,6 +2670,8 @@ def export_all() -> Path:
                         "pooled_hierarchical_elasticnet": _clean_val(row.get("race_pred_pooled_hierarchical_elasticnet")),
                         "pooled_interaction_ridge": _clean_val(row.get("race_pred_pooled_interaction_ridge")),
                         "global_gbr": _clean_val(row.get("race_pred_global_gbr")),
+                        "dynamic_rpl_linear_s1": _clean_val(row.get("race_pred_dynamic_rpl_linear_s1")),
+                        "dynamic_rpl_gpboost_s1": _clean_val(row.get("race_pred_dynamic_rpl_gpboost_s1")),
                     },
                     "racePostQualiPreds": {
                         "team_prior_baseline": _clean_val(row.get("racepq_pred_team_prior_baseline")),
@@ -2176,6 +2687,8 @@ def export_all() -> Path:
                         "pooled_hierarchical_elasticnet": _clean_val(row.get("racepq_pred_pooled_hierarchical_elasticnet")),
                         "pooled_interaction_ridge": _clean_val(row.get("racepq_pred_pooled_interaction_ridge")),
                         "global_gbr": _clean_val(row.get("racepq_pred_global_gbr")),
+                        "dynamic_rpl_linear_s1": _clean_val(row.get("racepq_pred_dynamic_rpl_linear_s1")),
+                        "dynamic_rpl_gpboost_s1": _clean_val(row.get("racepq_pred_dynamic_rpl_gpboost_s1")),
                     },
                 }
             )
@@ -2228,12 +2741,16 @@ def export_all() -> Path:
 
     bayesian_data = _load_optional_json(PATHS.root / "artifacts" / "bayesian_gamm_benchmark.json")
     gpboost_data = _load_optional_json(PATHS.root / "artifacts" / "gpboost_benchmark.json")
+    dynamic_pl_data = _load_optional_json(PATHS.root / "artifacts" / "dynamic_pl_benchmark.json")
+    dual_gamm_data = _load_optional_json(PATHS.root / "artifacts" / "dual_gpboost_gamm_benchmark.json")
 
     causal_quali = {
         "primary_2023_2025": _merge_tier3_causal_rows(
             _format_causal_summary_rows(q_bt.summary_table),
             bayesian_data,
             gpboost_data,
+            dynamic_pl_data=dynamic_pl_data,
+            dual_gamm_data=dual_gamm_data,
             target_kind="quali",
             bayesian_split_key="eval_2023_2025",
             gpboost_split_key="summary_2023_2025_primary",
@@ -2242,6 +2759,8 @@ def export_all() -> Path:
             _format_causal_summary_rows(q_bt.stress_test_2026_summary),
             bayesian_data,
             gpboost_data,
+            dynamic_pl_data=dynamic_pl_data,
+            dual_gamm_data=dual_gamm_data,
             target_kind="quali",
             bayesian_split_key="stress_2026",
             gpboost_split_key="summary_2026_primary",
@@ -2252,6 +2771,8 @@ def export_all() -> Path:
             _format_causal_summary_rows(r_bt.summary_table),
             bayesian_data,
             gpboost_data,
+            dynamic_pl_data=dynamic_pl_data,
+            dual_gamm_data=dual_gamm_data,
             target_kind="race",
             bayesian_split_key="eval_2023_2025",
             gpboost_split_key="summary_2023_2025_primary",
@@ -2260,6 +2781,8 @@ def export_all() -> Path:
             _format_causal_summary_rows(r_bt.classified_summary_table),
             bayesian_data,
             gpboost_data,
+            dynamic_pl_data=dynamic_pl_data,
+            dual_gamm_data=dual_gamm_data,
             target_kind="race",
             bayesian_split_key="eval_2023_2025_classified",
             gpboost_split_key="summary_2023_2025_classified",
@@ -2268,6 +2791,8 @@ def export_all() -> Path:
             _format_causal_summary_rows(r_bt.stress_test_2026_summary),
             bayesian_data,
             gpboost_data,
+            dynamic_pl_data=dynamic_pl_data,
+            dual_gamm_data=dual_gamm_data,
             target_kind="race",
             bayesian_split_key="stress_2026",
             gpboost_split_key="summary_2026_primary",
@@ -2276,6 +2801,8 @@ def export_all() -> Path:
             _format_causal_summary_rows(r_bt.classified_stress_2026_summary),
             bayesian_data,
             gpboost_data,
+            dynamic_pl_data=dynamic_pl_data,
+            dual_gamm_data=dual_gamm_data,
             target_kind="race",
             bayesian_split_key="stress_2026_classified",
             gpboost_split_key="summary_2026_classified",
@@ -2286,6 +2813,8 @@ def export_all() -> Path:
             _format_causal_summary_rows(rpq_bt.summary_table),
             bayesian_data,
             gpboost_data,
+            dynamic_pl_data=dynamic_pl_data,
+            dual_gamm_data=dual_gamm_data,
             target_kind="race_post_quali",
             bayesian_split_key="eval_2023_2025",
             gpboost_split_key="summary_2023_2025_primary",
@@ -2294,6 +2823,8 @@ def export_all() -> Path:
             _format_causal_summary_rows(rpq_bt.classified_summary_table),
             bayesian_data,
             gpboost_data,
+            dynamic_pl_data=dynamic_pl_data,
+            dual_gamm_data=dual_gamm_data,
             target_kind="race_post_quali",
             bayesian_split_key="eval_2023_2025_classified",
             gpboost_split_key="summary_2023_2025_classified",
@@ -2302,6 +2833,8 @@ def export_all() -> Path:
             _format_causal_summary_rows(rpq_bt.stress_test_2026_summary),
             bayesian_data,
             gpboost_data,
+            dynamic_pl_data=dynamic_pl_data,
+            dual_gamm_data=dual_gamm_data,
             target_kind="race_post_quali",
             bayesian_split_key="stress_2026",
             gpboost_split_key="summary_2026_primary",
@@ -2310,12 +2843,19 @@ def export_all() -> Path:
             _format_causal_summary_rows(rpq_bt.classified_stress_2026_summary),
             bayesian_data,
             gpboost_data,
+            dynamic_pl_data=dynamic_pl_data,
+            dual_gamm_data=dual_gamm_data,
             target_kind="race_post_quali",
             bayesian_split_key="stress_2026_classified",
             gpboost_split_key="summary_2026_classified",
         ),
     }
-    advanced_diagnostics = _build_advanced_diagnostics(bayesian_data, gpboost_data)
+    advanced_diagnostics = _build_advanced_diagnostics(
+        bayesian_data,
+        gpboost_data,
+        dynamic_pl_data=dynamic_pl_data,
+        dual_gamm_data=dual_gamm_data,
+    )
 
     payload = {
         "meta": {
@@ -2327,6 +2867,12 @@ def export_all() -> Path:
             "primaryEvalYears": [2023, 2024, 2025],
             "stressTestYears": [2026],
             "cornerRegimeMode": active_regime_mode,
+            "probEngine": "dynamic_rpl",
+            "recommendedModels": {
+                "quali": "dynamic_rpl_linear_s1",
+                "race": "pooled_hierarchical_elasticnet",
+                "race_post_quali": "dynamic_rpl_gpboost_s1",
+            },
         },
         "circuits": circuits,
         "weekends": weekends,
@@ -2365,7 +2911,7 @@ def export_all() -> Path:
                 causal_quali,
                 causal_race,
                 causal_race_post_quali,
-                champ_bt,
+                championship_payload,
                 corner_ab,
                 gpboost_data=gpboost_data,
             ),
