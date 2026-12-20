@@ -13,7 +13,10 @@ export type ModelKey =
   | 'pooled_interaction_ridge'
   | 'within_track_elasticnet'
   | 'within_track_ridge'
-  | 'global_gbr';
+  | 'global_gbr'
+  | 'bayesian_quali_gamm'
+  | 'horseshoe_spline_attrition'
+  | 'gpboost_mixed_effects';
 
 export type OrderEffectModelKey =
   | 'hierarchical_prior_baseline'
@@ -261,6 +264,79 @@ export interface CausalLeaderSnippet {
   p1HitRate: number;
 }
 
+export interface ShapMainEffectRow {
+  feature: string;
+  meanAbsShap: number;
+  r2Linear: number;
+  nonLinearity: number;
+}
+
+export interface ShapInteractionRow {
+  featureA: string;
+  featureB: string;
+  meanAbsInteraction: number;
+  sharePct: number;
+}
+
+export interface ShapSplitAudit {
+  topMainEffects: ShapMainEffectRow[];
+  topInteractions: ShapInteractionRow[];
+  gpboostVsElasticNet: {
+    deltaRho: number;
+    pValue: number;
+    winRate: number;
+  };
+}
+
+export interface BayesianCoverageRow {
+  cohort: string;
+  cohortKey: string;
+  target: TargetMode;
+  bayesianModel: ModelKey;
+  nRows: number;
+  bayesianCoverage68: number;
+  bayesianWidth68: number;
+  pureHistoryCoverage68: number;
+  covariateAttritionCoverage68: number;
+  bayesianCoverage90: number;
+}
+
+export interface BayesianMeffSummary {
+  min: number;
+  max: number;
+  mean: number;
+  nDesignCols: number;
+  byFold: Record<string, number>;
+}
+
+export interface AdvancedDiagnosticsPayload {
+  shapAudit: Record<
+    TargetMode,
+    {
+      primary_2023_2025: ShapSplitAudit;
+      stress_2026: ShapSplitAudit;
+    }
+  >;
+  bayesianCalibration: {
+    coverageTable: BayesianCoverageRow[];
+    posteriorHighlights: {
+      studentTNuRange: {
+        min: number;
+        max: number;
+        byFold: Record<string, number>;
+      };
+      horseshoeMeffByTarget: Record<TargetMode, BayesianMeffSummary>;
+      nonlinearSplineFindings: Array<{
+        target: TargetMode;
+        feature: string;
+        maxAbsMean: number;
+        foldsActive: number;
+      }>;
+      mcmcRhatNote: string;
+    };
+  };
+}
+
 export interface CausalValidationPayload {
   quali: {
     primary_2023_2025: CausalModelMetricRow[];
@@ -284,15 +360,29 @@ export interface CausalValidationPayload {
     arms: CornerRegimeArmSummary[];
     rows: CornerRegimeModelRow[];
   };
+  advancedDiagnostics?: AdvancedDiagnosticsPayload;
   verdict: {
     headline: string;
     summary: string;
     qualiLeader: CausalLeaderSnippet;
     racePreQualiLeader: CausalLeaderSnippet;
     racePostQualiLeader: CausalLeaderSnippet;
+    racePostQualiProperScoringLeader?: {
+      model: ModelKey;
+      label: string;
+      spearman: number;
+      meanPosError: number;
+      p1HitRate: number;
+      brierWin: number;
+      brierTop3: number;
+      logLossWin: number;
+      orderLogScore: number;
+    };
+    racePostQuali2026Leader?: CausalLeaderSnippet;
     racePostQualiClassifiedLeader: CausalLeaderSnippet;
     regBreak2026Note: string;
     attritionVsRegressionNote: string;
+    gpboostNullResultNote?: string;
     championshipNote: string;
     cornerRegimeNote: string;
   };
@@ -551,6 +641,9 @@ export const MODEL_LABELS: Record<ModelKey, string> = {
   within_track_elasticnet: 'Within-Track ElasticNet',
   within_track_ridge: 'Within-Track Ridge',
   global_gbr: 'Gradient Boosted Trees',
+  bayesian_quali_gamm: 'Bayesian Quali GAMM (Student-t + Horseshoe)',
+  horseshoe_spline_attrition: 'Horseshoe-Spline Attrition (Reverse-PL)',
+  gpboost_mixed_effects: 'GPBoost Mixed-Effects GBDT',
 };
 
 export const MODEL_SHORT_LABELS: Record<ModelKey, string> = {
@@ -569,6 +662,9 @@ export const MODEL_SHORT_LABELS: Record<ModelKey, string> = {
   within_track_elasticnet: 'WT ElasticNet',
   within_track_ridge: 'WT Ridge',
   global_gbr: 'GB Trees',
+  bayesian_quali_gamm: 'Bayesian GAMM',
+  horseshoe_spline_attrition: 'Horseshoe Attrition',
+  gpboost_mixed_effects: 'GPBoost Mixed',
 };
 
 export const FEATURE_LABELS: Record<string, string> = {
@@ -598,8 +694,11 @@ export const FEATURE_LABELS: Record<string, string> = {
   sprint_quali_pace_delta: 'Sprint Quali Pace Δ (s)',
   quali_constructor_rolling_form: 'Quali Constructor Rolling Form',
   quali_driver_within_constructor_offset: 'Quali Driver|Car Skill Offset',
+  quali_hierarchical_prior_score: 'Quali Hierarchical Prior',
   race_constructor_rolling_form: 'Race Constructor Rolling Form',
   race_driver_within_constructor_offset: 'Race Driver|Car Skill Offset',
+  race_hierarchical_prior_score: 'Race Hierarchical Prior',
+  straight_fraction: 'Straight Distance Share',
 };
 
 export const TELEMETRY_THEATRE_TRACKS = new Set([

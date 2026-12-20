@@ -226,8 +226,12 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(within(kpiSection).getByText('Pre-Quali Race')).toBeInTheDocument();
     expect(within(kpiSection).getByText('Post-Quali Race')).toBeInTheDocument();
 
-    // Tab 1: Model Ladder (default)
+    // Tab 1: Model Ladder (default — 16 models, Tiers 0–3)
     expect(screen.getByRole('tab', { name: 'Model Ladder', selected: true })).toBeInTheDocument();
+    expect(screen.getByText(/16-Model Causal Ladder \(Primary 2023–2025/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Bayesian Quali GAMM \(Student-t \+ Horseshoe\)/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/GPBoost Mixed-Effects GBDT/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Tier 3 · Bayesian \/ Mixed-Effects/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Pooled Hierarchical EN/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Online Nested Prior/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Attrition Pure History \(a\.tw\)/i).length).toBeGreaterThanOrEqual(1);
@@ -241,12 +245,14 @@ describe('Within-Track F1 Predictor Web App', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Race \(Post-Quali\)/i }));
     expect(screen.getByRole('radiogroup', { name: /Race scope/i })).toBeInTheDocument();
     expect(screen.getByText(/Post-Pen Grid/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Horseshoe-Spline Attrition \(Reverse-PL\)/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/GPBoost Mixed-Effects GBDT/i).length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole('radio', { name: /Classified Finishers/i }));
     expect(screen.getAllByText(/0\.821/).length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole('radio', { name: /2026 Reg Break/i }));
-    expect(screen.getByText(/14-Model Causal Ladder \(2026 Reg Break \(23 GPs\)\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/16-Model Causal Ladder \(2026 Reg Break \(23 GPs\)\)/i)).toBeInTheDocument();
 
     // Tab 2: Diagnostics & Learning
     fireEvent.click(screen.getByRole('tab', { name: /Diagnostics & Learning/i }));
@@ -258,6 +264,17 @@ describe('Within-Track F1 Predictor Web App', () => {
 
     // Tab 3: Ablations & Reality Checks
     fireEvent.click(screen.getByRole('tab', { name: /Ablations & Reality Checks/i }));
+    expect(
+      screen.getByText(/Bayesian Uncertainty Calibration/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/2026 Madring Debut/i)).toBeInTheDocument();
+    expect(screen.getByText(/2026 Cadillac R1/i)).toBeInTheDocument();
+    expect(screen.getByText(/Backmarkers P15\+/i)).toBeInTheDocument();
+    expect(screen.getByText(/Student-t/i)).toBeInTheDocument();
+    expect(screen.getByText(/GPBoost Mixed-Effects & TreeSHAP Interaction Audit/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Top Main Effects & Linearity/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Top Pairwise Interactions/i })).toBeInTheDocument();
+    expect(screen.getByText(/GPBoost vs EN:/i)).toBeInTheDocument();
     expect(
       screen.getByText(/Fixed km\/h vs\. Era-Quantile vs\. Lateral-G Corner Thresholds/i)
     ).toBeInTheDocument();

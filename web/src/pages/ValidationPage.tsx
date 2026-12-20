@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Activity,
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
@@ -8,6 +9,7 @@ import {
   Database,
   Layers,
   Scale,
+  ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
 import {
@@ -29,6 +31,7 @@ import {
 } from 'recharts';
 import { f1Data } from '../data/loadData';
 import {
+  FEATURE_LABELS,
   MODEL_LABELS,
   MODEL_SHORT_LABELS,
   formatCircuitLabel,
@@ -75,6 +78,9 @@ function getCircuitColor(ckey: string): string {
 function tierBadgeStyle(tier: number | undefined): string {
   if (tier === 0) return 'bg-surface-subtle text-ink-secondary border-hairline';
   if (tier === 1) return 'bg-accent/10 text-accent border-accent/30';
+  if (tier === 3) {
+    return 'bg-[#7C3AED]/10 text-[#6D28D9] dark:text-[#C4B5FD] border-[#7C3AED]/35 dark:border-[#A78BFA]/40';
+  }
   return 'bg-regime-fast-bg text-regime-fast border-regime-fast/30';
 }
 
@@ -82,8 +88,35 @@ function tierBarColor(row: CausalModelMetricRow): string {
   if (row.model === 'random_shuffle') return '#86868B';
   if (row.tier === 0) return '#D97706';
   if (row.tier === 1) return '#0071E3';
+  if (row.tier === 3) return '#7C3AED';
   if (row.model === 'global_gbr') return '#E11D48';
   return '#059669';
+}
+
+function formatFeatureName(feature: string): string {
+  if (FEATURE_LABELS[feature]) return FEATURE_LABELS[feature];
+  return feature
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function targetShortLabel(target: TargetMode): string {
+  if (target === 'quali') return 'Quali';
+  if (target === 'race_post_quali') return 'Post-Quali';
+  return 'Pre-Quali';
+}
+
+function formatCoveragePct(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+  return `${(v * 100).toFixed(1)}%`;
+}
+
+function coverageDeltaTone(cov: number, nRows: number): string {
+  if (nRows < 15) return 'text-ink-secondary';
+  const diff = Math.abs(cov - 0.683);
+  if (diff <= 0.08) return 'text-regime-fast';
+  if (diff <= 0.16) return 'text-ink-primary';
+  return 'text-regime-medium';
 }
 
 const ORDER_SERIES_META: Record<
@@ -398,10 +431,38 @@ export function ValidationPage() {
     [cornerAB.rows, targetMode]
   );
 
+  const retainedCornerArm =
+    cornerAB.arms.find((a) => a.regimeMode === cornerAB.defaultRetained) ?? cornerAB.arms[0];
+  const fixedCornerArm = cornerAB.arms.find((a) => a.regimeMode === 'fixed_kmh');
+  const lateralCornerArm = cornerAB.arms.find((a) => a.regimeMode === 'lateral_g');
+  const eraCornerArm = cornerAB.arms.find((a) => a.regimeMode === 'era_quantile');
+
+  const advancedDiag = causal.advancedDiagnostics;
+  const bayesianCal = advancedDiag?.bayesianCalibration;
+  const filteredCoverageRows = useMemo(
+    () => (bayesianCal?.coverageTable ?? []).filter((r) => r.target === targetMode),
+    [bayesianCal, targetMode]
+  );
+  const posteriorHighlights = bayesianCal?.posteriorHighlights;
+  const activeMeff = posteriorHighlights?.horseshoeMeffByTarget[targetMode];
+  const activeSplineFindings = useMemo(
+    () =>
+      (posteriorHighlights?.nonlinearSplineFindings ?? []).filter((f) => f.target === targetMode),
+    [posteriorHighlights, targetMode]
+  );
+  const activeShapAudit =
+    advancedDiag?.shapAudit[targetMode][evalSplit === 'primary' ? 'primary_2023_2025' : 'stress_2026'];
+
   const teamPriorQualiRho =
     causal.quali.primary_2023_2025.find((r) => r.model === 'team_prior_baseline')?.spearman ?? 0;
   const teamPriorRaceRho =
     causal.race.primary_2023_2025.find((r) => r.model === 'team_prior_baseline')?.spearman ?? 0;
+
+  const qualiLeader = causal.verdict.qualiLeader;
+  const preRaceLeader = causal.verdict.racePreQualiLeader;
+  const postRaceLeader = causal.verdict.racePostQualiLeader;
+  const postProperLeader = causal.verdict.racePostQualiProperScoringLeader;
+  const post2026Leader = causal.verdict.racePostQuali2026Leader;
 
   const splitBadgeLabel =
     evalSplit === 'primary'
@@ -622,14 +683,50 @@ export function ValidationPage() {
           <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-regime-fast" aria-hidden="true" />
           <div className="min-w-0 space-y-0.5">
             <p className="text-[13px] font-bold text-ink-primary">
-              {evalSplit === 'stress2026'
-                ? '2026 22-car / active-aero reset: Pooled Hierarchical ElasticNet retains #1 across Qualifying, Pre-Quali Race & Post-Quali Race.'
-                : 'Causal Forward-Chaining (2023–2025): Pooled Hierarchical ElasticNet leads all 3 estimands over static priors & Saturday grid.'}
+              {evalSplit === 'stress2026' ? (
+                <>
+                  2026 22-car / active-aero reset:{' '}
+                  {post2026Leader
+                    ? `${MODEL_SHORT_LABELS[post2026Leader.model] ?? post2026Leader.label} leads Post-Quali Race (ρ = ${post2026Leader.spearman.toFixed(3)})`
+                    : 'Horseshoe-Spline Attrition leads Post-Quali Race'}{' '}
+                  while Pooled Hier EN leads Qualifying (
+                  {heroKpis[0]?.best?.spearman?.toFixed(3) ?? '0.876'}) &amp; Pre-Quali Race (
+                  {heroKpis[1]?.best?.spearman?.toFixed(3) ?? '0.713'}).
+                </>
+              ) : (
+                <>
+                  Causal Forward-Chaining (2023–2025):{' '}
+                  {MODEL_SHORT_LABELS[qualiLeader.model] ?? qualiLeader.label} leads Qualifying (
+                  <span className="normal-case">ρ</span> = {qualiLeader.spearman.toFixed(3)}) ·{' '}
+                  {MODEL_SHORT_LABELS[preRaceLeader.model] ?? preRaceLeader.label} leads Pre-Quali (
+                  {preRaceLeader.spearman.toFixed(3)}) &amp; Post-Quali point order (
+                  {postRaceLeader.spearman.toFixed(3)}).
+                </>
+              )}
             </p>
             <p className="text-[12.5px] leading-snug text-ink-secondary">
-              {evalSplit === 'stress2026'
-                ? causal.verdict.regBreak2026Note
-                : `Excluding DNFs lifts Post-Quali peak to ρ = ${causal.verdict.racePostQualiClassifiedLeader.spearman.toFixed(3)}, while Attrition+Covariates adds calibrated win/top-3 probabilities (Brier = 0.038).`}
+              {evalSplit === 'stress2026' ? (
+                causal.verdict.regBreak2026Note
+              ) : (
+                <>
+                  {postProperLeader ? (
+                    <>
+                      Horseshoe-Spline Attrition sweeps Post-Quali proper scoring (Win Brier{' '}
+                      {postProperLeader.brierWin.toFixed(4)}, Order Log{' '}
+                      {postProperLeader.orderLogScore.toFixed(2)}, P1{' '}
+                      {(postProperLeader.p1HitRate * 100).toFixed(1)}%)
+                      {post2026Leader
+                        ? ` & leads 2026 Post-Quali (ρ = ${post2026Leader.spearman.toFixed(3)})`
+                        : ''}
+                      ; excluding DNFs lifts classified peak to{' '}
+                      <span className="normal-case">ρ</span> ={' '}
+                      {causal.verdict.racePostQualiClassifiedLeader.spearman.toFixed(3)}.
+                    </>
+                  ) : (
+                    causal.verdict.attritionVsRegressionNote
+                  )}
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -678,22 +775,27 @@ export function ValidationPage() {
 
       {/* TAB 1: Model Ladder (Default) */}
       {activeTab === 'ladder' && (
-        <div role="tabpanel" className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <section className="min-w-0 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-5">
+        <div
+          role="tabpanel"
+          className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,4.2fr)_minmax(0,7.8fr)]"
+        >
+          <section className="flex min-w-0 flex-col rounded-2xl border border-hairline bg-surface p-5">
             <div className="mb-3 space-y-1">
               <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
                 Complexity Ladder (Spearman <span className="normal-case">ρ</span>)
               </h2>
               <p className="text-[12px] text-ink-secondary">
-                {splitBadgeLabel} · Higher <span className="normal-case">ρ</span> is better.
+                {splitBadgeLabel} · {summaryRows.length} models · Higher{' '}
+                <span className="normal-case">ρ</span> is better.
               </p>
             </div>
-            <div className="h-[465px] w-full">
+            <div className="min-h-[580px] flex-1 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={ladderChartData}
                   layout="vertical"
-                  margin={{ top: 4, right: 20, left: 4, bottom: 4 }}
+                  barCategoryGap="20%"
+                  margin={{ top: 4, right: 16, left: 2, bottom: 4 }}
                 >
                   <CartesianGrid
                     strokeDasharray="3 3"
@@ -712,8 +814,8 @@ export function ValidationPage() {
                   <YAxis
                     type="category"
                     dataKey="model"
-                    width={106}
-                    tick={{ fontSize: 11, fill: 'var(--color-ink-primary)', fontWeight: 600 }}
+                    width={122}
+                    tick={{ fontSize: 10.5, fill: 'var(--color-ink-primary)', fontWeight: 600 }}
                   />
                   <ReferenceLine x={0} stroke="var(--color-ink-tertiary)" />
                   <Tooltip
@@ -750,18 +852,22 @@ export function ValidationPage() {
                 </BarChart>
               </ResponsiveContainer>
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-ink-secondary">
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-hairline/60 pt-2.5 text-[11px] text-ink-secondary">
               <span className="inline-flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-[#D97706]" />
-                Tier 0 Baselines / Prior
+                Tier 0 · Baselines / Prior
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-[#0071E3]" />
-                Tier 1 Global Ridge
+                Tier 1 · Global Ridge
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-[#059669]" />
-                Tier 2 Track-Specific / Attrition
+                Tier 2 · Track / Attrition
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full bg-[#7C3AED]" />
+                Tier 3 · Bayesian / Mixed-Effects
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-2 w-2 rounded-full bg-[#E11D48]" />
@@ -770,11 +876,11 @@ export function ValidationPage() {
             </div>
           </section>
 
-          <section className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-surface lg:col-span-7">
+          <section className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-surface">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
               <div>
                 <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
-                  14-Model Causal Ladder ({splitBadgeLabel})
+                  {summaryRows.length}-Model Causal Ladder ({splitBadgeLabel})
                 </h2>
                 <p className="text-[12px] text-ink-secondary">
                   Ranked by Spearman <span className="normal-case">ρ</span> · Click any model row
@@ -790,11 +896,11 @@ export function ValidationPage() {
                 <ArrowUpRight size={12} aria-hidden="true" />
               </button>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[11.5px] tabular-nums">
+            <div className="overflow-x-auto lg:overflow-x-visible">
+              <table className="w-full border-collapse text-left text-[11px] tabular-nums">
                 <thead>
-                  <tr className="border-b border-hairline bg-surface-subtle/60 text-[10px] font-semibold tracking-[0.02em] whitespace-nowrap text-ink-tertiary uppercase">
-                    <th className="px-2 py-2.5">Tier</th>
+                  <tr className="border-b border-hairline bg-surface-subtle/60 text-[9.5px] font-semibold tracking-[0.02em] whitespace-nowrap text-ink-tertiary uppercase">
+                    <th className="py-2.5 pr-1 pl-3">Tier</th>
                     <th className="px-1.5 py-2.5">Model</th>
                     <th className="px-1 py-2.5 text-right normal-case">ρ</th>
                     <th className="px-1 py-2.5 text-right normal-case">τ</th>
@@ -814,7 +920,7 @@ export function ValidationPage() {
                       Top-3 Brier
                     </th>
                     <th
-                      className="px-2 py-2.5 text-right"
+                      className="py-2.5 pr-3 pl-1 text-right"
                       title="Full-order log score (higher is better)"
                     >
                       Order Log
@@ -835,23 +941,28 @@ export function ValidationPage() {
                           canInspect ? 'cursor-pointer hover:bg-surface-subtle/80' : 'opacity-75'
                         } ${isSelected ? 'bg-accent/6' : ''}`}
                       >
-                        <td className="px-2 py-2.5">
+                        <td className="py-2.5 pr-1 pl-3">
                           <span
-                            className={`inline-block rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${tierBadgeStyle(row.tier)}`}
+                            className={`inline-block rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold ${tierBadgeStyle(row.tier)}`}
                           >
                             T{row.tier ?? 2}
                           </span>
                         </td>
-                        <td className="px-1.5 py-2.5">
+                        <td className="max-w-[270px] px-1.5 py-2.5">
                           <div className="flex items-center gap-1.5 font-semibold text-ink-primary">
-                            <span>{MODEL_LABELS[row.model] ?? row.label ?? row.model}</span>
+                            <span
+                              className="truncate"
+                              title={MODEL_LABELS[row.model] ?? row.label ?? row.model}
+                            >
+                              {MODEL_LABELS[row.model] ?? row.label ?? row.model}
+                            </span>
                             {idx === 0 && (
-                              <span className="rounded-full bg-regime-fast-bg px-1.5 py-0.5 text-[9.5px] font-bold text-regime-fast">
+                              <span className="shrink-0 rounded-full bg-regime-fast-bg px-1.5 py-0.5 text-[9px] font-bold text-regime-fast">
                                 Top <span className="normal-case">ρ</span>
                               </span>
                             )}
                             {baselineBadge && (
-                              <span className="rounded-full border border-hairline bg-surface-subtle px-1.5 py-0.5 text-[9.5px] font-semibold text-ink-secondary">
+                              <span className="shrink-0 rounded-full border border-hairline bg-surface-subtle px-1.5 py-0.5 text-[9px] font-semibold text-ink-secondary">
                                 {baselineBadge}
                               </span>
                             )}
@@ -861,7 +972,9 @@ export function ValidationPage() {
                           {row.spearman !== null ? row.spearman.toFixed(3) : '—'}
                         </td>
                         <td className="px-1 py-2.5 text-right text-ink-secondary">
-                          {row.kendall !== null ? row.kendall.toFixed(3) : '—'}
+                          {row.kendall !== null
+                            ? (Math.abs(row.kendall) < 0.0005 ? 0 : row.kendall).toFixed(3)
+                            : '—'}
                         </td>
                         <td className="px-1 py-2.5 text-right text-ink-secondary">
                           {row.meanPosError !== null ? `${row.meanPosError.toFixed(2)}` : '—'}
@@ -869,7 +982,7 @@ export function ValidationPage() {
                         <td className="px-1 py-2.5 text-right text-ink-secondary">
                           {row.top3Hits !== null ? (
                             row.top3Hits >= 0.999 ? (
-                              <span className="rounded-full bg-regime-fast-bg px-1.5 py-0.5 text-[10px] font-bold text-regime-fast">
+                              <span className="rounded-full bg-regime-fast-bg px-1.5 py-0.5 text-[9.5px] font-bold text-regime-fast">
                                 3/3
                               </span>
                             ) : (
@@ -888,7 +1001,7 @@ export function ValidationPage() {
                         <td className="px-1 py-2.5 text-right text-ink-secondary">
                           {row.brierTop3 !== null ? row.brierTop3.toFixed(4) : '—'}
                         </td>
-                        <td className="px-2 py-2.5 text-right text-ink-secondary">
+                        <td className="py-2.5 pr-3 pl-1 text-right text-ink-secondary">
                           {row.orderLogScore !== null ? row.orderLogScore.toFixed(2) : '—'}
                         </td>
                       </tr>
@@ -1235,6 +1348,322 @@ export function ValidationPage() {
       {/* TAB 3: Ablations & Reality Checks */}
       {activeTab === 'ablations' && (
         <div role="tabpanel" className="space-y-6">
+          {/* Bayesian Uncertainty Calibration & Posterior Diagnostics */}
+          {bayesianCal && posteriorHighlights && (
+            <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline px-5 py-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-[#6D28D9] uppercase dark:text-[#C4B5FD]">
+                    <ShieldCheck size={13} className="shrink-0" aria-hidden="true" />
+                    <span>
+                      Tier 3 Posterior Diagnostics ·{' '}
+                      {targetMode === 'quali'
+                        ? 'Bayesian Quali GAMM'
+                        : 'Horseshoe-Spline Attrition'}
+                    </span>
+                  </div>
+                  <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+                    Bayesian Uncertainty Calibration (<span className="normal-case">68% HDI</span>{' '}
+                    Target = 68.3%) &amp; Posterior Diagnostics
+                  </h2>
+                  <p className="text-[12px] text-ink-secondary">
+                    Out-of-sample rank interval coverage across 8 evaluation cohorts for{' '}
+                    <strong className="text-ink-primary">{targetShortLabel(targetMode)}</strong> vs.
+                    Pure-History Attrition and Covariate Attrition baselines.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7C3AED]/30 bg-[#7C3AED]/10 px-3 py-1 text-[11.5px] font-bold text-[#6D28D9] dark:border-[#A78BFA]/40 dark:text-[#C4B5FD]">
+                  Nominal 68.3% / 90.0%
+                </span>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-[12px] tabular-nums">
+                  <thead>
+                    <tr className="border-b border-hairline bg-surface-subtle/60 text-[10px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
+                      <th className="px-4 py-2.5">Cohort</th>
+                      <th className="px-2.5 py-2.5 text-right">N</th>
+                      <th className="px-2.5 py-2.5 text-right">Bayesian 68% Cov (Avg Width)</th>
+                      <th className="px-2.5 py-2.5 text-right">Pure-Hist 68%</th>
+                      <th className="px-2.5 py-2.5 text-right">Cov-Attr 68%</th>
+                      <th className="px-4 py-2.5 text-right">Bayesian 90% Cov</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline/60 whitespace-nowrap">
+                    {filteredCoverageRows.map((row) => (
+                      <tr
+                        key={`${row.target}-${row.cohortKey}`}
+                        className={
+                          row.cohortKey === 'eval_2023_2025' || row.cohortKey === 'stress_2026'
+                            ? 'bg-accent/[0.03] hover:bg-surface-subtle/60'
+                            : 'hover:bg-surface-subtle/60'
+                        }
+                      >
+                        <td className="px-4 py-2.5 font-semibold text-ink-primary">
+                          <span>{row.cohort}</span>
+                          {row.nRows <= 5 && (
+                            <span className="ml-1.5 rounded-full border border-hairline bg-surface-subtle px-1.5 py-0.5 text-[9.5px] font-semibold text-ink-tertiary">
+                              tiny n
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-2.5 py-2.5 text-right text-ink-secondary">
+                          {row.nRows.toLocaleString()}
+                        </td>
+                        <td className="px-2.5 py-2.5 text-right">
+                          <span
+                            className={`font-bold ${coverageDeltaTone(row.bayesianCoverage68, row.nRows)}`}
+                          >
+                            {formatCoveragePct(row.bayesianCoverage68)}
+                          </span>{' '}
+                          <span className="text-[11px] text-ink-tertiary">
+                            ({row.bayesianWidth68.toFixed(1)} pos)
+                          </span>
+                        </td>
+                        <td className="px-2.5 py-2.5 text-right text-ink-secondary">
+                          {formatCoveragePct(row.pureHistoryCoverage68)}
+                        </td>
+                        <td className="px-2.5 py-2.5 text-right text-ink-secondary">
+                          {formatCoveragePct(row.covariateAttritionCoverage68)}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-semibold text-ink-primary">
+                          {formatCoveragePct(row.bayesianCoverage90)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Posterior Highlight Pills + MCMC R-hat note */}
+              <div className="space-y-3 border-t border-hairline/70 bg-surface-subtle/40 px-5 py-3.5">
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3 tabular-nums">
+                  <div className="rounded-xl border border-hairline bg-surface px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold tracking-wider text-ink-tertiary uppercase">
+                      Student-t <span className="normal-case">ν</span> (Quali Heavy Tails)
+                    </p>
+                    <p className="mt-0.5 text-[14px] font-bold text-ink-primary normal-case">
+                      ν = {posteriorHighlights.studentTNuRange.min.toFixed(2)}–
+                      {posteriorHighlights.studentTNuRange.max.toFixed(2)}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-ink-secondary">
+                      {Object.entries(posteriorHighlights.studentTNuRange.byFold)
+                        .map(([yr, v]) => `${yr}: ${v.toFixed(2)}`)
+                        .join(' · ')}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-hairline bg-surface px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold tracking-wider text-ink-tertiary uppercase">
+                      Horseshoe <span className="normal-case">m_eff</span> Active Features
+                    </p>
+                    <p className="mt-0.5 text-[14px] font-bold text-ink-primary">
+                      {activeMeff
+                        ? `${targetShortLabel(targetMode)}: ${activeMeff.min.toFixed(1)}–${activeMeff.max.toFixed(1)} / ${activeMeff.nDesignCols}`
+                        : '—'}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-ink-secondary">
+                      Q {posteriorHighlights.horseshoeMeffByTarget.quali.min.toFixed(1)}–
+                      {posteriorHighlights.horseshoeMeffByTarget.quali.max.toFixed(1)}/
+                      {posteriorHighlights.horseshoeMeffByTarget.quali.nDesignCols} · Race{' '}
+                      {posteriorHighlights.horseshoeMeffByTarget.race.min.toFixed(1)}–
+                      {posteriorHighlights.horseshoeMeffByTarget.race.max.toFixed(1)}/
+                      {posteriorHighlights.horseshoeMeffByTarget.race.nDesignCols} · Post-Q{' '}
+                      {posteriorHighlights.horseshoeMeffByTarget.race_post_quali.min.toFixed(1)}–
+                      {posteriorHighlights.horseshoeMeffByTarget.race_post_quali.max.toFixed(1)}/
+                      {posteriorHighlights.horseshoeMeffByTarget.race_post_quali.nDesignCols}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-hairline bg-surface px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold tracking-wider text-ink-tertiary uppercase">
+                      Key Nonlinear B-Splines ({targetShortLabel(targetMode)})
+                    </p>
+                    <div className="mt-1 flex flex-wrap gap-1.5">
+                      {activeSplineFindings.map((sp) => (
+                        <span
+                          key={`${sp.target}-${sp.feature}`}
+                          className="rounded-full border border-[#7C3AED]/25 bg-[#7C3AED]/8 px-2 py-0.5 text-[10.5px] font-semibold text-[#6D28D9] dark:text-[#C4B5FD]"
+                          title={`max |mean spline| = ${sp.maxAbsMean.toFixed(3)}, active in ${sp.foldsActive}/4 folds`}
+                        >
+                          {formatFeatureName(sp.feature)} · {sp.foldsActive}/4
+                        </span>
+                      ))}
+                    </div>
+                    <p className="mt-1 text-[10.5px] text-ink-tertiary">
+                      Cross-target leads: Official Starting Grid, Qualifying Time Δ, Sector 2 Δ
+                    </p>
+                  </div>
+                </div>
+
+                <p className="rounded-lg border border-regime-medium/30 bg-regime-medium-bg px-3 py-2 text-[11.5px] leading-snug text-regime-medium">
+                  <strong className="font-bold">MCMC R&#x0302; Note:</strong>{' '}
+                  {posteriorHighlights.mcmcRhatNote}
+                </p>
+              </div>
+            </section>
+          )}
+
+          {/* GPBoost Mixed-Effects & TreeSHAP Interaction Audit */}
+          {activeShapAudit && (
+            <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline px-5 py-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-accent uppercase">
+                    <Activity size={13} className="shrink-0" aria-hidden="true" />
+                    <span>
+                      Non-Linearity &amp; Interaction Check ·{' '}
+                      {evalSplit === 'primary' ? 'Primary 2023–2025' : '2026 Stress Test'}
+                    </span>
+                  </div>
+                  <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+                    GPBoost Mixed-Effects &amp; TreeSHAP Interaction Audit (
+                    {targetShortLabel(targetMode)})
+                  </h2>
+                  <p className="text-[12px] text-ink-secondary">
+                    {causal.verdict.gpboostNullResultNote ??
+                      'Tests whether shallow mixed-effects trees capture higher-order interaction cliffs beyond Pooled Hierarchical ElasticNet.'}
+                  </p>
+                </div>
+
+                <span
+                  className={`inline-flex flex-wrap items-center gap-1.5 rounded-full border px-3 py-1 text-[11.5px] font-bold tabular-nums ${
+                    activeShapAudit.gpboostVsElasticNet.pValue < 0.05 &&
+                    activeShapAudit.gpboostVsElasticNet.deltaRho < 0
+                      ? 'border-regime-slow/30 bg-regime-slow-bg text-regime-slow'
+                      : 'border-hairline bg-surface-subtle text-ink-secondary'
+                  }`}
+                >
+                  <span>GPBoost vs EN:</span>
+                  <span className="normal-case">
+                    Δρ {activeShapAudit.gpboostVsElasticNet.deltaRho >= 0 ? '+' : ''}
+                    {activeShapAudit.gpboostVsElasticNet.deltaRho.toFixed(4)}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    {activeShapAudit.gpboostVsElasticNet.pValue < 0.001
+                      ? 'p < 0.001'
+                      : `p = ${activeShapAudit.gpboostVsElasticNet.pValue.toFixed(3)}`}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    Win {Math.round(activeShapAudit.gpboostVsElasticNet.winRate * 100)}%
+                  </span>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-0 divide-y divide-hairline lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+                {/* Left: Top Main Effects & Linearity (R²) */}
+                <div className="min-w-0">
+                  <div className="border-b border-hairline/70 bg-surface-subtle/40 px-4 py-2.5">
+                    <h3 className="text-[12.5px] font-bold text-ink-primary">
+                      Top Main Effects &amp; Linearity (R²)
+                    </h3>
+                    <p className="text-[11px] text-ink-tertiary">
+                      Share of main-effect SHAP variance explained by a straight line.
+                    </p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-[11.5px] tabular-nums">
+                      <thead>
+                        <tr className="border-b border-hairline text-[9.5px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
+                          <th className="px-4 py-2">Feature</th>
+                          <th className="px-2 py-2 text-right">|SHAP|</th>
+                          <th className="px-4 py-2 text-right">Linearity (R²)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-hairline/60">
+                        {activeShapAudit.topMainEffects.map((row) => {
+                          const linPct = Math.round(Math.max(0, Math.min(1, row.r2Linear)) * 100);
+                          return (
+                            <tr key={row.feature} className="hover:bg-surface-subtle/60">
+                              <td className="px-4 py-2 font-medium text-ink-primary">
+                                {formatFeatureName(row.feature)}
+                              </td>
+                              <td className="px-2 py-2 text-right font-mono text-[11px] text-ink-secondary">
+                                {row.meanAbsShap.toFixed(3)}
+                              </td>
+                              <td className="px-4 py-2 text-right">
+                                <div className="inline-flex items-center justify-end gap-2">
+                                  <div
+                                    className="h-1.5 w-16 overflow-hidden rounded-full bg-surface-subtle"
+                                    aria-hidden="true"
+                                  >
+                                    <div
+                                      className={`h-full rounded-full ${
+                                        linPct >= 75
+                                          ? 'bg-accent'
+                                          : linPct >= 45
+                                            ? 'bg-regime-medium'
+                                            : 'bg-[#7C3AED]'
+                                      }`}
+                                      style={{ width: `${linPct}%` }}
+                                    />
+                                  </div>
+                                  <span className="w-8 text-right font-bold text-ink-primary">
+                                    {linPct}%
+                                  </span>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Right: Top Pairwise Interactions */}
+                <div className="min-w-0">
+                  <div className="border-b border-hairline/70 bg-surface-subtle/40 px-4 py-2.5">
+                    <h3 className="text-[12.5px] font-bold text-ink-primary">
+                      Top Pairwise Interactions
+                    </h3>
+                    <p className="text-[11px] text-ink-tertiary">
+                      Off-diagonal TreeSHAP total weight (<span className="normal-case">2×|SHAP_ij|</span>) as share of total |SHAP|.
+                    </p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-[11.5px] tabular-nums">
+                      <thead>
+                        <tr className="border-b border-hairline text-[9.5px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
+                          <th className="px-4 py-2">Feature A × Feature B</th>
+                          <th className="px-2 py-2 text-right normal-case">2×|SHAP_ij|</th>
+                          <th className="px-4 py-2 text-right">% Share</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-hairline/60">
+                        {activeShapAudit.topInteractions.map((row) => (
+                          <tr
+                            key={`${row.featureA}-${row.featureB}`}
+                            className="hover:bg-surface-subtle/60"
+                          >
+                            <td className="px-4 py-2 font-medium text-ink-primary">
+                              <span>{formatFeatureName(row.featureA)}</span>
+                              <span className="mx-1.5 text-ink-tertiary">×</span>
+                              <span>{formatFeatureName(row.featureB)}</span>
+                            </td>
+                            <td
+                              className="px-2 py-2 text-right font-mono text-[11px] text-ink-secondary"
+                              title={`Symmetric off-diagonal |SHAP_ij| = ${row.meanAbsInteraction.toFixed(5)}`}
+                            >
+                              {(2 * row.meanAbsInteraction).toFixed(4)}
+                            </td>
+                            <td className="px-4 py-2 text-right">
+                              <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-[10.5px] font-bold text-ink-primary">
+                                {row.sharePct.toFixed(1)}%
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* Corner-Regime A/B Verification Card */}
           <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline px-5 py-4">
@@ -1247,9 +1676,10 @@ export function ValidationPage() {
                   Fixed km/h vs. Era-Quantile vs. Lateral-G Corner Thresholds
                 </h2>
                 <p className="text-[12px] text-ink-secondary">
-                  {cornerAB.arms[0]?.weekendsRecomputed ?? 97} practice bundles ·{' '}
-                  {cornerAB.arms[0]?.totalCornersClassified ?? 885} corners classified (median apex{' '}
-                  {cornerAB.arms[0]?.medianApexLateralG.toFixed(2) ?? '2.69'}g).{' '}
+                  {cornerAB.arms[0]?.weekendsRecomputed ?? 114} practice bundles ·{' '}
+                  {(cornerAB.arms[0]?.totalCornersClassified ?? 1803).toLocaleString()} corners
+                  classified (median apex{' '}
+                  {cornerAB.arms[0]?.medianApexLateralG.toFixed(2) ?? '2.81'}g).{' '}
                   {causal.verdict.cornerRegimeNote}
                 </p>
               </div>
@@ -1335,30 +1765,22 @@ export function ValidationPage() {
               </table>
             </div>
             <p className="border-t border-hairline/70 bg-surface-subtle/40 px-5 py-2.5 text-[12px] leading-relaxed text-ink-secondary">
-              <strong className="text-ink-primary">Why lateral_g won:</strong> Across 15
-              target×model cells ({cornerAB.arms[0]?.weekendsRecomputed ?? 97} Practice bundles,{' '}
-              {cornerAB.arms[0]?.totalCornersClassified ?? 885} corners), Pirelli-style lateral-G
-              cutoffs (&lt;2.5g / 2.5–4.0g / &gt;4.0g; mean Primary{' '}
+              <strong className="text-ink-primary">
+                Why {cornerAB.defaultRetained} was retained:
+              </strong>{' '}
+              Across {retainedCornerArm?.weekendsRecomputed ?? 114} Practice bundles (
+              {retainedCornerArm?.totalCornersClassified.toLocaleString() ?? '1,803'} corners),{' '}
+              <span className="normal-case">fixed_kmh</span> (mean Primary{' '}
               <span className="normal-case">ρ</span> ={' '}
-              {cornerAB.arms
-                .find((a) => a.regimeMode === 'lateral_g')
-                ?.meanPrimarySpearman.toFixed(4) ?? '0.6556'}
-              , MPE ={' '}
-              {cornerAB.arms
-                .find((a) => a.regimeMode === 'lateral_g')
-                ?.meanPrimaryMpe.toFixed(2) ?? '3.44'}{' '}
-              pos) beat fixed km/h (
-              {cornerAB.arms
-                .find((a) => a.regimeMode === 'fixed_kmh')
-                ?.meanPrimarySpearman.toFixed(4) ?? '0.6526'}
-              ) and era-quantile (
-              {cornerAB.arms
-                .find((a) => a.regimeMode === 'era_quantile')
-                ?.meanPrimarySpearman.toFixed(4) ?? '0.6532'}
-              ) with the lowest 2026 stress-test MPE (
-              {cornerAB.arms.find((a) => a.regimeMode === 'lateral_g')?.mean2026Mpe.toFixed(2) ??
-                '2.91'}{' '}
-              pos).
+              {fixedCornerArm?.meanPrimarySpearman.toFixed(4) ?? '0.6438'}, MPE ={' '}
+              {fixedCornerArm?.meanPrimaryMpe.toFixed(2) ?? '3.51'} pos) essentially tied{' '}
+              <span className="normal-case">lateral_g</span> (
+              {lateralCornerArm?.meanPrimarySpearman.toFixed(4) ?? '0.6440'}, MPE ={' '}
+              {lateralCornerArm?.meanPrimaryMpe.toFixed(2) ?? '3.51'} pos) and edged{' '}
+              <span className="normal-case">era_quantile</span> (
+              {eraCornerArm?.meanPrimarySpearman.toFixed(4) ?? '0.6426'}), so the simpler physical
+              speed thresholds (<span className="normal-case">&lt;130 / 130–210 / &gt;210 km/h</span>
+              ) remain default.
             </p>
           </section>
 

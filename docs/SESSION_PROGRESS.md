@@ -186,9 +186,34 @@ cd C:\repos\f1-track-predictor\web; npm run typecheck; npm test -- --run; npm ru
 
 ---
 
-## 8. Parked Next-Cycle Roadmap
-1. **Dual-Model Architecture Experiment (GPBoost + Bayesian Hierarchical GAMM / Horseshoe-Attrition)** on our exact strict causal forward-chaining harness (`2023–2025` primary + `2026` reg-break stress test):
-   - **Step 1 — GPBoost + TreeSHAP Interaction Audit:** Mixed-effects GBDT (`grouped_random_effects = [constructor_lineage_id, constructor_lineage_id × year, driver]` + heavily regularized shallow trees `max_depth=2–3`) benchmarked against `pooled_hierarchical_elasticnet` across `quali`, `race`, and `race_post_quali`, using TreeSHAP interaction values to test whether higher-order non-linear cliffs carry genuine out-of-sample lift.
-   - **Step 2 — Bayesian Hierarchical GAMM + Horseshoe-Attrition:** Student-t Hierarchical GAMM (Bambi/PyMC with smooth splines + Regularized Horseshoe priors) for `quali` (`quali_time_delta`), and smooth spline bases + Regularized Horseshoe *inside* the Reverse Plackett–Luce (Attrition) likelihood (PyMC/NumPyro, seasonal folds + Laplace-VI/JAX for rolling WDC/WCC checkpoints) for `race`, `race_post_quali`, and `WDC`/`WCC`—evaluating both rank accuracy (`ρ`, `MPE`) and calibration (`Brier`, `LogLoss`, `68% HDI` coverage).
-2. **Per-Year Ferrari Engine Synth Presets (`2023–2026`):** Retains the parked note above for the 4 uploaded Ferrari pole-lap audio clips (`2023–2026`, stored in conversation artifacts `.user_uploaded/`), keeping `F1V6Synth` v4 DSP in `scripts/generate_telemetry_overlay.py` untouched until next cycle.
+## 8. Completed Next-Cycle Roadmap (2026-12-20)
+
+All items previously parked for the next cycle are now completed, benchmarked on the strict causal **115-GP (`2,345` rows)** forward-chaining harness (`2023–2025` primary + `2026` active-aero / 22-car stress test), and surfaced in the Validation UI:
+
+### A. GPBoost Mixed-Effects GBDT + TreeSHAP Interaction Audit (Honest Null Result)
+- **Implementation & Artifacts:** `src/f1_predictor/models/gpboost_model.py`, `scripts/benchmark_gpboost.py`, `tests/test_gpboost_model.py`, `artifacts/gpboost_benchmark.json` (`301.6s` total).
+- **Causal Forward-Chaining Verdict (`GPBoost vs Pooled Hierarchical EN`):**
+  - **Qualifying:** `2023–2025` `Δρ = -0.0348` (`p = 0.00075`, win rate `28.6%`); `2026` `Δρ = -0.0321` (`p = 0.0019`, win rate `21.7%`).
+  - **Pre-Quali Race:** `2023–2025` `Δρ = -0.0605` (`p < 0.0001`, win rate `30.0%`); `2026` `Δρ = -0.0391` (`p = 0.0214`, win rate `30.4%`).
+  - **Post-Quali Race:** `2023–2025` `Δρ = -0.0389` (`p < 0.0001`, win rate `25.7%`); `2026` `Δρ = -0.0181` (`p = 0.196`, win rate `43.5%`).
+- **TreeSHAP Linearity & Interaction Audit:** Confirms dominant signal is predominantly linear (`grid_position` `R² = 0.92`, `quali_position` `R² = 0.83–0.93`, `s2_delta` `R² = 0.87`), with top pairwise interactions (`2×|SHAP_ij|`) accounting for only `1.4%–3.6%` of total `|SHAP|` — explaining why shallow mixed-effects trees add variance without systematic out-of-sample lift over Pooled Hierarchical ElasticNet.
+
+### B. Bayesian Quali GAMM & Horseshoe-Spline Attrition (`nutpie` MCMC + `68% HDI` Calibration)
+- **Implementation & Artifacts:** `src/f1_predictor/models/bayesian_gamm.py`, `scripts/benchmark_bayesian_gamm.py`, `tests/test_bayesian_gamm.py`, `artifacts/bayesian_gamm_benchmark.json` (`nutpie`, `draws=600`, `tune=600`, `chains=2`, `target_accept=0.95`, `535.9s`).
+- **Rank Accuracy & Proper-Scoring Sweep:**
+  - **Qualifying (`bayesian_quali_gamm`, Student-t + Horseshoe):** **#1** on `2023–2025` (`ρ = 0.7062`, `MPE = 3.26`, `P1 = 44.3%`, `Win Brier = 0.0398`, `OLS = -35.05`), ahead of `hierarchical_prior_baseline` (`0.6982`) and `pooled_hierarchical_elasticnet` (`0.6900`). On `2026`: `ρ = 0.8675` (`3rd`, behind `pooled_hierarchical_elasticnet` `0.8759`).
+  - **Pre-Quali Race (`horseshoe_spline_attrition`, Reverse-PL + B-Splines):** Resolves isotropic `sigma_beta` collapse (`ρ` `0.5716 → 0.6276`, `2nd` behind `pooled_hierarchical_elasticnet` `0.6328`; `2026` `0.7085`).
+  - **Post-Quali Race (`horseshoe_spline_attrition`):** Sweeps **2023–2025 proper scoring** (`P1 = 62.9%`, `Win Brier = 0.0302`, `Top-3 Brier = 0.0701`, `Win LogLoss = 0.0999`, `OLS = -33.19`, `ρ = 0.6933`) ahead of `attrition_covariate` (`0.6780`, `OLS = -34.36`) and Starting Grid (`0.6624`), and ranks **#1 on `2026` Post-Quali (`ρ = 0.7318`, `P1 = 60.9%`)**.
+- **Uncertainty Calibration & Posterior Diagnostics (`68% HDI` Target = `68.3%`):**
+  - `2023–2025` empirical `68% HDI` coverage: Quali `76.6%` (`7.7 pos`), Pre-Quali `74.5%` (`7.4 pos`), Post-Quali `74.8%` (`6.6 pos`); `2026`: `85.6%` / `80.1%` / `79.9%`; `Top-3 Actual`: `92.9%–94.8%`; `Backmarkers P15+`: `68.0%` / `56.5%` / `60.0%`.
+  - Heavy tails confirmed on Qualifying (`Student-t ν = 2.05–2.17`). Horseshoe effective active dimensions: `8.6–17.2 / 39` (Quali), `3.7–6.4 / 33` (Pre-Quali), `5.1–9.2 / 45` (Post-Quali). Top nonlinear B-splines: `grid_position` (4/4 folds), `quali_time_delta` (3/4), `s2_delta` (3/4).
+  - **MCMC `R̂` Transparency Note:** The 2024 2-season fold showed minor ridge lag (max `R̂ = 1.08–1.14` with `chains=2, tune=600`); addressable by scaling to `chains=4, tune=1000`.
+
+### C. `2022–2026` Ferrari Era Synth Presets (`F1V6Synth` v4 Baseline Preserved)
+- **Profile & Scripts:** `scripts/analyze_ferrari_era_fft.py`, `artifacts/ferrari_2023_2026_fft_profiles.json`, synced into `scripts/generate_telemetry_overlay.py`, `artifacts/leclerc_bahrain_overlay.html`, `web/public/leclerc_bahrain_overlay.html`, and `web/public/telemetry-theatre.html`.
+- **Governance Updated (`AGENTS.md`):** `F1V6Synth` v4 `2022` baseline audio DSP remains mathematically identical (`0` diff); year presets `2023–2026` derive directly from `artifacts/ferrari_2023_2026_fft_profiles.json` (`2023` deeper scoop lift / softer MGU-K, `2024` brighter grit +4.3 kHz LP / faster blips, `2025` bassier `o05`/`o15` thump, `2026` restored electric whine `elec_level_scale=1.021`).
+
+### D. Validation UI Integration (`web/src/types/f1.ts`, `web/src/pages/ValidationPage.tsx`)
+- Upgraded **Model Ladder** to **16 models across Tiers 0–3** with Tier 3 styling/legend (`Bayesian Quali GAMM`, `Horseshoe-Spline Attrition`, `GPBoost Mixed-Effects`), dynamic Hero Verdict Strip synced to `causalValidation.verdict`, and zero horizontal scroll clipping.
+- Added **Bayesian Uncertainty Calibration (`68% HDI`) & Posterior Diagnostics** (8 cohorts, `ν`, `m_eff`, B-splines, `R̂` note) and **GPBoost Mixed-Effects & TreeSHAP Interaction Audit** (honest Wilcoxon pill, Main Effects linearity bars `R²`, Pairwise `2×|SHAP_ij|` share table) cards to **Ablations & Reality Checks**, and fixed the Corner-Regime A/B summary text to match retained `fixed_kmh` (`114` bundles / `1,803` corners).
 
