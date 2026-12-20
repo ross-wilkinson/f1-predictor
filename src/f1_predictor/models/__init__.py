@@ -41,6 +41,12 @@ if TYPE_CHECKING:
         GPBoostGuidedHorseshoeAttrition,
         GPBoostGuidedQualiGAMM,
     )
+    from f1_predictor.models.dynamic_pl import (
+        DynamicReversePLModel,
+        LinearFixedOnlyModel,
+        generate_causal_stage1_scores,
+        score_dynamic_race_probabilities,
+    )
     from f1_predictor.models.gpboost_model import GPBoostMixedEffectsModel
 
 _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
@@ -67,6 +73,22 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "GPBoostGuidedHorseshoeAttrition": (
         "f1_predictor.models.dual_gpboost_gamm",
         "GPBoostGuidedHorseshoeAttrition",
+    ),
+    "DynamicReversePLModel": (
+        "f1_predictor.models.dynamic_pl",
+        "DynamicReversePLModel",
+    ),
+    "LinearFixedOnlyModel": (
+        "f1_predictor.models.dynamic_pl",
+        "LinearFixedOnlyModel",
+    ),
+    "generate_causal_stage1_scores": (
+        "f1_predictor.models.dynamic_pl",
+        "generate_causal_stage1_scores",
+    ),
+    "score_dynamic_race_probabilities": (
+        "f1_predictor.models.dynamic_pl",
+        "score_dynamic_race_probabilities",
     ),
 }
 
@@ -110,4 +132,8 @@ __all__ = [
     "OrthogonalInteractionBasis",
     "GPBoostGuidedQualiGAMM",
     "GPBoostGuidedHorseshoeAttrition",
+    "DynamicReversePLModel",
+    "LinearFixedOnlyModel",
+    "generate_causal_stage1_scores",
+    "score_dynamic_race_probabilities",
 ]
