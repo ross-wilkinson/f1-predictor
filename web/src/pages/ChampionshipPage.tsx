@@ -42,32 +42,43 @@ const CURVE_MODEL_META: Record<
   ChampionshipModelKey,
   { label: string; shortLabel: string; color: string; dash?: string; width: number }
 > = {
+  dynamic_rpl_championship: {
+    label: 'Dynamic State-Space Reverse-PL',
+    shortLabel: 'Dynamic Reverse-PL',
+    color: '#0071E3',
+    width: 2.8,
+  },
   attrition_hierarchical_correlated: {
     label: 'Hierarchical Correlated Attrition',
     shortLabel: 'Hier. Correlated',
-    color: '#0071E3',
-    width: 2.5,
+    color: '#7C3AED',
+    width: 2.0,
   },
   attrition_pure_history_iid: {
     label: 'Pure-History i.i.d. Attrition',
     shortLabel: 'Pure-History i.i.d.',
     color: '#059669',
-    width: 2,
+    dash: '5 3',
+    width: 1.9,
   },
   naive_ytd_pace: {
     label: 'Naive YTD Pace',
     shortLabel: 'Naive YTD',
     color: '#86868B',
-    dash: '4 3',
-    width: 2,
+    dash: '3 3',
+    width: 1.8,
   },
 };
 
 const CURVE_MODELS: ChampionshipModelKey[] = [
+  'dynamic_rpl_championship',
   'attrition_hierarchical_correlated',
   'attrition_pure_history_iid',
   'naive_ytd_pace',
 ];
+
+const PRIMARY_CHAMPIONSHIP_MODEL: ChampionshipModelKey =
+  f1Data.championship.primaryModel ?? 'dynamic_rpl_championship';
 
 const CURVE_METRIC_META: Record<
   CurveMetricKey,
@@ -439,8 +450,12 @@ function SummaryMetricTable({
           <tbody className="divide-y divide-hairline/60 whitespace-nowrap">
             {ordered.map((r) => {
               const meta = CURVE_MODEL_META[r.model];
+              const isPrimary = r.model === PRIMARY_CHAMPIONSHIP_MODEL;
               return (
-                <tr key={r.model} className="hover:bg-surface/70">
+                <tr
+                  key={r.model}
+                  className={isPrimary ? 'bg-accent/[0.04] hover:bg-surface/80' : 'hover:bg-surface/70'}
+                >
                   <td className="px-3 py-2 font-semibold text-ink-primary">
                     <span className="inline-flex items-center gap-1.5">
                       <span
@@ -449,6 +464,11 @@ function SummaryMetricTable({
                         aria-hidden="true"
                       />
                       <span>{meta?.shortLabel ?? r.label}</span>
+                      {isPrimary && (
+                        <span className="rounded-full bg-accent/12 px-1.5 py-0.2 text-[9px] font-bold text-accent">
+                          Primary
+                        </span>
+                      )}
                     </span>
                   </td>
                   <td
@@ -864,9 +884,10 @@ export function ChampionshipPage() {
     const list = f1Data.championship.checkpointCurves[String(selectedYear)]?.[mode] ?? [];
     const targetRound = isFinal ? season.totalRounds - 1 : activeCheckpoint.round;
     const rows = list.filter((p) => p.round === targetRound);
+    const primary = rows.find((r) => r.model === PRIMARY_CHAMPIONSHIP_MODEL);
     const hier = rows.find((r) => r.model === 'attrition_hierarchical_correlated');
     const naive = rows.find((r) => r.model === 'naive_ytd_pace');
-    return { targetRound, hier, naive };
+    return { targetRound, primary, hier, naive };
   }, [selectedYear, mode, activeCheckpoint.round, isFinal, season.totalRounds]);
 
   const calibrationTicks = useMemo(() => {
@@ -880,10 +901,44 @@ export function ChampionshipPage() {
   const execSummary = f1Data.championship.executiveSummary;
   const metricMeta = CURVE_METRIC_META[curveMetric];
 
+  const wdcPrimaryDyn = summaryData.primary_2023_2025.wdc.find(
+    (r) => r.model === 'dynamic_rpl_championship'
+  );
+  const wdcPrimaryHier = summaryData.primary_2023_2025.wdc.find(
+    (r) => r.model === 'attrition_hierarchical_correlated'
+  );
+  const wdcPrimaryNaive = summaryData.primary_2023_2025.wdc.find(
+    (r) => r.model === 'naive_ytd_pace'
+  );
+  const wccPrimaryDyn = summaryData.primary_2023_2025.wcc.find(
+    (r) => r.model === 'dynamic_rpl_championship'
+  );
+  const wccPrimaryHier = summaryData.primary_2023_2025.wcc.find(
+    (r) => r.model === 'attrition_hierarchical_correlated'
+  );
+  const wccPrimaryNaive = summaryData.primary_2023_2025.wcc.find(
+    (r) => r.model === 'naive_ytd_pace'
+  );
+  const wdc26Dyn = summaryData.stress_2026.wdc.find(
+    (r) => r.model === 'dynamic_rpl_championship'
+  );
+  const wdc26Hier = summaryData.stress_2026.wdc.find(
+    (r) => r.model === 'attrition_hierarchical_correlated'
+  );
+  const wcc26Dyn = summaryData.stress_2026.wcc.find(
+    (r) => r.model === 'dynamic_rpl_championship'
+  );
   const wcc26Hier = summaryData.stress_2026.wcc.find(
     (r) => r.model === 'attrition_hierarchical_correlated'
   );
-  const wcc26Naive = summaryData.stress_2026.wcc.find((r) => r.model === 'naive_ytd_pace');
+  const wdcBrierCutPct =
+    wdcPrimaryDyn && wdcPrimaryHier && wdcPrimaryHier.brierChampion > 0
+      ? Math.round((1 - wdcPrimaryDyn.brierChampion / wdcPrimaryHier.brierChampion) * 100)
+      : 54;
+  const wccLogLossCutPct =
+    wccPrimaryDyn && wccPrimaryHier && wccPrimaryHier.loglossChampion > 0
+      ? Math.round((1 - wccPrimaryDyn.loglossChampion / wccPrimaryHier.loglossChampion) * 100)
+      : 42;
 
   const activePhaseBreakdown = useMemo(
     () =>
@@ -936,9 +991,10 @@ export function ChampionshipPage() {
               Championship Standings &amp; Title Tracker
             </h1>
             <p className="editorial-measure text-[15px] leading-relaxed text-ink-secondary">
-              Causal round-by-round Monte Carlo season simulations combining realized YTD points
-              with Time-Weighted Reverse Plackett–Luce (a.tw) correlated team dynamics and exact
-              historical FIA scoring rules.
+              Causal round-by-round Monte Carlo season simulations powered by{' '}
+              <strong className="text-ink-primary">Dynamic State-Space Reverse-PL</strong> —
+              combining realized YTD points with learned random-walk team/driver trajectories and
+              exact historical FIA scoring rules.
             </p>
           </div>
 
@@ -1194,17 +1250,22 @@ export function ChampionshipPage() {
           </div>
           <div className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums">
             <span className="text-[22px] font-bold tracking-tight text-ink-primary">
-              {activeRoundCurveSnapshot.hier
-                ? activeRoundCurveSnapshot.hier.brierChampion.toFixed(4)
+              {activeRoundCurveSnapshot.primary
+                ? activeRoundCurveSnapshot.primary.brierChampion.toFixed(4)
                 : '—'}
             </span>
-            <span className="text-[11.5px] font-medium text-ink-secondary">Title Brier</span>
+            <span className="text-[11.5px] font-medium text-ink-secondary">
+              Dynamic RPL Title Brier
+            </span>
           </div>
           <p className="mt-1 text-[12px] text-ink-tertiary tabular-nums">
-            {activeRoundCurveSnapshot.hier && activeRoundCurveSnapshot.naive ? (
+            {activeRoundCurveSnapshot.primary && activeRoundCurveSnapshot.naive ? (
               <>
-                vs Naive YTD {activeRoundCurveSnapshot.naive.brierChampion.toFixed(4)} · Pos Sum{' '}
-                {activeRoundCurveSnapshot.hier.posErrorSum.toFixed(0)} vs{' '}
+                vs Naive YTD {activeRoundCurveSnapshot.naive.brierChampion.toFixed(4)}
+                {activeRoundCurveSnapshot.hier
+                  ? ` · Hier. ${activeRoundCurveSnapshot.hier.brierChampion.toFixed(4)}`
+                  : ''}{' '}
+                · Pos Sum {activeRoundCurveSnapshot.primary.posErrorSum.toFixed(0)} vs{' '}
                 {activeRoundCurveSnapshot.naive.posErrorSum.toFixed(0)}
               </>
             ) : (
@@ -1227,8 +1288,9 @@ export function ChampionshipPage() {
               (≈ ±1σ) with P50 dot marker. Click any row to trace round-by-round progression.
             </p>
           </div>
-          <span className="rounded-full bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-ink-secondary">
-            Hierarchical Correlated Attrition (a.tw)
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-[11px] font-bold text-accent">
+            <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
+            Dynamic State-Space Reverse-PL
           </span>
         </div>
 
@@ -2097,7 +2159,7 @@ export function ChampionshipPage() {
                 Executive Summary &amp; Key Takeaways
               </p>
               <h2 className="text-[18px] font-bold tracking-tight text-ink-primary">
-                Does Hierarchical Attrition Outperform Naive YTD Extrapolation?
+                Does Dynamic State-Space Reverse-PL Outperform Static Attrition &amp; Naive YTD?
               </h2>
             </div>
 
@@ -2131,44 +2193,91 @@ export function ChampionshipPage() {
           </div>
 
           <p className="max-w-5xl text-[13px] leading-relaxed text-ink-secondary">
-            <strong className="text-ink-primary">Yes across 2023–2025 and on 2026 points/ranks:</strong>{' '}
-            Hierarchical Correlated Attrition beats Naive YTD in{' '}
-            <strong className="text-ink-primary">every WCC phase</strong> (R0, R1–R5, R6–R15, R16+)
-            on Title Brier, LogLoss, and Points MAE—capturing mid-season swings such as McLaren vs.
-            Red Bull in 2024. On <strong className="text-ink-primary">2026 WCC</strong>, Naive YTD
-            shows slightly lower post-R0 LogLoss (
+            <strong className="text-ink-primary">
+              Decisive 2023–2025 probability win ({wdcBrierCutPct}% lower WDC Title Brier ·{' '}
+              {wccLogLossCutPct}% lower WCC LogLoss):
+            </strong>{' '}
+            Dynamic State-Space Reverse-PL cuts <strong className="text-ink-primary">2023–2025 WDC</strong>{' '}
+            Title Brier to{' '}
+            <span className="font-semibold text-ink-primary tabular-nums">
+              {wdcPrimaryDyn ? wdcPrimaryDyn.brierChampion.toFixed(4) : '0.0041'}
+            </span>{' '}
+            (vs.{' '}
             <span className="tabular-nums">
-              {wcc26Naive ? wcc26Naive.loglossChampion.toFixed(4) : '0.0160'}
+              {wdcPrimaryHier ? wdcPrimaryHier.brierChampion.toFixed(4) : '0.0089'}
+            </span>{' '}
+            Hier. Correlated,{' '}
+            <span className="tabular-nums">
+              {wdcPrimaryNaive ? wdcPrimaryNaive.brierChampion.toFixed(4) : '0.0158'}
+            </span>{' '}
+            Naive YTD) and trims Points MAE (
+            <span className="tabular-nums">
+              {wdcPrimaryDyn ? wdcPrimaryDyn.pointsMae.toFixed(1) : '22.9'}
             </span>{' '}
             vs.{' '}
             <span className="tabular-nums">
-              {wcc26Hier ? wcc26Hier.loglossChampion.toFixed(4) : '0.0172'}
+              {wdcPrimaryHier ? wdcPrimaryHier.pointsMae.toFixed(1) : '23.4'}
+            </span>{' '}
+            / <span className="tabular-nums">
+              {wdcPrimaryNaive ? wdcPrimaryNaive.pointsMae.toFixed(1) : '25.8'}
+            </span>{' '}
+            pts), while slashing <strong className="text-ink-primary">2023–2025 WCC</strong> Title
+            LogLoss to{' '}
+            <span className="font-semibold text-ink-primary tabular-nums">
+              {wccPrimaryDyn ? wccPrimaryDyn.loglossChampion.toFixed(4) : '0.1355'}
+            </span>{' '}
+            (vs.{' '}
+            <span className="tabular-nums">
+              {wccPrimaryHier ? wccPrimaryHier.loglossChampion.toFixed(4) : '0.2354'}
+            </span>{' '}
+            Hier. Correlated,{' '}
+            <span className="tabular-nums">
+              {wccPrimaryNaive ? wccPrimaryNaive.loglossChampion.toFixed(4) : '0.3440'}
+            </span>{' '}
+            Naive YTD; Brier{' '}
+            <span className="tabular-nums">
+              {wccPrimaryDyn ? wccPrimaryDyn.brierChampion.toFixed(4) : '0.0364'}
+            </span>{' '}
+            vs.{' '}
+            <span className="tabular-nums">
+              {wccPrimaryHier ? wccPrimaryHier.brierChampion.toFixed(4) : '0.0444'}
             </span>
-            ) solely because Mercedes led wire-to-wire and linear extrapolation naively locks ~100%
-            odds early, whereas Attrition preserves honest upgrade uncertainty while beating Naive
-            YTD on Title Brier (
+            ).{' '}
+            <strong className="text-ink-primary">Honest 2026 runaway-leader nuance:</strong> On{' '}
+            <strong className="text-ink-primary">2026</strong>, the learned random-walk drift keeps
+            champion odds slightly less aggressive behind a wire-to-wire leader (WDC Brier{' '}
+            <span className="tabular-nums">
+              {wdc26Dyn ? wdc26Dyn.brierChampion.toFixed(4) : '0.0190'}
+            </span>{' '}
+            vs.{' '}
+            <span className="tabular-nums">
+              {wdc26Hier ? wdc26Hier.brierChampion.toFixed(4) : '0.0060'}
+            </span>{' '}
+            Hier. Correlated; WCC Brier{' '}
+            <span className="tabular-nums">
+              {wcc26Dyn ? wcc26Dyn.brierChampion.toFixed(4) : '0.0055'}
+            </span>{' '}
+            vs.{' '}
             <span className="tabular-nums">
               {wcc26Hier ? wcc26Hier.brierChampion.toFixed(4) : '0.0041'}
-            </span>{' '}
-            vs.{' '}
-            <span className="tabular-nums">
-              {wcc26Naive ? wcc26Naive.brierChampion.toFixed(4) : '0.0054'}
             </span>
-            ), Points MAE (
+            ), yet Dynamic Reverse-PL still achieves{' '}
+            <strong className="text-ink-primary">#1 Top-3 Brier &amp; LogLoss on both 2026 WDC</strong>{' '}
+            (
             <span className="tabular-nums">
-              {wcc26Hier ? wcc26Hier.pointsMae.toFixed(1) : '37.6'}
+              {wdc26Dyn ? wdc26Dyn.brierTop3.toFixed(4) : '0.0321'}
             </span>{' '}
-            vs.{' '}
+            /{' '}
             <span className="tabular-nums">
-              {wcc26Naive ? wcc26Naive.pointsMae.toFixed(1) : '52.5'}
+              {wdc26Dyn ? wdc26Dyn.loglossTop3.toFixed(4) : '0.1024'}
+            </span>
+            ) and <strong className="text-ink-primary">2026 WCC</strong> (
+            <span className="tabular-nums">
+              {wcc26Dyn ? wcc26Dyn.brierTop3.toFixed(4) : '0.0729'}
             </span>{' '}
-            pts), and Pos Sum Err (
+            /{' '}
             <span className="tabular-nums">
-              {wcc26Hier ? wcc26Hier.posErrorSum.toFixed(1) : '5.1'}
-            </span>{' '}
-            vs.{' '}
-            <span className="tabular-nums">
-              {wcc26Naive ? wcc26Naive.posErrorSum.toFixed(1) : '5.2'}
+              {wcc26Dyn ? wcc26Dyn.loglossTop3.toFixed(4) : '0.2172'}
             </span>
             ).
           </p>
@@ -2212,12 +2321,13 @@ export function ChampionshipPage() {
 
                   return phaseRows.map((r, rIdx) => {
                     const meta = CURVE_MODEL_META[r.model];
+                    const isPrimary = r.model === PRIMARY_CHAMPIONSHIP_MODEL;
                     return (
                       <tr
                         key={`${phase.key}-${r.model}`}
                         className={`${
                           rIdx === 0 && phase.key !== 'r0' ? 'border-t-2 border-hairline' : ''
-                        } hover:bg-surface/70`}
+                        } ${isPrimary ? 'bg-accent/[0.04]' : ''} hover:bg-surface/70`}
                       >
                         {rIdx === 0 && (
                           <td
@@ -2330,19 +2440,19 @@ export function ChampionshipPage() {
                       return (
                         <div
                           key={r.model}
-                          className="flex items-center justify-between gap-2"
+                          className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5"
                         >
                           <span className="inline-flex items-center gap-1.5 font-medium text-ink-secondary">
                             <span
-                              className="h-2 w-2 rounded-full"
+                              className="h-2 w-2 shrink-0 rounded-full"
                               style={{ backgroundColor: meta?.color ?? '#86868B' }}
                             />
                             <span>{meta?.shortLabel ?? r.label}</span>
                           </span>
                           <span
-                            className={
+                            className={`whitespace-nowrap ${
                               isBest ? 'font-bold text-regime-fast' : 'text-ink-primary'
-                            }
+                            }`}
                           >
                             Σ |Δ| {r.posErrorSum.toFixed(1)} · MAE {r.posMae.toFixed(2)} pos
                           </span>

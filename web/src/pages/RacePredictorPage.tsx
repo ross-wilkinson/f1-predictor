@@ -313,6 +313,16 @@ function getCanonicalFactorGroups(target: TargetMode, isSprint: boolean = false)
   return baseGroups;
 }
 
+const RECOMMENDED_MODEL_DEFAULTS: Record<TargetMode, ModelKey> = {
+  quali: 'dynamic_rpl_linear_s1',
+  race: 'pooled_hierarchical_elasticnet',
+  race_post_quali: 'dynamic_rpl_gpboost_s1',
+};
+
+function getRecommendedModel(target: TargetMode): ModelKey {
+  return f1Data.meta.recommendedModels?.[target] ?? RECOMMENDED_MODEL_DEFAULTS[target];
+}
+
 function resolveModelWeights(
   target: TargetMode,
   modelKey: ModelKey,
@@ -341,7 +351,9 @@ function resolveModelWeights(
     target === 'quali'
       ? modelKey === 'within_track_elasticnet' ||
         modelKey === 'pooled_interaction_elasticnet' ||
-        modelKey === 'pooled_hierarchical_elasticnet'
+        modelKey === 'pooled_hierarchical_elasticnet' ||
+        modelKey === 'dynamic_rpl_linear_s1' ||
+        modelKey === 'dynamic_rpl_gpboost_s1'
         ? f1Data.weights.withinTrackQualiElasticNet
         : f1Data.weights.withinTrackQualiRidge
       : target === 'race_post_quali'
@@ -506,7 +518,7 @@ export function RacePredictorPage() {
 
   const [selectedWeekendId, setSelectedWeekendId] = useState<string>(() => sortedWeekends[0].id);
   const [targetMode, setTargetMode] = useState<TargetMode>('quali');
-  const [modelKey, setModelKey] = useState<ModelKey>('pooled_hierarchical_elasticnet');
+  const [modelKey, setModelKey] = useState<ModelKey>(() => getRecommendedModel('quali'));
   const [sandboxEnabled, setSandboxEnabled] = useState<boolean>(false);
   const [weights, setWeights] = useState<SandboxWeights>(
     () => PRESET_PROFILES[sortedWeekends[0]?.circuitKey]?.weights ?? PRESET_PROFILES.balanced.weights
@@ -521,10 +533,14 @@ export function RacePredictorPage() {
 
   const circuit = f1Data.circuits[weekend.circuitKey];
 
+  const recommendedModel = getRecommendedModel(targetMode);
+
   const availableModels: ModelKey[] = useMemo(
     () =>
       targetMode === 'race_post_quali'
         ? [
+            'dynamic_rpl_gpboost_s1',
+            'dynamic_rpl_linear_s1',
             'pooled_hierarchical_elasticnet',
             'attrition_covariate',
             'quali_grid_baseline',
@@ -539,27 +555,76 @@ export function RacePredictorPage() {
             'attrition_pure_history',
             'team_prior_baseline',
           ]
-        : [
-            'pooled_hierarchical_elasticnet',
-            'attrition_covariate',
-            'pooled_interaction_elasticnet',
-            'within_track_elasticnet',
-            'within_track_ridge',
-            'pooled_interaction_ridge',
-            'global_all_ridge',
-            'fp_pace_baseline',
-            'global_pace_ridge',
-            'global_gbr',
-            'hierarchical_prior_baseline',
-            'attrition_pure_history',
-            'team_prior_baseline',
-          ],
+        : targetMode === 'race'
+          ? [
+              'pooled_hierarchical_elasticnet',
+              'dynamic_rpl_linear_s1',
+              'dynamic_rpl_gpboost_s1',
+              'attrition_covariate',
+              'pooled_interaction_elasticnet',
+              'within_track_elasticnet',
+              'within_track_ridge',
+              'pooled_interaction_ridge',
+              'global_all_ridge',
+              'fp_pace_baseline',
+              'global_pace_ridge',
+              'global_gbr',
+              'hierarchical_prior_baseline',
+              'attrition_pure_history',
+              'team_prior_baseline',
+            ]
+          : [
+              'dynamic_rpl_linear_s1',
+              'dynamic_rpl_gpboost_s1',
+              'pooled_hierarchical_elasticnet',
+              'attrition_covariate',
+              'pooled_interaction_elasticnet',
+              'within_track_elasticnet',
+              'within_track_ridge',
+              'pooled_interaction_ridge',
+              'global_all_ridge',
+              'fp_pace_baseline',
+              'global_pace_ridge',
+              'global_gbr',
+              'hierarchical_prior_baseline',
+              'attrition_pure_history',
+              'team_prior_baseline',
+            ],
     [targetMode]
   );
 
   const effectiveModelKey: ModelKey = availableModels.includes(modelKey)
     ? modelKey
     : availableModels[0];
+
+  const handleTargetModeChange = (nextMode: TargetMode) => {
+    if (nextMode === targetMode) return;
+    const prevRecommended = getRecommendedModel(targetMode);
+    const nextRecommended = getRecommendedModel(nextMode);
+    setTargetMode(nextMode);
+    if (modelKey === prevRecommended || effectiveModelKey === prevRecommended) {
+      setModelKey(nextRecommended);
+    }
+  };
+
+  // 2022 causal seed guard: when dynamic_rpl_* has null predictions, fall back to pooled_hierarchical_elasticnet (and pace/grid seed) so ranks never go empty.
+  const used2022SeedFallback = useMemo(() => {
+    if (sandboxEnabled || weekend.year !== 2022) return false;
+    if (!effectiveModelKey.startsWith('dynamic_rpl_')) return false;
+    return weekend.drivers.every((d) => {
+      const predMap =
+        targetMode === 'quali'
+          ? d.qualiPreds
+          : targetMode === 'race_post_quali'
+            ? d.racePostQualiPreds
+            : d.racePreds;
+      return predMap?.[effectiveModelKey] == null;
+    });
+  }, [sandboxEnabled, weekend, targetMode, effectiveModelKey]);
+
+  const effectiveScoringModelKey: ModelKey = used2022SeedFallback
+    ? 'pooled_hierarchical_elasticnet'
+    : effectiveModelKey;
 
   // Rank drivers according to either the trained out-of-sample model OR the live what-if sandbox
   const rankedRows = useMemo(() => {
@@ -571,10 +636,18 @@ export function RacePredictorPage() {
             : targetMode === 'race_post_quali'
               ? d.racePostQualiPreds
               : d.racePreds;
-        const modelScore = predMap?.[effectiveModelKey] ?? null;
+        const modelScore =
+          predMap?.[effectiveModelKey] ??
+          (used2022SeedFallback ? predMap?.pooled_hierarchical_elasticnet ?? null : null);
+        const seedFallbackScore =
+          targetMode === 'quali'
+            ? d.qualiPaceDelta
+            : targetMode === 'race_post_quali'
+              ? (d.gridPosition ?? d.actualQualiPos ?? d.longRunPaceDelta ?? d.qualiPaceDelta)
+              : (d.longRunPaceDelta ?? d.qualiPaceDelta);
         const score = sandboxEnabled
           ? computeCustomScore(d, targetMode, weights)
-          : (modelScore ?? d.qualiPaceDelta ?? 99);
+          : (modelScore ?? seedFallbackScore ?? 99);
         const actualPos = targetMode === 'quali' ? d.actualQualiPos : d.actualRacePos;
         return { ...d, score, actualPos };
       })
@@ -587,7 +660,7 @@ export function RacePredictorPage() {
       deltaVsGrid:
         row.actualQualiPos !== null ? Math.round(row.actualQualiPos) - (idx + 1) : null,
     }));
-  }, [weekend, targetMode, effectiveModelKey, sandboxEnabled, weights]);
+  }, [weekend, targetMode, effectiveModelKey, used2022SeedFallback, sandboxEnabled, weights]);
 
   // Ensure compareDrivers default to P1 & P2 of the active weekend
   const [drvA, drvB] = useMemo(() => {
@@ -619,7 +692,9 @@ export function RacePredictorPage() {
             : targetMode === 'race_post_quali'
               ? d.racePostQualiPreds
               : d.racePreds;
-        const modelScore = predMap?.[effectiveModelKey] ?? null;
+        const modelScore =
+          predMap?.[effectiveModelKey] ??
+          (used2022SeedFallback ? predMap?.pooled_hierarchical_elasticnet ?? null : null);
         const actualPos = targetMode === 'quali' ? d.actualQualiPos : d.actualRacePos;
         return modelScore !== null && actualPos !== null
           ? { predScore: modelScore, actualPos }
@@ -627,7 +702,7 @@ export function RacePredictorPage() {
       })
       .filter((x): x is { predScore: number; actualPos: number } => x !== null);
     return computeSpearmanRankMetrics(valid);
-  }, [weekend.drivers, targetMode, effectiveModelKey]);
+  }, [weekend.drivers, targetMode, effectiveModelKey, used2022SeedFallback]);
 
   const sliderAvailability = useMemo(
     () => ({
@@ -702,7 +777,7 @@ export function RacePredictorPage() {
         weekend.drivers,
         weekend.circuitKey,
         targetMode,
-        effectiveModelKey,
+        effectiveScoringModelKey,
         sandboxEnabled,
         weights,
         weekend.weekendFormat === 'sprint'
@@ -724,7 +799,7 @@ export function RacePredictorPage() {
     weekend.circuitKey,
     weekend.weekendFormat,
     targetMode,
-    effectiveModelKey,
+    effectiveScoringModelKey,
     sandboxEnabled,
     weights,
   ]);
@@ -776,7 +851,7 @@ export function RacePredictorPage() {
                 role="radio"
                 aria-checked={targetMode === mode}
                 aria-label={fullLabel}
-                onClick={() => setTargetMode(mode)}
+                onClick={() => handleTargetModeChange(mode)}
                 className={`rounded-full px-2.5 py-1.5 text-center text-[12px] font-semibold whitespace-nowrap transition-colors sm:px-3.5 sm:text-[13px] ${
                   targetMode === mode
                     ? 'bg-accent-fill text-white shadow-xs'
@@ -826,7 +901,7 @@ export function RacePredictorPage() {
             <label className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
               <span className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
                 <span>Prediction Model (Causal Forward-Chaining)</span>
-                {!sandboxEnabled && effectiveModelKey === 'pooled_hierarchical_elasticnet' && (
+                {!sandboxEnabled && effectiveModelKey === recommendedModel && (
                   <span className="rounded-full bg-regime-fast-bg px-2 py-0.5 text-[9.5px] font-bold tracking-normal text-regime-fast normal-case">
                     Recommended
                   </span>
@@ -1017,14 +1092,29 @@ export function RacePredictorPage() {
                     </>
                   )}
                 </p>
+                <p
+                  className="mt-0.5 text-[11px] text-ink-tertiary"
+                  title="Probabilities & 68% HDI rank intervals come from the causal Dynamic State-Space Reverse-PL engine (empirical 2023–2025 coverage: 72.8% Quali, 73.2% Pre-Q Race, 74.2% Post-Q Race; 100% 2026 Cadillac R1)."
+                >
+                  Probabilities &amp; 68% HDI: Dynamic State-Space Reverse-PL (72.8%–74.2% empirical
+                  68% HDI coverage)
+                </p>
               </div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-ink-secondary">
-                <span>{sandboxEnabled ? 'Live What-If Weights' : MODEL_LABELS[effectiveModelKey]}</span>
-                {!sandboxEnabled && effectiveModelKey === 'pooled_hierarchical_elasticnet' && (
-                  <span className="rounded-full bg-regime-fast-bg px-1.5 py-0.5 text-[10px] font-bold text-regime-fast">
-                    Recommended
-                  </span>
-                )}
+                <span>
+                  {sandboxEnabled
+                    ? 'Live What-If Weights'
+                    : used2022SeedFallback
+                      ? '2022 Seed Fallback · Pooled Hier EN'
+                      : MODEL_LABELS[effectiveModelKey]}
+                </span>
+                {!sandboxEnabled &&
+                  !used2022SeedFallback &&
+                  effectiveModelKey === recommendedModel && (
+                    <span className="rounded-full bg-regime-fast-bg px-1.5 py-0.5 text-[10px] font-bold text-regime-fast">
+                      Recommended
+                    </span>
+                  )}
               </span>
             </div>
 
@@ -1042,8 +1132,8 @@ export function RacePredictorPage() {
                       className="px-1 py-2.5 text-right"
                       title={
                         targetMode === 'quali'
-                          ? 'Calibrated Attrition probability of taking Pole (P1)'
-                          : 'Calibrated Attrition probability of finishing P1'
+                          ? 'Dynamic State-Space Reverse-PL probability of taking Pole (P1)'
+                          : 'Dynamic State-Space Reverse-PL probability of finishing P1'
                       }
                     >
                       {targetMode === 'quali' ? 'Pole %' : 'Win %'}
@@ -1052,8 +1142,8 @@ export function RacePredictorPage() {
                       className="px-1 py-2.5 text-right"
                       title={
                         targetMode === 'quali'
-                          ? 'Calibrated Attrition probability of reaching Q3 (Top 10)'
-                          : 'Calibrated Attrition probability of finishing Top 3'
+                          ? 'Dynamic State-Space Reverse-PL probability of reaching Q3 (Top 10)'
+                          : 'Dynamic State-Space Reverse-PL probability of finishing Top 3'
                       }
                     >
                       {targetMode === 'quali' ? 'Q3 %' : 'Podium %'}
@@ -1062,15 +1152,15 @@ export function RacePredictorPage() {
                       className="px-1 py-2.5 text-right"
                       title={
                         targetMode === 'quali'
-                          ? 'Calibrated Attrition probability of reaching Q2 (Top 15)'
-                          : 'Calibrated Attrition probability of finishing Top 10'
+                          ? 'Dynamic State-Space Reverse-PL probability of reaching Q2 (Top 15)'
+                          : 'Dynamic State-Space Reverse-PL probability of finishing Top 10'
                       }
                     >
                       {targetMode === 'quali' ? 'Q2 %' : 'Pts %'}
                     </th>
                     <th
                       className="px-1 py-2.5 text-right"
-                      title="68% HDI (≈ ±1σ) rank interval · Hover row cells for IQR (P25–P75)"
+                      title="Dynamic State-Space Reverse-PL 68% HDI (≈ ±1σ, 72.8%–74.2% empirical coverage) · Hover row cells for IQR (P25–P75)"
                     >
                       68% HDI
                     </th>
@@ -1323,7 +1413,10 @@ export function RacePredictorPage() {
                               ? `Signed weekend telemetry inputs alongside Reverse Plackett–Luce (a.tw) survival priors for ${rowA.driver}.`
                               : effectiveModelKey === 'pooled_hierarchical_elasticnet'
                                 ? `Signed telemetry contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median (combined with online Car & Driver|Car priors).`
-                                : `Signed feature contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median under learned circuit weights.`
+                                : effectiveModelKey === 'dynamic_rpl_linear_s1' ||
+                                    effectiveModelKey === 'dynamic_rpl_gpboost_s1'
+                                  ? `Signed Stage-1 telemetry contributions for ${rowA.driver}, fused with time-varying Dynamic State-Space Reverse-PL car & driver random-walk skills.`
+                                  : `Signed feature contributions pushing ${rowA.driver} ahead of (+) or behind (−) field median under learned circuit weights.`
                       : `Direct ${rowA.driver} vs. ${rowB.driver} comparison across the exact same model inputs (scaled to field spread).`}
                   </p>
                 </div>

@@ -16,7 +16,11 @@ export type ModelKey =
   | 'global_gbr'
   | 'bayesian_quali_gamm'
   | 'horseshoe_spline_attrition'
-  | 'gpboost_mixed_effects';
+  | 'gpboost_mixed_effects'
+  | 'dynamic_rpl_linear_s1'
+  | 'dynamic_rpl_gpboost_s1'
+  | 'dynamic_rpl_pure'
+  | 'dual_gpboost_gamm';
 
 export type OrderEffectModelKey =
   | 'hierarchical_prior_baseline'
@@ -28,6 +32,7 @@ export type CornerRegime = 'slow' | 'medium' | 'fast';
 export type CornerRegimeMode = 'fixed_kmh' | 'era_quantile' | 'lateral_g';
 export type TargetMode = 'quali' | 'race' | 'race_post_quali';
 export type ChampionshipModelKey =
+  | 'dynamic_rpl_championship'
   | 'attrition_hierarchical_correlated'
   | 'attrition_pure_history_iid'
   | 'naive_ytd_pace';
@@ -293,12 +298,73 @@ export interface BayesianCoverageRow {
   cohortKey: string;
   target: TargetMode;
   bayesianModel: ModelKey;
+  dynamicModel?: ModelKey;
   nRows: number;
   bayesianCoverage68: number;
   bayesianWidth68: number;
   pureHistoryCoverage68: number;
   covariateAttritionCoverage68: number;
   bayesianCoverage90: number;
+  dynamicCoverage68?: number | null;
+  dynamicWidth68?: number | null;
+  dynamicCoverage90?: number | null;
+}
+
+export interface ForwardVsReversePlSplit {
+  n: number;
+  reversePlOls: number;
+  forwardPlOls: number;
+  deltaOls: number;
+  pValue: number;
+}
+
+export interface NutpieLaplaceCheckpointRow {
+  checkpoint: string;
+  nRaces: number;
+  fitSeconds: number;
+  maxRhat: number;
+  nDivergences: number;
+  minEssBulk: number;
+  meanCorr: number;
+  sdCorr: number;
+  sigmaRwMean: number;
+  laplaceEbSigmaRw: number;
+  betaS1Mean?: number;
+  laplaceBetaS1?: number;
+}
+
+export interface DualGammAblationRow {
+  standaloneModel: ModelKey;
+  deltaRho: number;
+  pValueRho: number;
+  deltaOls: number;
+  pValueOls: number;
+  deltaBrierWin: number;
+  pValueBrierWin: number;
+  significant: boolean;
+  summary: string;
+}
+
+export interface DynamicStateSpaceDiagnostics {
+  forwardVsReversePl: Record<
+    TargetMode,
+    {
+      primary_2023_2025: ForwardVsReversePlSplit;
+      stress_2026: ForwardVsReversePlSplit;
+    }
+  >;
+  nutpieVsLaplace: {
+    nCheckpoints: number;
+    maxRhat: number;
+    totalDivergences: number;
+    minMeanCorr: number;
+    maxMeanCorr: number;
+    minSdCorr: number;
+    maxSdCorr: number;
+    learnedSigmaRwRange: [number, number];
+    checkpoints: NutpieLaplaceCheckpointRow[];
+  };
+  dualGammAblation: Record<TargetMode, DualGammAblationRow>;
 }
 
 export interface BayesianMeffSummary {
@@ -335,6 +401,7 @@ export interface AdvancedDiagnosticsPayload {
       mcmcRhatNote: string;
     };
   };
+  dynamicStateSpace?: DynamicStateSpaceDiagnostics;
 }
 
 export interface CausalValidationPayload {
@@ -477,6 +544,7 @@ export interface ChampionshipExecutiveSummary {
 }
 
 export interface ChampionshipPayload {
+  primaryModel?: ChampionshipModelKey;
   backtestSummary: {
     primary_2023_2025: {
       wdc: ChampionshipMetricRow[];
@@ -507,6 +575,8 @@ export interface F1DatasetMeta {
   primaryEvalYears?: number[];
   stressTestYears?: number[];
   cornerRegimeMode?: CornerRegimeMode;
+  probEngine?: string;
+  recommendedModels?: Record<TargetMode, ModelKey>;
 }
 
 export interface WeightMatrixRow {
@@ -644,6 +714,10 @@ export const MODEL_LABELS: Record<ModelKey, string> = {
   bayesian_quali_gamm: 'Bayesian Quali GAMM (Student-t + Horseshoe)',
   horseshoe_spline_attrition: 'Horseshoe-Spline Attrition (Reverse-PL)',
   gpboost_mixed_effects: 'GPBoost Mixed-Effects GBDT',
+  dynamic_rpl_linear_s1: 'Dynamic Reverse-PL (Linear S1)',
+  dynamic_rpl_gpboost_s1: 'Dynamic Reverse-PL (GPBoost S1)',
+  dynamic_rpl_pure: 'Dynamic Reverse-PL (Pure State-Space)',
+  dual_gpboost_gamm: 'Dual GPBoost-SHAP → Bayesian GAMM/Attrition',
 };
 
 export const MODEL_SHORT_LABELS: Record<ModelKey, string> = {
@@ -665,6 +739,10 @@ export const MODEL_SHORT_LABELS: Record<ModelKey, string> = {
   bayesian_quali_gamm: 'Bayesian GAMM',
   horseshoe_spline_attrition: 'Horseshoe Attrition',
   gpboost_mixed_effects: 'GPBoost Mixed',
+  dynamic_rpl_linear_s1: 'Dynamic RPL (Lin)',
+  dynamic_rpl_gpboost_s1: 'Dynamic RPL (GPB)',
+  dynamic_rpl_pure: 'Dynamic RPL (Pure)',
+  dual_gpboost_gamm: 'Dual GPB → GAMM',
 };
 
 export const FEATURE_LABELS: Record<string, string> = {

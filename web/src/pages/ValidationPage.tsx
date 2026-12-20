@@ -111,6 +111,14 @@ function formatCoveragePct(v: number | null | undefined): string {
   return `${(v * 100).toFixed(1)}%`;
 }
 
+function formatPValue(p: number | null | undefined): string {
+  if (p === null || p === undefined || !Number.isFinite(p)) return '—';
+  if (p < 1e-10) return 'p < 1e-10';
+  if (p < 0.0001) return `p = ${p.toExponential(1)}`;
+  if (p < 0.001) return `p = ${p.toFixed(5)}`;
+  return `p = ${p.toFixed(3)}`;
+}
+
 function coverageDeltaTone(cov: number, nRows: number): string {
   if (nRows < 15) return 'text-ink-secondary';
   const diff = Math.abs(cov - 0.683);
@@ -439,6 +447,7 @@ export function ValidationPage() {
 
   const advancedDiag = causal.advancedDiagnostics;
   const bayesianCal = advancedDiag?.bayesianCalibration;
+  const dynamicSS = advancedDiag?.dynamicStateSpace;
   const filteredCoverageRows = useMemo(
     () => (bayesianCal?.coverageTable ?? []).filter((r) => r.target === targetMode),
     [bayesianCal, targetMode]
@@ -463,6 +472,16 @@ export function ValidationPage() {
   const postRaceLeader = causal.verdict.racePostQualiLeader;
   const postProperLeader = causal.verdict.racePostQualiProperScoringLeader;
   const post2026Leader = causal.verdict.racePostQuali2026Leader;
+  const post2026ClassifiedLeader = useMemo(() => {
+    const ranked = [...causal.race_post_quali.classified_stress_2026].sort(
+      (a, b) => (b.spearman ?? -99) - (a.spearman ?? -99)
+    );
+    return ranked[0];
+  }, [causal.race_post_quali.classified_stress_2026]);
+  const dualGammPostQ = useMemo(
+    () => causal.race_post_quali.primary_2023_2025.find((r) => r.model === 'dual_gpboost_gamm'),
+    [causal.race_post_quali.primary_2023_2025]
+  );
 
   const splitBadgeLabel =
     evalSplit === 'primary'
@@ -687,11 +706,13 @@ export function ValidationPage() {
                 <>
                   2026 22-car / active-aero reset:{' '}
                   {post2026Leader
-                    ? `${MODEL_SHORT_LABELS[post2026Leader.model] ?? post2026Leader.label} leads Post-Quali Race (ρ = ${post2026Leader.spearman.toFixed(3)})`
-                    : 'Horseshoe-Spline Attrition leads Post-Quali Race'}{' '}
-                  while Pooled Hier EN leads Qualifying (
-                  {heroKpis[0]?.best?.spearman?.toFixed(3) ?? '0.876'}) &amp; Pre-Quali Race (
-                  {heroKpis[1]?.best?.spearman?.toFixed(3) ?? '0.713'}).
+                    ? `${MODEL_SHORT_LABELS[post2026Leader.model] ?? post2026Leader.label} leads Post-Q All (ρ = ${post2026Leader.spearman.toFixed(3)})`
+                    : 'Dual GPB → GAMM leads Post-Q All'}
+                  {post2026ClassifiedLeader
+                    ? ` & ${MODEL_SHORT_LABELS[post2026ClassifiedLeader.model] ?? post2026ClassifiedLeader.label} leads Post-Q Cls (ρ = ${post2026ClassifiedLeader.spearman?.toFixed(3)})`
+                    : ''}{' '}
+                  while Pooled Hier EN leads Quali ({heroKpis[0]?.best?.spearman?.toFixed(3) ?? '0.876'})
+                  &amp; Pre-Q ({heroKpis[1]?.best?.spearman?.toFixed(3) ?? '0.713'}).
                 </>
               ) : (
                 <>
@@ -699,8 +720,8 @@ export function ValidationPage() {
                   {MODEL_SHORT_LABELS[qualiLeader.model] ?? qualiLeader.label} leads Qualifying (
                   <span className="normal-case">ρ</span> = {qualiLeader.spearman.toFixed(3)}) ·{' '}
                   {MODEL_SHORT_LABELS[preRaceLeader.model] ?? preRaceLeader.label} leads Pre-Quali (
-                  {preRaceLeader.spearman.toFixed(3)}) &amp; Post-Quali point order (
-                  {postRaceLeader.spearman.toFixed(3)}).
+                  {preRaceLeader.spearman.toFixed(3)}) &amp; Post-Quali point{' '}
+                  <span className="normal-case">ρ</span> ({postRaceLeader.spearman.toFixed(3)}).
                 </>
               )}
             </p>
@@ -711,14 +732,20 @@ export function ValidationPage() {
                 <>
                   {postProperLeader ? (
                     <>
-                      Horseshoe-Spline Attrition sweeps Post-Quali proper scoring (Win Brier{' '}
-                      {postProperLeader.brierWin.toFixed(4)}, Order Log{' '}
-                      {postProperLeader.orderLogScore.toFixed(2)}, P1{' '}
+                      {MODEL_SHORT_LABELS[postProperLeader.model] ?? postProperLeader.label} leads
+                      Post-Q Win Brier ({postProperLeader.brierWin.toFixed(4)}, LogLoss{' '}
+                      {postProperLeader.logLossWin.toFixed(3)}, P1{' '}
                       {(postProperLeader.p1HitRate * 100).toFixed(1)}%)
-                      {post2026Leader
-                        ? ` & leads 2026 Post-Quali (ρ = ${post2026Leader.spearman.toFixed(3)})`
+                      {post2026ClassifiedLeader
+                        ? ` & 2026 Cls (${post2026ClassifiedLeader.spearman?.toFixed(3)})`
                         : ''}
-                      ; excluding DNFs lifts classified peak to{' '}
+                      {dualGammPostQ?.orderLogScore != null
+                        ? `; Dual GPB → GAMM leads Post-Q OLS (${dualGammPostQ.orderLogScore.toFixed(2)}, ρ = ${dualGammPostQ.spearman?.toFixed(3)})`
+                        : ''}
+                      {post2026Leader
+                        ? ` & 2026 All (${post2026Leader.spearman.toFixed(3)})`
+                        : ''}
+                      ; excluding DNFs lifts 2023–2025 classified peak to{' '}
                       <span className="normal-case">ρ</span> ={' '}
                       {causal.verdict.racePostQualiClassifiedLeader.spearman.toFixed(3)}.
                     </>
@@ -777,7 +804,7 @@ export function ValidationPage() {
       {activeTab === 'ladder' && (
         <div
           role="tabpanel"
-          className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,4.2fr)_minmax(0,7.8fr)]"
+          className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,4.2fr)_minmax(0,7.8fr)] lg:items-stretch"
         >
           <section className="flex min-w-0 flex-col rounded-2xl border border-hairline bg-surface p-5">
             <div className="mb-3 space-y-1">
@@ -789,13 +816,13 @@ export function ValidationPage() {
                 <span className="normal-case">ρ</span> is better.
               </p>
             </div>
-            <div className="min-h-[580px] flex-1 w-full">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="min-h-[700px] flex-1 w-full">
+              <ResponsiveContainer width="100%" height="100%" minHeight={700}>
                 <BarChart
                   data={ladderChartData}
                   layout="vertical"
-                  barCategoryGap="20%"
-                  margin={{ top: 4, right: 16, left: 2, bottom: 4 }}
+                  barCategoryGap="16%"
+                  margin={{ top: 4, right: 14, left: 2, bottom: 4 }}
                 >
                   <CartesianGrid
                     strokeDasharray="3 3"
@@ -814,8 +841,8 @@ export function ValidationPage() {
                   <YAxis
                     type="category"
                     dataKey="model"
-                    width={122}
-                    tick={{ fontSize: 10.5, fill: 'var(--color-ink-primary)', fontWeight: 600 }}
+                    width={136}
+                    tick={{ fontSize: 10, fill: 'var(--color-ink-primary)', fontWeight: 600 }}
                   />
                   <ReferenceLine x={0} stroke="var(--color-ink-tertiary)" />
                   <Tooltip
@@ -876,7 +903,7 @@ export function ValidationPage() {
             </div>
           </section>
 
-          <section className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-surface">
+          <section className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-hairline bg-surface">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
               <div>
                 <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
@@ -896,31 +923,31 @@ export function ValidationPage() {
                 <ArrowUpRight size={12} aria-hidden="true" />
               </button>
             </div>
-            <div className="overflow-x-auto lg:overflow-x-visible">
+            <div className="flex-1 overflow-x-auto lg:overflow-x-visible">
               <table className="w-full border-collapse text-left text-[11px] tabular-nums">
                 <thead>
                   <tr className="border-b border-hairline bg-surface-subtle/60 text-[9.5px] font-semibold tracking-[0.02em] whitespace-nowrap text-ink-tertiary uppercase">
-                    <th className="py-2.5 pr-1 pl-3">Tier</th>
-                    <th className="px-1.5 py-2.5">Model</th>
-                    <th className="px-1 py-2.5 text-right normal-case">ρ</th>
-                    <th className="px-1 py-2.5 text-right normal-case">τ</th>
-                    <th className="px-1 py-2.5 text-right">MPE</th>
-                    <th className="px-1 py-2.5 text-right">Top-3</th>
-                    <th className="px-1 py-2.5 text-right">P1</th>
+                    <th className="py-2 pr-1 pl-3">Tier</th>
+                    <th className="px-1.5 py-2">Model</th>
+                    <th className="px-1 py-2 text-right normal-case">ρ</th>
+                    <th className="px-1 py-2 text-right normal-case">τ</th>
+                    <th className="px-1 py-2 text-right">MPE</th>
+                    <th className="px-1 py-2 text-right">Top-3</th>
+                    <th className="px-1 py-2 text-right">P1</th>
                     <th
-                      className="px-1 py-2.5 text-right"
+                      className="px-1 py-2 text-right"
                       title="Winner Brier score (lower is better)"
                     >
                       Win Brier
                     </th>
                     <th
-                      className="px-1 py-2.5 text-right"
+                      className="px-1 py-2 text-right"
                       title="Top-3 Brier score (lower is better)"
                     >
                       Top-3 Brier
                     </th>
                     <th
-                      className="py-2.5 pr-3 pl-1 text-right"
+                      className="py-2 pr-3 pl-1 text-right"
                       title="Full-order log score (higher is better)"
                     >
                       Order Log
@@ -941,14 +968,14 @@ export function ValidationPage() {
                           canInspect ? 'cursor-pointer hover:bg-surface-subtle/80' : 'opacity-75'
                         } ${isSelected ? 'bg-accent/6' : ''}`}
                       >
-                        <td className="py-2.5 pr-1 pl-3">
+                        <td className="py-2 pr-1 pl-3">
                           <span
                             className={`inline-block rounded-full border px-1.5 py-0.5 text-[9.5px] font-bold ${tierBadgeStyle(row.tier)}`}
                           >
                             T{row.tier ?? 2}
                           </span>
                         </td>
-                        <td className="max-w-[270px] px-1.5 py-2.5">
+                        <td className="max-w-[248px] px-1.5 py-2">
                           <div className="flex items-center gap-1.5 font-semibold text-ink-primary">
                             <span
                               className="truncate"
@@ -968,18 +995,18 @@ export function ValidationPage() {
                             )}
                           </div>
                         </td>
-                        <td className="px-1 py-2.5 text-right font-bold text-ink-primary">
+                        <td className="px-1 py-2 text-right font-bold text-ink-primary">
                           {row.spearman !== null ? row.spearman.toFixed(3) : '—'}
                         </td>
-                        <td className="px-1 py-2.5 text-right text-ink-secondary">
+                        <td className="px-1 py-2 text-right text-ink-secondary">
                           {row.kendall !== null
                             ? (Math.abs(row.kendall) < 0.0005 ? 0 : row.kendall).toFixed(3)
                             : '—'}
                         </td>
-                        <td className="px-1 py-2.5 text-right text-ink-secondary">
+                        <td className="px-1 py-2 text-right text-ink-secondary">
                           {row.meanPosError !== null ? `${row.meanPosError.toFixed(2)}` : '—'}
                         </td>
-                        <td className="px-1 py-2.5 text-right text-ink-secondary">
+                        <td className="px-1 py-2 text-right text-ink-secondary">
                           {row.top3Hits !== null ? (
                             row.top3Hits >= 0.999 ? (
                               <span className="rounded-full bg-regime-fast-bg px-1.5 py-0.5 text-[9.5px] font-bold text-regime-fast">
@@ -992,16 +1019,16 @@ export function ValidationPage() {
                             '—'
                           )}
                         </td>
-                        <td className="px-1 py-2.5 text-right text-ink-secondary">
+                        <td className="px-1 py-2 text-right text-ink-secondary">
                           {row.p1HitRate !== null ? `${Math.round(row.p1HitRate * 100)}%` : '—'}
                         </td>
-                        <td className="px-1 py-2.5 text-right text-ink-secondary">
+                        <td className="px-1 py-2 text-right text-ink-secondary">
                           {row.brierWin !== null ? row.brierWin.toFixed(4) : '—'}
                         </td>
-                        <td className="px-1 py-2.5 text-right text-ink-secondary">
+                        <td className="px-1 py-2 text-right text-ink-secondary">
                           {row.brierTop3 !== null ? row.brierTop3.toFixed(4) : '—'}
                         </td>
-                        <td className="py-2.5 pr-3 pl-1 text-right text-ink-secondary">
+                        <td className="py-2 pr-3 pl-1 text-right text-ink-secondary">
                           {row.orderLogScore !== null ? row.orderLogScore.toFixed(2) : '—'}
                         </td>
                       </tr>
@@ -1368,8 +1395,9 @@ export function ValidationPage() {
                   </h2>
                   <p className="text-[12px] text-ink-secondary">
                     Out-of-sample rank interval coverage across 8 evaluation cohorts for{' '}
-                    <strong className="text-ink-primary">{targetShortLabel(targetMode)}</strong> vs.
-                    Pure-History Attrition and Covariate Attrition baselines.
+                    <strong className="text-ink-primary">{targetShortLabel(targetMode)}</strong>:
+                    Dynamic State-Space Reverse-PL vs. Static Batch Bayesian GAMM, Pure-History
+                    Attrition, and Covariate Attrition baselines.
                   </p>
                 </div>
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-[#7C3AED]/30 bg-[#7C3AED]/10 px-3 py-1 text-[11.5px] font-bold text-[#6D28D9] dark:border-[#A78BFA]/40 dark:text-[#C4B5FD]">
@@ -1378,15 +1406,18 @@ export function ValidationPage() {
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-[12px] tabular-nums">
+                <table className="w-full border-collapse text-left text-[11.5px] tabular-nums">
                   <thead>
                     <tr className="border-b border-hairline bg-surface-subtle/60 text-[10px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
-                      <th className="px-4 py-2.5">Cohort</th>
-                      <th className="px-2.5 py-2.5 text-right">N</th>
-                      <th className="px-2.5 py-2.5 text-right">Bayesian 68% Cov (Avg Width)</th>
-                      <th className="px-2.5 py-2.5 text-right">Pure-Hist 68%</th>
-                      <th className="px-2.5 py-2.5 text-right">Cov-Attr 68%</th>
-                      <th className="px-4 py-2.5 text-right">Bayesian 90% Cov</th>
+                      <th className="px-3.5 py-2.5">Cohort</th>
+                      <th className="px-2 py-2.5 text-right">N</th>
+                      <th className="px-2 py-2.5 text-right text-accent">
+                        Dynamic 68% Cov (Width)
+                      </th>
+                      <th className="px-2 py-2.5 text-right">Bayesian 68% Cov (Width)</th>
+                      <th className="px-2 py-2.5 text-right">Pure-Hist 68%</th>
+                      <th className="px-2 py-2.5 text-right">Cov-Attr 68%</th>
+                      <th className="px-3.5 py-2.5 text-right">Dynamic / Batch 90%</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-hairline/60 whitespace-nowrap">
@@ -1399,7 +1430,7 @@ export function ValidationPage() {
                             : 'hover:bg-surface-subtle/60'
                         }
                       >
-                        <td className="px-4 py-2.5 font-semibold text-ink-primary">
+                        <td className="px-3.5 py-2.5 font-semibold text-ink-primary">
                           <span>{row.cohort}</span>
                           {row.nRows <= 5 && (
                             <span className="ml-1.5 rounded-full border border-hairline bg-surface-subtle px-1.5 py-0.5 text-[9.5px] font-semibold text-ink-tertiary">
@@ -1407,10 +1438,33 @@ export function ValidationPage() {
                             </span>
                           )}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right text-ink-secondary">
+                        <td className="px-2 py-2.5 text-right text-ink-secondary">
                           {row.nRows.toLocaleString()}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right">
+                        <td
+                          className="px-2 py-2.5 text-right"
+                          title={
+                            row.dynamicModel
+                              ? `Model: ${MODEL_LABELS[row.dynamicModel] ?? row.dynamicModel} · 90% HDI coverage: ${formatCoveragePct(row.dynamicCoverage90)}`
+                              : undefined
+                          }
+                        >
+                          {row.dynamicCoverage68 != null ? (
+                            <>
+                              <span
+                                className={`font-bold ${coverageDeltaTone(row.dynamicCoverage68, row.nRows)}`}
+                              >
+                                {formatCoveragePct(row.dynamicCoverage68)}
+                              </span>{' '}
+                              <span className="text-[11px] text-ink-tertiary">
+                                ({row.dynamicWidth68 != null ? row.dynamicWidth68.toFixed(1) : '—'} pos)
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-ink-tertiary">—</span>
+                          )}
+                        </td>
+                        <td className="px-2 py-2.5 text-right">
                           <span
                             className={`font-bold ${coverageDeltaTone(row.bayesianCoverage68, row.nRows)}`}
                           >
@@ -1420,14 +1474,18 @@ export function ValidationPage() {
                             ({row.bayesianWidth68.toFixed(1)} pos)
                           </span>
                         </td>
-                        <td className="px-2.5 py-2.5 text-right text-ink-secondary">
+                        <td className="px-2 py-2.5 text-right text-ink-secondary">
                           {formatCoveragePct(row.pureHistoryCoverage68)}
                         </td>
-                        <td className="px-2.5 py-2.5 text-right text-ink-secondary">
+                        <td className="px-2 py-2.5 text-right text-ink-secondary">
                           {formatCoveragePct(row.covariateAttritionCoverage68)}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-semibold text-ink-primary">
-                          {formatCoveragePct(row.bayesianCoverage90)}
+                        <td className="px-3.5 py-2.5 text-right font-semibold text-ink-primary">
+                          <span>{formatCoveragePct(row.dynamicCoverage90)}</span>
+                          <span className="mx-1 text-ink-tertiary">/</span>
+                          <span className="text-ink-secondary">
+                            {formatCoveragePct(row.bayesianCoverage90)}
+                          </span>
                         </td>
                       </tr>
                     ))}
@@ -1500,6 +1558,254 @@ export function ValidationPage() {
                   <strong className="font-bold">MCMC R&#x0302; Note:</strong>{' '}
                   {posteriorHighlights.mcmcRhatNote}
                 </p>
+              </div>
+            </section>
+          )}
+
+          {/* Dynamic State-Space Verification Card */}
+          {dynamicSS && (
+            <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline px-5 py-4">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-accent uppercase">
+                    <Cpu size={13} className="shrink-0" aria-hidden="true" />
+                    <span>Dynamic State-Space Reverse-PL · Formal Verification Suite</span>
+                  </div>
+                  <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+                    Dynamic State-Space Verification: Likelihood Proof, NUTS Equivalence &amp; Dual Ablation
+                  </h2>
+                  <p className="text-[12px] text-ink-secondary">
+                    Validates Reverse-PL order-statistics against Forward-PL, certifies sparse
+                    Laplace posteriors against full <code className="font-mono text-[11px]">PyMC nutpie</code>{' '}
+                    NUTS MCMC, and audits two-stage <code className="font-mono text-[11px]">GPBoost → GAMM</code>{' '}
+                    paired significance.
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-regime-fast-bg px-3 py-1 text-[11.5px] font-bold text-regime-fast tabular-nums">
+                  <CheckCircle2 size={13} className="shrink-0" aria-hidden="true" />
+                  {dynamicSS.nutpieVsLaplace.nCheckpoints} Checkpoints · max R&#x0302; ={' '}
+                  {dynamicSS.nutpieVsLaplace.maxRhat.toFixed(2)} ·{' '}
+                  {dynamicSS.nutpieVsLaplace.totalDivergences} Div
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-0 divide-y divide-hairline">
+                {/* 1. Reverse-PL vs Forward-PL Proof + 3. Two-Stage GPBoost -> GAMM Ablation */}
+                <div className="grid grid-cols-1 divide-y divide-hairline lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+                  <div className="min-w-0">
+                    <div className="border-b border-hairline/70 bg-surface-subtle/40 px-4 py-2.5">
+                      <h3 className="text-[12.5px] font-bold text-ink-primary">
+                        1. Reverse-PL vs. Forward-PL Order Log Score Proof
+                      </h3>
+                      <p className="text-[11px] text-ink-tertiary">
+                        ΔOLS in nats/race (paired Wilcoxon test; positive favors Reverse-PL).
+                      </p>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left text-[11.5px] tabular-nums">
+                        <thead>
+                          <tr className="border-b border-hairline text-[9.5px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
+                            <th className="px-4 py-2">Target</th>
+                            <th className="px-2 py-2 text-right">2023–2025 ΔOLS</th>
+                            <th className="px-2 py-2 text-right">p-value</th>
+                            <th className="px-2 py-2 text-right">2026 ΔOLS</th>
+                            <th className="px-4 py-2 text-right">p-value</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-hairline/60 whitespace-nowrap">
+                          {(['quali', 'race', 'race_post_quali'] as TargetMode[]).map((t) => {
+                            const pRow = dynamicSS.forwardVsReversePl[t].primary_2023_2025;
+                            const sRow = dynamicSS.forwardVsReversePl[t].stress_2026;
+                            return (
+                              <tr key={t} className="hover:bg-surface-subtle/60">
+                                <td className="px-4 py-2 font-semibold text-ink-primary">
+                                  {targetShortLabel(t)}
+                                </td>
+                                <td
+                                  className="px-2 py-2 text-right font-bold text-regime-fast"
+                                  title={`Rev ${pRow.reversePlOls.toFixed(2)} vs Fwd ${pRow.forwardPlOls.toFixed(2)} (n=${pRow.n})`}
+                                >
+                                  +{pRow.deltaOls.toFixed(2)}
+                                </td>
+                                <td className="px-2 py-2 text-right font-mono text-[10.5px] text-ink-secondary">
+                                  {formatPValue(pRow.pValue).replace(/^p\s*(=\s*)?/, '')}
+                                </td>
+                                <td
+                                  className="px-2 py-2 text-right font-bold text-regime-fast"
+                                  title={`Rev ${sRow.reversePlOls.toFixed(2)} vs Fwd ${sRow.forwardPlOls.toFixed(2)} (n=${sRow.n})`}
+                                >
+                                  +{sRow.deltaOls.toFixed(2)}
+                                </td>
+                                <td className="px-4 py-2 text-right font-mono text-[10.5px] text-ink-secondary">
+                                  {formatPValue(sRow.pValue).replace(/^p\s*(=\s*)?/, '')}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="min-w-0">
+                    <div className="border-b border-hairline/70 bg-surface-subtle/40 px-4 py-2.5">
+                      <h3 className="text-[12.5px] font-bold text-ink-primary">
+                        3. Two-Stage GPBoost → GAMM Ablation (2023–2025)
+                      </h3>
+                      <p className="text-[11px] text-ink-tertiary">
+                        Adding GPBoost RE-debiased fixed effect to standalone Bayesian GAMM / Attrition.
+                      </p>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left text-[11.5px] tabular-nums">
+                        <thead>
+                          <tr className="border-b border-hairline text-[9.5px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
+                            <th className="px-4 py-2">Target</th>
+                            <th className="px-2 py-2 text-right normal-case">Δρ (p)</th>
+                            <th className="px-2 py-2 text-right">ΔOLS (p)</th>
+                            <th className="px-4 py-2 text-right">Verdict</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-hairline/60 whitespace-nowrap">
+                          {(['quali', 'race', 'race_post_quali'] as TargetMode[]).map((t) => {
+                            const row = dynamicSS.dualGammAblation[t];
+                            return (
+                              <tr key={t} className="hover:bg-surface-subtle/60">
+                                <td
+                                  className="px-4 py-2 font-semibold text-ink-primary"
+                                  title={`vs ${MODEL_LABELS[row.standaloneModel] ?? row.standaloneModel}`}
+                                >
+                                  {targetShortLabel(t)}
+                                </td>
+                                <td className="px-2 py-2 text-right">
+                                  <span
+                                    className={
+                                      row.significant && row.deltaRho > 0
+                                        ? 'font-bold text-regime-fast'
+                                        : 'text-ink-secondary'
+                                    }
+                                  >
+                                    {row.deltaRho >= 0 ? '+' : ''}
+                                    {row.deltaRho.toFixed(4)}
+                                  </span>{' '}
+                                  <span className="text-[10.5px] text-ink-tertiary">
+                                    ({formatPValue(row.pValueRho).replace(/^p\s*(=\s*)?/, '')})
+                                  </span>
+                                </td>
+                                <td className="px-2 py-2 text-right">
+                                  <span
+                                    className={
+                                      row.significant && row.deltaOls > 0
+                                        ? 'font-bold text-regime-fast'
+                                        : 'text-ink-secondary'
+                                    }
+                                  >
+                                    {row.deltaOls >= 0 ? '+' : ''}
+                                    {row.deltaOls.toFixed(3)}
+                                  </span>{' '}
+                                  <span className="text-[10.5px] text-ink-tertiary">
+                                    ({formatPValue(row.pValueOls).replace(/^p\s*(=\s*)?/, '')})
+                                  </span>
+                                </td>
+                                <td className="px-4 py-2 text-right">
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                      row.significant
+                                        ? 'bg-regime-fast-bg text-regime-fast'
+                                        : 'border border-hairline bg-surface-subtle text-ink-secondary'
+                                    }`}
+                                  >
+                                    {row.significant ? 'Sig. Lift' : 'Stat. Tie'}
+                                  </span>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 2. PyMC nutpie NUTS vs Sparse Laplace Equivalence */}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline/70 bg-surface-subtle/40 px-4 py-2.5">
+                    <div>
+                      <h3 className="text-[12.5px] font-bold text-ink-primary">
+                        2. PyMC nutpie NUTS vs. Sparse Laplace Posterior Equivalence
+                      </h3>
+                      <p className="text-[11px] text-ink-tertiary">
+                        Learned random-walk drift <span className="normal-case">σ_rw</span> ∈ [
+                        {dynamicSS.nutpieVsLaplace.learnedSigmaRwRange[0].toFixed(3)},{' '}
+                        {dynamicSS.nutpieVsLaplace.learnedSigmaRwRange[1].toFixed(3)}] ·{' '}
+                        r(mean) {dynamicSS.nutpieVsLaplace.minMeanCorr.toFixed(4)}–
+                        {dynamicSS.nutpieVsLaplace.maxMeanCorr.toFixed(4)} · r(SD){' '}
+                        {dynamicSS.nutpieVsLaplace.minSdCorr.toFixed(3)}–
+                        {dynamicSS.nutpieVsLaplace.maxSdCorr.toFixed(3)}.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold tabular-nums">
+                      <span className="rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-accent">
+                        r(mean) ≥ {dynamicSS.nutpieVsLaplace.minMeanCorr.toFixed(4)}
+                      </span>
+                      <span className="rounded-full border border-hairline bg-surface px-2 py-0.5 text-ink-primary">
+                        r(SD) ≥ {dynamicSS.nutpieVsLaplace.minSdCorr.toFixed(3)}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-[11.5px] tabular-nums">
+                      <thead>
+                        <tr className="border-b border-hairline text-[9.5px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
+                          <th className="px-4 py-2">Checkpoint</th>
+                          <th className="px-2 py-2 text-right">Races</th>
+                          <th className="px-2 py-2 text-right">max R&#x0302;</th>
+                          <th className="px-2 py-2 text-right">Div</th>
+                          <th className="px-2 py-2 text-right">Min ESS</th>
+                          <th className="px-2 py-2 text-right normal-case">r(mean)</th>
+                          <th className="px-2 py-2 text-right normal-case">r(SD)</th>
+                          <th className="px-4 py-2 text-right normal-case">σ_rw (NUTS / EB)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-hairline/60 whitespace-nowrap">
+                        {dynamicSS.nutpieVsLaplace.checkpoints.map((cp) => (
+                          <tr key={cp.checkpoint} className="hover:bg-surface-subtle/60">
+                            <td className="px-4 py-2 font-mono text-[11px] font-semibold text-ink-primary">
+                              {cp.checkpoint}
+                            </td>
+                            <td className="px-2 py-2 text-right text-ink-secondary">{cp.nRaces}</td>
+                            <td className="px-2 py-2 text-right font-semibold text-regime-fast">
+                              {cp.maxRhat.toFixed(2)}
+                            </td>
+                            <td className="px-2 py-2 text-right text-ink-secondary">
+                              {cp.nDivergences}
+                            </td>
+                            <td className="px-2 py-2 text-right text-ink-secondary">
+                              {cp.minEssBulk}
+                            </td>
+                            <td className="px-2 py-2 text-right font-bold text-ink-primary">
+                              {cp.meanCorr.toFixed(4)}
+                            </td>
+                            <td className="px-2 py-2 text-right text-ink-primary">
+                              {cp.sdCorr.toFixed(4)}
+                            </td>
+                            <td className="px-4 py-2 text-right text-ink-secondary">
+                              {cp.sigmaRwMean.toFixed(3)} / {cp.laplaceEbSigmaRw.toFixed(3)}
+                              {cp.betaS1Mean != null && cp.laplaceBetaS1 != null && (
+                                <span
+                                  className="ml-1.5 text-[10px] text-ink-tertiary"
+                                  title="Stage-1 GPBoost slope β_S1 (NUTS mean / Laplace)"
+                                >
+                                  (β={cp.betaS1Mean.toFixed(2)}/{cp.laplaceBetaS1.toFixed(2)})
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               </div>
             </section>
           )}
@@ -2009,7 +2315,7 @@ export function ValidationPage() {
               <p className="text-[13px] leading-relaxed text-ink-secondary">
                 Each corner spans braking onset to acceleration exit, clamped at Voronoi midpoints
                 between consecutive turns and extracted exclusively from Practice sessions (zero
-                Qualifying leakage). Verified via A/B sweep promoting lateral-G cutoffs.
+                Qualifying leakage). Verified via A/B sweep retaining fixed km/h cutoffs.
               </p>
             </article>
 

@@ -16,8 +16,17 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(weekendSelect.value).toBe('2026-yas_marina_circuit');
 
     const modelSelect = screen.getByLabelText(/Prediction Model/i) as HTMLSelectElement;
-    expect(modelSelect.value).toBe('pooled_hierarchical_elasticnet');
-    expect(screen.getAllByText('Recommended').length).toBeGreaterThanOrEqual(1);
+    expect(modelSelect.value).toBe('dynamic_rpl_linear_s1');
+    expect(screen.getAllByText('Recommended').length).toBeGreaterThanOrEqual(2);
+    expect(
+      screen.getByText(/Probabilities & 68% HDI: Dynamic State-Space Reverse-PL/i)
+    ).toBeInTheDocument();
+    expect(
+      within(modelSelect).getByRole('option', { name: 'Dynamic Reverse-PL (Linear S1)' })
+    ).toBeInTheDocument();
+    expect(
+      within(modelSelect).getByRole('option', { name: 'Dynamic Reverse-PL (GPBoost S1)' })
+    ).toBeInTheDocument();
     expect(
       within(modelSelect).getByRole('option', { name: 'Pooled Hierarchical EN' })
     ).toBeInTheDocument();
@@ -30,6 +39,13 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(
       within(modelSelect).getByRole('option', { name: 'Attrition Pure History (a.tw)' })
     ).toBeInTheDocument();
+
+    // Auto-switch between recommended models across modes
+    fireEvent.click(screen.getByRole('radio', { name: /Race \(Pre-Quali\)/i }));
+    expect(modelSelect.value).toBe('pooled_hierarchical_elasticnet');
+    expect(screen.getAllByText('Recommended').length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(screen.getByRole('radio', { name: /Qualifying Grid/i }));
+    expect(modelSelect.value).toBe('dynamic_rpl_linear_s1');
 
     // Qualifying mode: Pole %, Q3 %, Q2 %, 68% HDI — NEVER Win %, Podium %, Pts %
     const table = screen.getByRole('table');
@@ -48,8 +64,9 @@ describe('Within-Track F1 Predictor Web App', () => {
     fireEvent.click(monzaPreset);
     expect(screen.getByRole('button', { name: /What-If Sandbox Active/i })).toBeInTheDocument();
 
-    // Switch to Post-Qualifying Race mode -> Win %, Podium %, Pts %, 68% HDI, Grid column
+    // Switch to Post-Qualifying Race mode -> auto-switches to dynamic_rpl_gpboost_s1 + Win %, Podium %, Pts %, 68% HDI, Grid column
     fireEvent.click(screen.getByRole('radio', { name: /Race \(Post-Quali\)/i }));
+    expect(modelSelect.value).toBe('dynamic_rpl_gpboost_s1');
     expect(
       screen.getByText(/Projected vs\. Actual Race Finish \(Post-Qualifying\)/i)
     ).toBeInTheDocument();
@@ -69,10 +86,13 @@ describe('Within-Track F1 Predictor Web App', () => {
     fireEvent.change(weekendSelect, { target: { value: '2023-melbourne' } });
     expect(within(table).getAllByText('PL').length).toBeGreaterThanOrEqual(1);
 
-    // Switch to 2022-bahrain -> causal probabilities are null and show '—'
+    // Switch to 2022-bahrain -> causal probabilities are null and show '—'; fallback badge prevents empty ranks
     fireEvent.change(weekendSelect, { target: { value: '2022-bahrain' } });
     expect(screen.getByText(/2022 Training Seed/i)).toBeInTheDocument();
     expect(within(table).getAllByText('—').length).toBeGreaterThanOrEqual(20);
+    // Turn off sandbox to confirm 2022 seed fallback pill
+    fireEvent.click(screen.getByRole('button', { name: /What-If Sandbox Active/i }));
+    expect(screen.getByText(/2022 Seed Fallback · Pooled Hier EN/i)).toBeInTheDocument();
   });
 
   it('renders Championship every-round slider, 68% HDI, trajectory panel, Pos Sum Err, and Executive Summary', () => {
@@ -166,15 +186,17 @@ describe('Within-Track F1 Predictor Web App', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Final Points MAE/i }));
     expect(screen.getByText(/Final Points MAE \(lower is better\)/i)).toBeInTheDocument();
 
-    // Backtest summary & Pos Sum Err / Pos MAE columns
+    // Backtest summary & Pos Sum Err / Pos MAE columns (4 models including Dynamic Reverse-PL)
     expect(screen.getByText(/Primary Evaluation \(2023–2025\)/i)).toBeInTheDocument();
     expect(screen.getByText(/2026 Reg-Break Stress Test/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Dynamic Reverse-PL/i).length).toBeGreaterThanOrEqual(4);
+    expect(screen.getAllByText(/Dynamic State-Space Reverse-PL/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByRole('columnheader', { name: /Pos Sum Err/i }).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByRole('columnheader', { name: /Pos MAE/i }).length).toBeGreaterThanOrEqual(2);
 
     // Executive Summary & Key Takeaways + Pre-Season R0 Callout
     expect(
-      screen.getByText(/Does Hierarchical Attrition Outperform Naive YTD Extrapolation\?/i)
+      screen.getByText(/Does Dynamic State-Space Reverse-PL Outperform Static Attrition & Naive YTD\?/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/Phase-by-Phase Breakdown/i)).toBeInTheDocument();
     expect(screen.getByText(/Pre-Season Friends' League \(R0\) Callout/i)).toBeInTheDocument();
@@ -226,9 +248,13 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(within(kpiSection).getByText('Pre-Quali Race')).toBeInTheDocument();
     expect(within(kpiSection).getByText('Post-Quali Race')).toBeInTheDocument();
 
-    // Tab 1: Model Ladder (default — 16 models, Tiers 0–3)
+    // Tab 1: Model Ladder (default — 20 models, Tiers 0–3)
     expect(screen.getByRole('tab', { name: 'Model Ladder', selected: true })).toBeInTheDocument();
-    expect(screen.getByText(/16-Model Causal Ladder \(Primary 2023–2025/i)).toBeInTheDocument();
+    expect(screen.getByText(/20-Model Causal Ladder \(Primary 2023–2025/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Dynamic Reverse-PL \(Linear S1\)/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Dynamic Reverse-PL \(GPBoost S1\)/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Dynamic Reverse-PL \(Pure State-Space\)/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Dual GPBoost-SHAP → Bayesian GAMM\/Attrition/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Bayesian Quali GAMM \(Student-t \+ Horseshoe\)/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/GPBoost Mixed-Effects GBDT/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Tier 3 · Bayesian \/ Mixed-Effects/i).length).toBeGreaterThanOrEqual(1);
@@ -252,7 +278,7 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(screen.getAllByText(/0\.821/).length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole('radio', { name: /2026 Reg Break/i }));
-    expect(screen.getByText(/16-Model Causal Ladder \(2026 Reg Break \(23 GPs\)\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/20-Model Causal Ladder \(2026 Reg Break \(23 GPs\)\)/i)).toBeInTheDocument();
 
     // Tab 2: Diagnostics & Learning
     fireEvent.click(screen.getByRole('tab', { name: /Diagnostics & Learning/i }));
@@ -266,6 +292,19 @@ describe('Within-Track F1 Predictor Web App', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Ablations & Reality Checks/i }));
     expect(
       screen.getByText(/Bayesian Uncertainty Calibration/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Dynamic 68% Cov \(Width\)/i })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Dynamic State-Space Verification: Likelihood Proof, NUTS Equivalence & Dual Ablation/i)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /1\. Reverse-PL vs\. Forward-PL Order Log Score Proof/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /2\. PyMC nutpie NUTS vs\. Sparse Laplace Posterior Equivalence/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /3\. Two-Stage GPBoost → GAMM Ablation/i })
     ).toBeInTheDocument();
     expect(screen.getByText(/2026 Madring Debut/i)).toBeInTheDocument();
     expect(screen.getByText(/2026 Cadillac R1/i)).toBeInTheDocument();
