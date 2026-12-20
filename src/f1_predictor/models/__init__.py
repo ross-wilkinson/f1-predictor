@@ -35,6 +35,11 @@ if TYPE_CHECKING:
     from f1_predictor.models.bayesian_gamm import (
         BayesianQualiGAMM,
         HorseshoeSplineAttritionModel,
+        OrthogonalInteractionBasis,
+    )
+    from f1_predictor.models.dual_gpboost_gamm import (
+        GPBoostGuidedHorseshoeAttrition,
+        GPBoostGuidedQualiGAMM,
     )
     from f1_predictor.models.gpboost_model import GPBoostMixedEffectsModel
 
@@ -50,6 +55,18 @@ _LAZY_EXPORTS: dict[str, tuple[str, str]] = {
     "HorseshoeSplineAttritionModel": (
         "f1_predictor.models.bayesian_gamm",
         "HorseshoeSplineAttritionModel",
+    ),
+    "OrthogonalInteractionBasis": (
+        "f1_predictor.models.bayesian_gamm",
+        "OrthogonalInteractionBasis",
+    ),
+    "GPBoostGuidedQualiGAMM": (
+        "f1_predictor.models.dual_gpboost_gamm",
+        "GPBoostGuidedQualiGAMM",
+    ),
+    "GPBoostGuidedHorseshoeAttrition": (
+        "f1_predictor.models.dual_gpboost_gamm",
+        "GPBoostGuidedHorseshoeAttrition",
     ),
 }
 
@@ -90,4 +107,7 @@ __all__ = [
     "GPBoostMixedEffectsModel",
     "BayesianQualiGAMM",
     "HorseshoeSplineAttritionModel",
+    "OrthogonalInteractionBasis",
+    "GPBoostGuidedQualiGAMM",
+    "GPBoostGuidedHorseshoeAttrition",
 ]

@@ -31,7 +31,7 @@ os.environ["PYTENSOR_FLAGS"] = "cxx="
 
 import warnings
 from dataclasses import dataclass
-from typing import Any, Literal, Sequence
+from typing import Any, Literal, Mapping, Sequence
 
 import arviz as az
 import numpy as np
@@ -324,6 +324,251 @@ class OrthogonalBSplineBasis:
         return np.hstack(blocks).astype(np.float64)
 
 
+@dataclass
+class _InteractionSpec:
+    feat_a: str
+    feat_b: str
+    name: str
+    proj_weights: np.ndarray  # (3,) OLS weights for [1, z_a, z_b] -> z_a * z_b
+    r_mean: float
+    r_std: float
+
+
+class OrthogonalInteractionBasis:
+    """Train-fitted residualized pairwise interaction basis orthogonal to main effects.
+
+    For each candidate pair ``(a, b)`` (skipping self-pairs and duplicate unordered pairs):
+      1. Imputes missing values with frozen ``imputer_medians`` (after optional teammate
+         practice borrowing / grid fallback / quali-delta clipping).
+      2. Standardizes ``z_a = clip((a - mean_a) / std_a, -clip_z, clip_z)`` and similarly ``z_b``.
+      3. Forms ``prod = z_a * z_b`` and fits OLS ``prod ~ 1 + z_a + z_b`` strictly on ``train_df``.
+      4. Residualizes ``r = prod - pred`` and stores ``r_mean, r_std`` (guarded by ``r_std > 1e-6``)
+         so ``transform(df)`` applies the exact frozen train-only orthogonalization to ``test_df``.
+    """
+
+    def __init__(
+        self,
+        *,
+        clip_z: float = 5.0,
+        quali_delta_clip: float = 3.5,
+        apply_preprocess: bool = True,
+    ) -> None:
+        self.clip_z = float(clip_z)
+        self.quali_delta_clip = float(quali_delta_clip)
+        self.apply_preprocess = bool(apply_preprocess)
+
+        self.pairs_: list[tuple[str, str]] = []
+        self.col_names_: list[str] = []
+        self.specs_: list[_InteractionSpec] = []
+        self.imputer_medians_: dict[str, float] = {}
+        self.col_means_: dict[str, float] = {}
+        self.col_stds_: dict[str, float] = {}
+        self._all_input_cols: list[str] = []
+        self._has_grid_in_train: bool = False
+        self.fitted_: bool = False
+
+    def _standardize_col(self, work: pd.DataFrame, col: str, n_rows: int) -> np.ndarray | None:
+        std = self.col_stds_.get(col, float("nan"))
+        if not np.isfinite(std) or std <= 1e-10:
+            return None
+        med = self.imputer_medians_.get(col, 0.0)
+        mean = self.col_means_.get(col, 0.0)
+        if col in work.columns:
+            raw = pd.to_numeric(work[col], errors="coerce").to_numpy(dtype=np.float64)
+        else:
+            raw = np.full(n_rows, np.nan, dtype=np.float64)
+        imp = np.where(np.isfinite(raw), raw, med)
+        return np.clip((imp - mean) / std, -self.clip_z, self.clip_z)
+
+    def fit(
+        self,
+        train_df: pd.DataFrame,
+        pairs: Sequence[tuple[str, str]],
+        imputer_medians: Mapping[str, float] | pd.Series,
+        col_means: Mapping[str, float] | pd.Series,
+        col_stds: Mapping[str, float] | pd.Series,
+        *,
+        has_grid_in_train: bool | None = None,
+    ) -> "OrthogonalInteractionBasis":
+        self.imputer_medians_ = {str(k): float(v) for k, v in dict(imputer_medians).items()}
+        self.col_means_ = {str(k): float(v) for k, v in dict(col_means).items()}
+        self.col_stds_ = {str(k): float(v) for k, v in dict(col_stds).items()}
+
+        dedup_pairs: list[tuple[str, str]] = []
+        seen_unordered: set[tuple[str, str]] = set()
+        needed_cols: list[str] = []
+        for raw_a, raw_b in pairs:
+            a, b = str(raw_a), str(raw_b)
+            if a == b:
+                continue
+            key = (a, b) if a <= b else (b, a)
+            if key in seen_unordered:
+                continue
+            seen_unordered.add(key)
+            dedup_pairs.append((a, b))
+            if a not in needed_cols:
+                needed_cols.append(a)
+            if b not in needed_cols:
+                needed_cols.append(b)
+        self._all_input_cols = needed_cols
+
+        n_rows = len(train_df)
+        if self.apply_preprocess and needed_cols:
+            fit_mode = has_grid_in_train is None
+            work, self._has_grid_in_train = _resolve_grid_and_clip_features(
+                train_df,
+                needed_cols,
+                fit_mode=fit_mode,
+                has_grid_in_train=bool(has_grid_in_train) if has_grid_in_train is not None else False,
+                quali_delta_clip=self.quali_delta_clip,
+            )
+        else:
+            work = train_df
+            self._has_grid_in_train = bool(has_grid_in_train) if has_grid_in_train is not None else False
+
+        self.pairs_ = []
+        self.col_names_ = []
+        self.specs_ = []
+
+        if n_rows < 5 or not dedup_pairs:
+            self.fitted_ = True
+            return self
+
+        ones = np.ones(n_rows, dtype=np.float64)
+        for a, b in dedup_pairs:
+            if a not in work.columns or b not in work.columns:
+                continue
+            z_a = self._standardize_col(work, a, n_rows)
+            z_b = self._standardize_col(work, b, n_rows)
+            if z_a is None or z_b is None:
+                continue
+            if float(np.std(z_a)) <= 1e-10 or float(np.std(z_b)) <= 1e-10:
+                continue
+
+            prod = z_a * z_b
+            design = np.column_stack([ones, z_a, z_b])
+            proj_w, _, _, _ = np.linalg.lstsq(design, prod, rcond=None)
+            resid = prod - design @ proj_w
+            r_mean = float(np.mean(resid))
+            r_std = float(np.std(resid))
+            if not np.isfinite(r_std) or r_std <= 1e-6:
+                continue
+
+            col_name = f"{a}__x__{b}"
+            self.pairs_.append((a, b))
+            self.col_names_.append(col_name)
+            self.specs_.append(
+                _InteractionSpec(
+                    feat_a=a,
+                    feat_b=b,
+                    name=col_name,
+                    proj_weights=proj_w.astype(np.float64),
+                    r_mean=r_mean,
+                    r_std=r_std,
+                )
+            )
+
+        self.fitted_ = True
+        return self
+
+    def transform(self, df: pd.DataFrame) -> np.ndarray:
+        if not self.fitted_:
+            raise RuntimeError("OrthogonalInteractionBasis must be fitted before transform().")
+        n_rows = len(df)
+        if not self.specs_ or n_rows == 0:
+            return np.zeros((n_rows, len(self.specs_)), dtype=np.float64)
+
+        if self.apply_preprocess and self._all_input_cols:
+            work, _ = _resolve_grid_and_clip_features(
+                df,
+                self._all_input_cols,
+                fit_mode=False,
+                has_grid_in_train=self._has_grid_in_train,
+                quali_delta_clip=self.quali_delta_clip,
+            )
+        else:
+            work = df
+
+        cols_out: list[np.ndarray] = []
+        for spec in self.specs_:
+            z_a = self._standardize_col(work, spec.feat_a, n_rows)
+            z_b = self._standardize_col(work, spec.feat_b, n_rows)
+            if z_a is None or z_b is None:
+                cols_out.append(np.zeros(n_rows, dtype=np.float64))
+                continue
+            prod = z_a * z_b
+            pred = spec.proj_weights[0] + spec.proj_weights[1] * z_a + spec.proj_weights[2] * z_b
+            resid = prod - pred
+            z_int = np.clip((resid - spec.r_mean) / spec.r_std, -self.clip_z, self.clip_z)
+            cols_out.append(z_int)
+
+        return np.column_stack(cols_out).astype(np.float64)
+
+    def fit_transform(
+        self,
+        train_df: pd.DataFrame,
+        pairs: Sequence[tuple[str, str]],
+        imputer_medians: Mapping[str, float] | pd.Series,
+        col_means: Mapping[str, float] | pd.Series,
+        col_stds: Mapping[str, float] | pd.Series,
+        *,
+        has_grid_in_train: bool | None = None,
+    ) -> np.ndarray:
+        self.fit(
+            train_df,
+            pairs,
+            imputer_medians,
+            col_means,
+            col_stds,
+            has_grid_in_train=has_grid_in_train,
+        )
+        return self.transform(train_df)
+
+
+def _extract_basis_stats(
+    basis: OrthogonalBSplineBasis,
+    work_df: pd.DataFrame,
+    pairs: Sequence[tuple[str, str]],
+    *,
+    quali_delta_clip: float,
+) -> tuple[dict[str, float], dict[str, float], dict[str, float]]:
+    """Reuse train-only medians/means/stds from ``basis`` (computing any missing pair col on train)."""
+    medians = {spec.col: spec.median for spec in basis.specs_}
+    means = {spec.col: spec.mean for spec in basis.specs_}
+    stds = {spec.col: spec.std for spec in basis.specs_}
+
+    extra_cols: list[str] = []
+    for a, b in pairs:
+        if a not in medians and a not in extra_cols:
+            extra_cols.append(a)
+        if b not in medians and b not in extra_cols:
+            extra_cols.append(b)
+    if extra_cols:
+        extra_work, _ = _resolve_grid_and_clip_features(
+            work_df,
+            extra_cols,
+            fit_mode=False,
+            has_grid_in_train=basis._has_grid_in_train,
+            quali_delta_clip=quali_delta_clip,
+        )
+        for col in extra_cols:
+            if col not in extra_work.columns:
+                continue
+            raw = pd.to_numeric(extra_work[col], errors="coerce").to_numpy(dtype=np.float64)
+            finite = np.isfinite(raw)
+            if not finite.any():
+                continue
+            med = float(np.nanmedian(raw))
+            imp = np.where(finite, raw, med)
+            std = float(np.std(imp))
+            if not np.isfinite(std) or std <= 1e-10:
+                continue
+            medians[col] = med
+            means[col] = float(np.mean(imp))
+            stds[col] = std
+    return medians, means, stds
+
+
 def _add_regularized_horseshoe(
     *,
     p: int,
@@ -332,6 +577,7 @@ def _add_regularized_horseshoe(
     effective_p0: float = 5.0,
     slab_df: float = 4.0,
     slab_scale: float = 1.0,
+    name_suffix: str = "",
 ) -> Any:
     """Add a non-centered Regularized (Finnish) Horseshoe prior (Piironen & Vehtari 2017).
 
@@ -339,35 +585,40 @@ def _add_regularized_horseshoe(
     ``h = a * sqrt(b)`` with ``a ~ HalfNormal(1)`` and ``b ~ InverseGamma(0.5, 0.5)``,
     avoiding heavy-tail Cauchy funnel divergences in NUTS.
     """
+    sfx = str(name_suffix)
     if p == 0:
         return pt.zeros((0,), dtype="float64")
-    if p == 1:
-        beta = pm.Normal("beta", mu=0.0, sigma=slab_scale, shape=1)
-        pm.Deterministic("tau", pt.as_tensor_variable(slab_scale, dtype="float64"))
-        pm.Deterministic("kappa", pt.zeros((1,), dtype="float64"))
+    if p == 1 and not sfx:
+        beta = pm.Normal(f"beta{sfx}", mu=0.0, sigma=slab_scale, shape=1)
+        pm.Deterministic(f"tau{sfx}", pt.as_tensor_variable(slab_scale, dtype="float64"))
+        pm.Deterministic(f"kappa{sfx}", pt.zeros((1,), dtype="float64"))
         return beta
 
-    p0 = min(float(effective_p0), max(1.0, float(p) - 1.0))
-    tau0_factor = (p0 / (float(p) - p0)) / float(np.sqrt(max(float(n_eff), 1.0)))
+    if float(p) <= float(effective_p0):
+        # Conservative fallback when candidate count <= p0 (e.g., 1 interaction pair).
+        tau0_factor = 0.5 / float(np.sqrt(max(float(n_eff), 1.0)))
+    else:
+        p0 = min(float(effective_p0), max(1.0, float(p) - 1.0))
+        tau0_factor = (p0 / (float(p) - p0)) / float(np.sqrt(max(float(n_eff), 1.0)))
 
-    tau_a = pm.HalfNormal("tau_a", sigma=1.0)
-    tau_b = pm.InverseGamma("tau_b", alpha=0.5, beta=0.5)
-    tau = pm.Deterministic("tau", tau0_factor * sigma_scale * tau_a * pt.sqrt(tau_b))
+    tau_a = pm.HalfNormal(f"tau_a{sfx}", sigma=1.0)
+    tau_b = pm.InverseGamma(f"tau_b{sfx}", alpha=0.5, beta=0.5)
+    tau = pm.Deterministic(f"tau{sfx}", tau0_factor * sigma_scale * tau_a * pt.sqrt(tau_b))
 
-    lam_a = pm.HalfNormal("lam_a", sigma=1.0, shape=p)
-    lam_b = pm.InverseGamma("lam_b", alpha=0.5, beta=0.5, shape=p)
+    lam_a = pm.HalfNormal(f"lam_a{sfx}", sigma=1.0, shape=p)
+    lam_b = pm.InverseGamma(f"lam_b{sfx}", alpha=0.5, beta=0.5, shape=p)
     lam = lam_a * pt.sqrt(lam_b)
 
-    c2 = pm.InverseGamma("c2", alpha=0.5 * slab_df, beta=0.5 * slab_df * (slab_scale**2))
+    c2 = pm.InverseGamma(f"c2{sfx}", alpha=0.5 * slab_df, beta=0.5 * slab_df * (slab_scale**2))
     tau_sq_lam_sq = (tau**2) * (lam**2)
     lam_tilde_sq = (c2 * (lam**2)) / (c2 + tau_sq_lam_sq)
 
-    z_beta = pm.Normal("z_beta", mu=0.0, sigma=1.0, shape=p)
-    beta = pm.Deterministic("beta", z_beta * tau * pt.sqrt(lam_tilde_sq))
+    z_beta = pm.Normal(f"z_beta{sfx}", mu=0.0, sigma=1.0, shape=p)
+    beta = pm.Deterministic(f"beta{sfx}", z_beta * tau * pt.sqrt(lam_tilde_sq))
 
     # Effective shrinkage coefficient kappa_j in (0, 1): 1 = fully shrunk, 0 = unshrunk.
     denom = 1.0 + float(max(n_eff, 1.0)) * (tau**2) * lam_tilde_sq / (sigma_scale**2)
-    pm.Deterministic("kappa", 1.0 / denom)
+    pm.Deterministic(f"kappa{sfx}", 1.0 / denom)
     return beta
 
 
@@ -532,6 +783,77 @@ def _summarize_horseshoe_posterior(
     }
 
 
+def _summarize_interaction_posterior(
+    idata: az.InferenceData,
+    int_basis: OrthogonalInteractionBasis | None,
+    *,
+    p0_int: float,
+    nonzero_thresh: float = 0.02,
+) -> dict[str, Any]:
+    """Summarize the dedicated interaction Regularized Horseshoe posterior."""
+    if int_basis is None or len(int_basis.specs_) == 0 or "beta_int" not in idata.posterior:
+        return {
+            "n_interactions": 0,
+            "p0_int": float(p0_int),
+            "m_eff_int_mean": 0.0,
+            "tau_int_mean": 0.0,
+            "c_int_mean": 0.0,
+            "interactions": [],
+        }
+
+    p_int = len(int_basis.specs_)
+    beta_s = idata.posterior["beta_int"].values.reshape(-1, p_int)
+    kappa_s = (
+        idata.posterior["kappa_int"].values.reshape(-1, p_int)
+        if "kappa_int" in idata.posterior
+        else np.zeros_like(beta_s)
+    )
+    tau_s = (
+        idata.posterior["tau_int"].values.reshape(-1)
+        if "tau_int" in idata.posterior
+        else np.zeros(beta_s.shape[0])
+    )
+    c_int_mean = (
+        float(np.mean(np.sqrt(idata.posterior["c2_int"].values.reshape(-1))))
+        if "c2_int" in idata.posterior
+        else 0.0
+    )
+    m_eff_int_mean = float(np.mean(np.sum(1.0 - kappa_s, axis=1)))
+    hdi_lo, hdi_hi = compute_hdi(beta_s, cred_mass=0.6827)
+
+    rows: list[dict[str, Any]] = []
+    for j, spec in enumerate(int_basis.specs_):
+        b = beta_s[:, j]
+        p_gt = float(np.mean(np.abs(b) > nonzero_thresh))
+        lo = float(hdi_lo[j])
+        hi = float(hdi_hi[j])
+        k_mean = float(np.mean(kappa_s[:, j]))
+        rows.append(
+            {
+                "column": spec.name,
+                "feature_a": spec.feat_a,
+                "feature_b": spec.feat_b,
+                "beta_mean": float(np.mean(b)),
+                "beta_sd": float(np.std(b)),
+                "abs_mean": float(np.mean(np.abs(b))),
+                "hdi68_low": lo,
+                "hdi68_high": hi,
+                "hdi68_excludes_zero": bool(lo > 0.0 or hi < 0.0),
+                "p_abs_gt_002": p_gt,
+                "kappa_int_mean": k_mean,
+            }
+        )
+    rows.sort(key=lambda r: abs(r["beta_mean"]), reverse=True)
+    return {
+        "n_interactions": int(p_int),
+        "p0_int": float(p0_int),
+        "m_eff_int_mean": m_eff_int_mean,
+        "tau_int_mean": float(np.mean(tau_s)),
+        "c_int_mean": c_int_mean,
+        "interactions": rows,
+    }
+
+
 def _build_forecast_from_ranks(
     *,
     drivers: list[str],
@@ -614,6 +936,10 @@ class BayesianQualiGAMM:
         *,
         spline_features: Sequence[str] | None = None,
         linear_features: Sequence[str] | None = None,
+        extra_interaction_pairs: Sequence[tuple[str, str]] | None = None,
+        p0_int: float = 1.5,
+        slab_df_int: float = 4.0,
+        slab_scale_int: float | None = None,
         spline_df: int = 4,
         target_clip: float = 3.5,
         effective_p0: float = 5.0,
@@ -641,11 +967,21 @@ class BayesianQualiGAMM:
             sp_set = set(self.spline_features)
             self.linear_features = [c for c in dict.fromkeys(all_cand) if c not in sp_set]
 
+        self.extra_interaction_pairs: list[tuple[str, str]] = (
+            [(str(a), str(b)) for a, b in extra_interaction_pairs]
+            if extra_interaction_pairs
+            else []
+        )
+        self.p0_int = float(p0_int)
+        self.slab_df_int = float(slab_df_int)
+        self.slab_scale = float(slab_scale)
+        self.slab_scale_int = (
+            float(slab_scale_int) if slab_scale_int is not None else 0.5 * self.slab_scale
+        )
         self.spline_df = int(spline_df)
         self.target_clip = float(target_clip)
         self.effective_p0 = float(effective_p0)
         self.slab_df = float(slab_df)
-        self.slab_scale = float(slab_scale)
         self.draws = int(draws)
         self.tune = int(tune)
         self.chains = int(chains)
@@ -656,6 +992,7 @@ class BayesianQualiGAMM:
 
         self.fitted_: bool = False
         self.basis_: OrthogonalBSplineBasis | None = None
+        self.int_basis_: OrthogonalInteractionBasis | None = None
         self.c_to_idx_: dict[str, int] = {}
         self.cs_to_idx_: dict[tuple[str, int], int] = {}
         self.d_to_idx_: dict[str, int] = {}
@@ -664,6 +1001,7 @@ class BayesianQualiGAMM:
         self._post: dict[str, np.ndarray] = {}
         self.diagnostics_: dict[str, Any] = {}
         self.horseshoe_summary_: dict[str, Any] = {}
+        self.interaction_summary_: dict[str, Any] = {}
 
     def fit(self, train_df: pd.DataFrame, target_col: str = "quali_time_delta") -> "BayesianQualiGAMM":
         work = train_df.copy()
@@ -703,6 +1041,30 @@ class BayesianQualiGAMM:
         X = self.basis_.fit_transform(work)
         n_obs, p = X.shape
 
+        if self.extra_interaction_pairs:
+            meds, means, stds = _extract_basis_stats(
+                self.basis_,
+                work,
+                self.extra_interaction_pairs,
+                quali_delta_clip=self.target_clip,
+            )
+            self.int_basis_ = OrthogonalInteractionBasis(
+                clip_z=self.basis_.clip_z,
+                quali_delta_clip=self.target_clip,
+            )
+            X_int = self.int_basis_.fit_transform(
+                work,
+                self.extra_interaction_pairs,
+                meds,
+                means,
+                stds,
+                has_grid_in_train=self.basis_._has_grid_in_train,
+            )
+        else:
+            self.int_basis_ = None
+            X_int = np.zeros((n_obs, 0), dtype=np.float64)
+        p_int = X_int.shape[1]
+
         with pm.Model():
             mu0 = pm.Normal("mu0", mu=0.0, sigma=0.5)
 
@@ -733,6 +1095,17 @@ class BayesianQualiGAMM:
                     slab_scale=self.slab_scale,
                 )
                 mu = mu + pt.dot(X, beta)
+            if p_int > 0:
+                beta_int = _add_regularized_horseshoe(
+                    p=p_int,
+                    n_eff=float(n_obs),
+                    sigma_scale=sigma,
+                    effective_p0=self.p0_int,
+                    slab_df=self.slab_df_int,
+                    slab_scale=self.slab_scale_int,
+                    name_suffix="_int",
+                )
+                mu = mu + pt.dot(X_int, beta_int)
 
             pm.StudentT("y_obs", nu=nu, mu=mu, sigma=sigma, observed=y)
 
@@ -760,10 +1133,17 @@ class BayesianQualiGAMM:
             "nu": post["nu"].values.reshape(-1),
             "sigma": post["sigma"].values.reshape(-1),
             "beta": post["beta"].values.reshape(-1, p) if p > 0 else np.zeros((post["mu0"].size, 0)),
+            "beta_int": (
+                post["beta_int"].values.reshape(-1, p_int)
+                if p_int > 0
+                else np.zeros((post["mu0"].size, 0))
+            ),
         }
         diag_vars = ["mu0", "sigma_c", "sigma_cs", "sigma_d", "nu", "sigma"]
         if p > 0:
             diag_vars.extend(["tau", "beta"])
+        if p_int > 0:
+            diag_vars.extend(["tau_int", "beta_int"])
         self.diagnostics_ = _extract_mcmc_diagnostics(idata, diag_vars)
         self.diagnostics_.update(
             {
@@ -777,6 +1157,9 @@ class BayesianQualiGAMM:
         )
         self.horseshoe_summary_ = _summarize_horseshoe_posterior(
             idata, self.basis_, nonzero_thresh=0.02, spline_rms_thresh=0.03
+        )
+        self.interaction_summary_ = _summarize_interaction_posterior(
+            idata, self.int_basis_, p0_int=self.p0_int, nonzero_thresh=0.02
         )
         self.fitted_ = True
         return self
@@ -806,6 +1189,11 @@ class BayesianQualiGAMM:
         if X.shape[1] > 0:
             beta_s = self._post["beta"][draw_idx]
             mu_draws += beta_s @ X.T
+        if self.int_basis_ is not None and len(self.int_basis_.specs_) > 0:
+            X_int = self.int_basis_.transform(weekend_df)
+            if X_int.shape[1] > 0:
+                beta_int_s = self._post["beta_int"][draw_idx]
+                mu_draws += beta_int_s @ X_int.T
 
         drivers = weekend_df["Driver"].fillna("UNK").astype(str).tolist()
         raw_teams = weekend_df["Team"].tolist() if "Team" in weekend_df.columns else [""] * n
@@ -969,6 +1357,9 @@ class BayesianQualiGAMM:
     def get_feature_summary(self) -> dict[str, Any]:
         return dict(self.horseshoe_summary_)
 
+    def get_interaction_summary(self) -> dict[str, Any]:
+        return dict(self.interaction_summary_)
+
 
 class HorseshoeSplineAttritionModel:
     """Reverse Plackett-Luce ("Attrition") with B-splines & Regularized Horseshoe via PyMC + nutpie."""
@@ -979,6 +1370,10 @@ class HorseshoeSplineAttritionModel:
         *,
         spline_features: Sequence[str] | None = None,
         linear_features: Sequence[str] | None = None,
+        extra_interaction_pairs: Sequence[tuple[str, str]] | None = None,
+        p0_int: float = 1.5,
+        slab_df_int: float = 4.0,
+        slab_scale_int: float | None = None,
         spline_df: int = 4,
         xi: float = 0.9970,
         reg_break_discount: float = 0.20,
@@ -1011,13 +1406,23 @@ class HorseshoeSplineAttritionModel:
             sp_set = set(self.spline_features)
             self.linear_features = [c for c in dict.fromkeys(all_cand) if c not in sp_set]
 
+        self.extra_interaction_pairs: list[tuple[str, str]] = (
+            [(str(a), str(b)) for a, b in extra_interaction_pairs]
+            if extra_interaction_pairs
+            else []
+        )
+        self.p0_int = float(p0_int)
+        self.slab_df_int = float(slab_df_int)
+        self.slab_scale = float(slab_scale)
+        self.slab_scale_int = (
+            float(slab_scale_int) if slab_scale_int is not None else 0.5 * self.slab_scale
+        )
         self.spline_df = int(spline_df)
         self.xi = float(xi)
         self.reg_break_discount = float(reg_break_discount)
         self.regulation_break_years = tuple(sorted({int(y) for y in regulation_break_years}))
         self.effective_p0 = float(effective_p0)
         self.slab_df = float(slab_df)
-        self.slab_scale = float(slab_scale)
         self.quali_delta_clip = float(quali_delta_clip)
         self.draws = int(draws)
         self.tune = int(tune)
@@ -1029,6 +1434,7 @@ class HorseshoeSplineAttritionModel:
 
         self.fitted_: bool = False
         self.basis_: OrthogonalBSplineBasis | None = None
+        self.int_basis_: OrthogonalInteractionBasis | None = None
         self.c_to_idx_: dict[str, int] = {}
         self.cs_to_idx_: dict[tuple[str, int], int] = {}
         self.d_to_idx_: dict[str, int] = {}
@@ -1040,6 +1446,7 @@ class HorseshoeSplineAttritionModel:
         self._post: dict[str, np.ndarray] = {}
         self.diagnostics_: dict[str, Any] = {}
         self.horseshoe_summary_: dict[str, Any] = {}
+        self.interaction_summary_: dict[str, Any] = {}
 
     def _crosses_reg_break(self, s_r: int, s_star: int) -> bool:
         lo, hi = (s_r, s_star) if s_r <= s_star else (s_star, s_r)
@@ -1099,6 +1506,28 @@ class HorseshoeSplineAttritionModel:
             quali_delta_clip=self.quali_delta_clip,
         )
         X_all = self.basis_.fit_transform(work)
+        if self.extra_interaction_pairs:
+            meds, means, stds = _extract_basis_stats(
+                self.basis_,
+                work,
+                self.extra_interaction_pairs,
+                quali_delta_clip=self.quali_delta_clip,
+            )
+            self.int_basis_ = OrthogonalInteractionBasis(
+                clip_z=self.basis_.clip_z,
+                quali_delta_clip=self.quali_delta_clip,
+            )
+            X_int_all = self.int_basis_.fit_transform(
+                work,
+                self.extra_interaction_pairs,
+                meds,
+                means,
+                stds,
+                has_grid_in_train=self.basis_._has_grid_in_train,
+            )
+        else:
+            self.int_basis_ = None
+            X_int_all = np.zeros((len(work), 0), dtype=np.float64)
 
         race_groups: list[np.ndarray] = []
         race_weights: list[float] = []
@@ -1140,6 +1569,8 @@ class HorseshoeSplineAttritionModel:
         )
         X_flat = X_all[used_idx]
         p = X_flat.shape[1]
+        X_int_flat = X_int_all[used_idx]
+        p_int = X_int_flat.shape[1]
 
         n_races = len(race_groups)
         n_max = max(len(g) for g in race_groups)
@@ -1180,6 +1611,17 @@ class HorseshoeSplineAttritionModel:
                     slab_scale=self.slab_scale,
                 )
                 theta_flat = theta_flat + pt.dot(X_flat, beta)
+            if p_int > 0:
+                beta_int = _add_regularized_horseshoe(
+                    p=p_int,
+                    n_eff=max(eff_choices, 1.0),
+                    sigma_scale=1.5,
+                    effective_p0=self.p0_int,
+                    slab_df=self.slab_df_int,
+                    slab_scale=self.slab_scale_int,
+                    name_suffix="_int",
+                )
+                theta_flat = theta_flat + pt.dot(X_int_flat, beta_int)
 
             ll = reverse_pl_loglik_batch_pytensor(
                 theta_flat=theta_flat,
@@ -1212,10 +1654,17 @@ class HorseshoeSplineAttritionModel:
             "alpha_cs": post["alpha_cs"].values.reshape(-1, len(cs_vocab)),
             "delta_d": post["delta_d"].values.reshape(-1, len(d_vocab)),
             "beta": post["beta"].values.reshape(-1, p) if p > 0 else np.zeros((post["sigma_c"].size, 0)),
+            "beta_int": (
+                post["beta_int"].values.reshape(-1, p_int)
+                if p_int > 0
+                else np.zeros((post["sigma_c"].size, 0))
+            ),
         }
         diag_vars = ["sigma_c", "sigma_cs", "sigma_d"]
         if p > 0:
             diag_vars.extend(["tau", "beta"])
+        if p_int > 0:
+            diag_vars.extend(["tau_int", "beta_int"])
         self.diagnostics_ = _extract_mcmc_diagnostics(idata, diag_vars)
         self.diagnostics_.update(
             {
@@ -1229,6 +1678,9 @@ class HorseshoeSplineAttritionModel:
         )
         self.horseshoe_summary_ = _summarize_horseshoe_posterior(
             idata, self.basis_, nonzero_thresh=0.05, spline_rms_thresh=0.05
+        )
+        self.interaction_summary_ = _summarize_interaction_posterior(
+            idata, self.int_basis_, p0_int=self.p0_int, nonzero_thresh=0.02
         )
         self.fitted_ = True
         return self
@@ -1257,6 +1709,11 @@ class HorseshoeSplineAttritionModel:
             theta_draws = beta_s @ X.T
         else:
             theta_draws = np.zeros((n_sims, n), dtype=np.float64)
+        if self.int_basis_ is not None and len(self.int_basis_.specs_) > 0:
+            X_int = self.int_basis_.transform(entry_df)
+            if X_int.shape[1] > 0:
+                beta_int_s = self._post["beta_int"][draw_idx]
+                theta_draws += beta_int_s @ X_int.T
 
         drivers = entry_df["Driver"].fillna("UNK").astype(str).tolist()
         raw_teams = entry_df["Team"].tolist() if "Team" in entry_df.columns else [""] * n
@@ -1383,3 +1840,6 @@ class HorseshoeSplineAttritionModel:
 
     def get_feature_summary(self) -> dict[str, Any]:
         return dict(self.horseshoe_summary_)
+
+    def get_interaction_summary(self) -> dict[str, Any]:
+        return dict(self.interaction_summary_)
