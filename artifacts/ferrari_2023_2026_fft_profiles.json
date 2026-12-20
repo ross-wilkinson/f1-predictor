@@ -1,0 +1,2178 @@
+{
+  "schemaVersion": "1.0",
+  "baselineReferenceYear": "2022",
+  "v6FiringLaw": "f0 = RPM / 20 = 3 * fc (4-stroke V6: 3 firings/rev)",
+  "f1V6SynthV4Baseline": {
+    "mix": {
+      "master": 0.65,
+      "exhaust": 0.92,
+      "grit": 0.78,
+      "wind": 0.3
+    },
+    "orders_base_gain": {
+      "o05": 0.18,
+      "o10": 0.16,
+      "o15": 0.62,
+      "o20": 0.95,
+      "o25": 0.26,
+      "o30": 0.58,
+      "o45": 0.34,
+      "o90": 0.16
+    },
+    "orders_full_throttle_gain": {
+      "o15": 0.62,
+      "o20": 0.95,
+      "o30": 0.68,
+      "o45": 0.4,
+      "o90": 0.2
+    },
+    "formant_eq": {
+      "eqBass": {
+        "type": "lowshelf",
+        "frequency": 135.0,
+        "gain": 5.5
+      },
+      "eqGrunt": {
+        "type": "peaking",
+        "frequency": 265.0,
+        "Q": 1.1,
+        "gain": 5.0
+      },
+      "eqChest": {
+        "type": "peaking",
+        "frequency": 410.0,
+        "Q": 1.4,
+        "gain": 3.5
+      },
+      "eqScoop": {
+        "type": "peaking",
+        "frequency": 1000.0,
+        "Q": 0.9,
+        "gain": -9.5
+      },
+      "eqPresence": {
+        "type": "peaking",
+        "frequency": 2700.0,
+        "Q": 1.2,
+        "gain": 4.0
+      },
+      "exhaustLP_max_hz": 4100.0
+    },
+    "shaper": {
+      "drive": 3.1,
+      "asymmetry": 0.13
+    },
+    "imperfections": {
+      "jitter_scale": 1.0,
+      "flutter_scale": 1.0,
+      "crackle_gain_scale": 1.0,
+      "pipe_delay_ms": 2.4,
+      "pipe_wet_base": 0.28,
+      "pipe_fb_base": 0.14
+    },
+    "turbo_mguk": {
+      "turbo_freq_base_hz": 2100.0,
+      "turbo_freq_span_hz": 1900.0,
+      "mguk_freq_base_hz": 1150.0,
+      "mguk_freq_span_hz": 1650.0,
+      "mguk_brk_offset_hz": 320.0,
+      "turbo_filter_Q": 4.2,
+      "elec_level_scale": 1.0
+    },
+    "downshift_envelope": {
+      "blip_spacing_ms": 170.0,
+      "blip_dur_ms": 115.0,
+      "blip_pitch_bump": 0.055,
+      "upshift_pop_ms": 16.0
+    }
+  },
+  "years": {
+    "2022": {
+      "year": "2022",
+      "source_file": "C:\\repos\\f1-track-predictor\\videoplayback.m4a",
+      "sample_rate_hz": 44100,
+      "duration_sec": 134.68,
+      "active_end_sec": 120.5,
+      "clean_window_sec": [
+        12.0,
+        84.0
+      ],
+      "high_rpm_sustained": {
+        "orders": {
+          "n_frames": 1093,
+          "f0_median_hz": 549.0,
+          "f0_p90_hz": 575.4,
+          "implied_rpm_median": 10980.0,
+          "implied_rpm_p90": 11508.0,
+          "noise_floor_1500_5000_rel_f0_db": -23.97,
+          "firing_orders_db_rel_f0": {
+            "0.5x": -0.95,
+            "1.0x": 0.0,
+            "1.5x": -5.35,
+            "2.0x": -18.61,
+            "3.0x": -9.21,
+            "4.0x": -10.56,
+            "5.0x": -10.73,
+            "6.0x": -9.63
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -11.59,
+            "1.0x_o10": -16.6,
+            "1.5x_o15": -0.95,
+            "2.0x_o20": 4.07,
+            "2.5x_o25": -7.97,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -5.35,
+            "6.0x": -18.61,
+            "9.0x_o90": -9.21
+          }
+        },
+        "spectral": {
+          "band_energies_db_rel_rms": {
+            "sub_bass_60_180_hz": -14.1,
+            "v6_core_180_600_hz": -3.4,
+            "mid_exhaust_bark_600_1600_hz": -10.98,
+            "upper_exhaust_formant_1600_3500_hz": -6.91,
+            "mguk_gear_whine_3500_7500_hz": -8.76,
+            "turbo_ultra_high_whine_7500_14000_hz": -14.0
+          },
+          "spectral_centroid_hz": 1864.3,
+          "spectral_flatness_median": 0.1029,
+          "spectral_flatness_p90": 0.12925,
+          "spectral_flux_roughness": 0.2809,
+          "formant_peaks_hz": [
+            250,
+            2000,
+            3150
+          ],
+          "formant_envelope_db_rel_peak": {
+            "63Hz": -0.13,
+            "80Hz": -0.27,
+            "100Hz": -2.19,
+            "125Hz": -3.79,
+            "160Hz": -6.16,
+            "200Hz": -6.65,
+            "250Hz": 0.0,
+            "315Hz": -4.32,
+            "400Hz": -4.04,
+            "500Hz": -3.78,
+            "630Hz": -12.54,
+            "800Hz": -11.51,
+            "1000Hz": -15.07,
+            "1250Hz": -12.82,
+            "1600Hz": -11.77,
+            "2000Hz": -9.67,
+            "2500Hz": -12.79,
+            "3150Hz": -9.51,
+            "4000Hz": -11.88,
+            "5000Hz": -16.92,
+            "6300Hz": -16.37,
+            "8000Hz": -17.12,
+            "10000Hz": -19.96,
+            "12500Hz": -23.35
+          },
+          "narrowband_whine_peaks": {
+            "upper_1500_3500_hz": [
+              {
+                "freq_hz": 1604.2,
+                "prominence_db": 5.59,
+                "p90_level_db": -44.07
+              },
+              {
+                "freq_hz": 2228.7,
+                "prominence_db": 4.14,
+                "p90_level_db": -46.63
+              },
+              {
+                "freq_hz": 2056.4,
+                "prominence_db": 3.43,
+                "p90_level_db": -41.21
+              },
+              {
+                "freq_hz": 2530.2,
+                "prominence_db": 2.32,
+                "p90_level_db": -49.22
+              }
+            ],
+            "mguk_gear_3500_7500_hz": [
+              {
+                "freq_hz": 6567.6,
+                "prominence_db": 4.31,
+                "p90_level_db": -54.09
+              },
+              {
+                "freq_hz": 3606.8,
+                "prominence_db": 3.15,
+                "p90_level_db": -41.84
+              },
+              {
+                "freq_hz": 4091.3,
+                "prominence_db": 2.68,
+                "p90_level_db": -51.19
+              },
+              {
+                "freq_hz": 3865.2,
+                "prominence_db": 1.83,
+                "p90_level_db": -48.08
+              },
+              {
+                "freq_hz": 4532.7,
+                "prominence_db": 1.76,
+                "p90_level_db": -54.03
+              }
+            ],
+            "turbo_ultra_7500_14000_hz": [
+              {
+                "freq_hz": 11337.2,
+                "prominence_db": 2.36,
+                "p90_level_db": -58.24
+              },
+              {
+                "freq_hz": 10637.4,
+                "prominence_db": 2.01,
+                "p90_level_db": -58.43
+              },
+              {
+                "freq_hz": 8301.0,
+                "prominence_db": 1.98,
+                "p90_level_db": -57.02
+              },
+              {
+                "freq_hz": 9410.0,
+                "prominence_db": 1.98,
+                "p90_level_db": -60.39
+              },
+              {
+                "freq_hz": 13016.8,
+                "prominence_db": 1.9,
+                "p90_level_db": -61.03
+              }
+            ],
+            "mguk_max_prominence_db": 4.31,
+            "turbo_max_prominence_db": 2.36
+          }
+        }
+      },
+      "clean_lap_overall": {
+        "orders": {
+          "n_frames": 6202,
+          "f0_median_hz": 531.0,
+          "f0_p90_hz": 576.0,
+          "implied_rpm_median": 10620.0,
+          "implied_rpm_p90": 11520.0,
+          "noise_floor_1500_5000_rel_f0_db": -23.16,
+          "firing_orders_db_rel_f0": {
+            "0.5x": -1.7,
+            "1.0x": 0.0,
+            "1.5x": -6.93,
+            "2.0x": -17.5,
+            "3.0x": -11.11,
+            "4.0x": -11.92,
+            "5.0x": -11.05,
+            "6.0x": -10.22
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -12.73,
+            "1.0x_o10": -15.79,
+            "1.5x_o15": -1.7,
+            "2.0x_o20": 3.59,
+            "2.5x_o25": -9.23,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -6.93,
+            "6.0x": -17.5,
+            "9.0x_o90": -11.11
+          }
+        },
+        "spectral": {
+          "band_energies_db_rel_rms": {
+            "sub_bass_60_180_hz": -13.51,
+            "v6_core_180_600_hz": -3.5,
+            "mid_exhaust_bark_600_1600_hz": -10.98,
+            "upper_exhaust_formant_1600_3500_hz": -6.9,
+            "mguk_gear_whine_3500_7500_hz": -8.91,
+            "turbo_ultra_high_whine_7500_14000_hz": -13.63
+          },
+          "spectral_centroid_hz": 1897.5,
+          "spectral_flatness_median": 0.11177,
+          "spectral_flatness_p90": 0.15688,
+          "spectral_flux_roughness": 0.2211,
+          "formant_peaks_hz": [
+            250,
+            2000,
+            3150
+          ],
+          "formant_envelope_db_rel_peak": {
+            "63Hz": -0.82,
+            "80Hz": -1.04,
+            "100Hz": -2.94,
+            "125Hz": -3.35,
+            "160Hz": -5.21,
+            "200Hz": -4.96,
+            "250Hz": 0.0,
+            "315Hz": -2.06,
+            "400Hz": -4.47,
+            "500Hz": -4.78,
+            "630Hz": -11.14,
+            "800Hz": -10.77,
+            "1000Hz": -13.89,
+            "1250Hz": -11.84,
+            "1600Hz": -11.05,
+            "2000Hz": -9.59,
+            "2500Hz": -12.21,
+            "3150Hz": -9.31,
+            "4000Hz": -12.15,
+            "5000Hz": -16.75,
+            "6300Hz": -16.0,
+            "8000Hz": -16.58,
+            "10000Hz": -19.54,
+            "12500Hz": -22.9
+          },
+          "narrowband_whine_peaks": {
+            "upper_1500_3500_hz": [
+              {
+                "freq_hz": 2056.4,
+                "prominence_db": 5.18,
+                "p90_level_db": -42.18
+              },
+              {
+                "freq_hz": 1604.2,
+                "prominence_db": 2.88,
+                "p90_level_db": -47.3
+              },
+              {
+                "freq_hz": 2228.7,
+                "prominence_db": 2.57,
+                "p90_level_db": -48.96
+              },
+              {
+                "freq_hz": 2917.7,
+                "prominence_db": 2.48,
+                "p90_level_db": -44.95
+              }
+            ],
+            "mguk_gear_3500_7500_hz": [
+              {
+                "freq_hz": 6567.6,
+                "prominence_db": 3.84,
+                "p90_level_db": -55.08
+              },
+              {
+                "freq_hz": 4080.5,
+                "prominence_db": 1.78,
+                "p90_level_db": -52.96
+              },
+              {
+                "freq_hz": 4285.1,
+                "prominence_db": 1.34,
+                "p90_level_db": -54.36
+              },
+              {
+                "freq_hz": 3843.7,
+                "prominence_db": 1.12,
+                "p90_level_db": -49.13
+              }
+            ],
+            "turbo_ultra_7500_14000_hz": [
+              {
+                "freq_hz": 11358.8,
+                "prominence_db": 2.17,
+                "p90_level_db": -59.45
+              },
+              {
+                "freq_hz": 9108.5,
+                "prominence_db": 2.04,
+                "p90_level_db": -60.33
+              },
+              {
+                "freq_hz": 10992.7,
+                "prominence_db": 1.97,
+                "p90_level_db": -60.29
+              },
+              {
+                "freq_hz": 9410.0,
+                "prominence_db": 1.8,
+                "p90_level_db": -60.68
+              },
+              {
+                "freq_hz": 13016.8,
+                "prominence_db": 1.73,
+                "p90_level_db": -61.87
+              }
+            ],
+            "mguk_max_prominence_db": 3.84,
+            "turbo_max_prominence_db": 2.17
+          }
+        }
+      },
+      "braking_downshift": {
+        "orders": {
+          "n_frames": 2933,
+          "f0_median_hz": 510.0,
+          "f0_p90_hz": 579.0,
+          "implied_rpm_median": 10200.0,
+          "implied_rpm_p90": 11580.0,
+          "noise_floor_1500_5000_rel_f0_db": -21.82,
+          "firing_orders_db_rel_f0": {
+            "0.5x": -2.02,
+            "1.0x": 0.0,
+            "1.5x": -7.15,
+            "2.0x": -16.03,
+            "3.0x": -11.18,
+            "4.0x": -11.63,
+            "5.0x": -10.91,
+            "6.0x": -10.4
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -13.2,
+            "1.0x_o10": -14.4,
+            "1.5x_o15": -2.02,
+            "2.0x_o20": 3.64,
+            "2.5x_o25": -8.39,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -7.15,
+            "6.0x": -16.03,
+            "9.0x_o90": -11.18
+          }
+        },
+        "cadence": {
+          "braking_clusters_detected": 21,
+          "total_downshift_blips": 351,
+          "median_inter_blip_spacing_ms": 165.0,
+          "p25_p75_spacing_ms": [
+            121.3,
+            210.0
+          ],
+          "blip_sharpness_db_per_10ms": 1.09,
+          "blip_half_rise_ms": 15.0,
+          "blip_half_decay_ms": 15.0,
+          "blip_est_duration_ms": 30.0
+        }
+      }
+    },
+    "2023": {
+      "year": "2023",
+      "source_file": "C:\\Users\\wilki\\.gemini\\antigravity\\brain\\61f52093-90fe-45a2-9a63-30a61e51d081\\.user_uploaded\\uploaded_media_0_1797484640400.mp3",
+      "sample_rate_hz": 48000,
+      "duration_sec": 107.2,
+      "active_end_sec": 97.0,
+      "clean_window_sec": [
+        12.0,
+        83.0
+      ],
+      "high_rpm_sustained": {
+        "orders": {
+          "n_frames": 1033,
+          "f0_median_hz": 501.0,
+          "f0_p90_hz": 597.0,
+          "implied_rpm_median": 10020.0,
+          "implied_rpm_p90": 11940.0,
+          "noise_floor_1500_5000_rel_f0_db": -19.49,
+          "firing_orders_db_rel_f0": {
+            "0.5x": -3.57,
+            "1.0x": 0.0,
+            "1.5x": -2.48,
+            "2.0x": -0.59,
+            "3.0x": -1.74,
+            "4.0x": -5.64,
+            "5.0x": -10.02,
+            "6.0x": -5.5
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -9.66,
+            "1.0x_o10": -7.65,
+            "1.5x_o15": -3.57,
+            "2.0x_o20": -1.66,
+            "2.5x_o25": -12.46,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -2.48,
+            "6.0x": -0.59,
+            "9.0x_o90": -1.74
+          }
+        },
+        "spectral": {
+          "band_energies_db_rel_rms": {
+            "sub_bass_60_180_hz": -12.93,
+            "v6_core_180_600_hz": -5.25,
+            "mid_exhaust_bark_600_1600_hz": -4.4,
+            "upper_exhaust_formant_1600_3500_hz": -7.27,
+            "mguk_gear_whine_3500_7500_hz": -13.59,
+            "turbo_ultra_high_whine_7500_14000_hz": -21.75
+          },
+          "spectral_centroid_hz": 1272.6,
+          "spectral_flatness_median": 0.04502,
+          "spectral_flatness_p90": 0.05796,
+          "spectral_flux_roughness": 0.2011,
+          "formant_peaks_hz": [
+            200,
+            400
+          ],
+          "formant_envelope_db_rel_peak": {
+            "63Hz": 0.0,
+            "80Hz": -1.85,
+            "100Hz": -3.38,
+            "125Hz": -4.29,
+            "160Hz": -4.58,
+            "200Hz": -1.43,
+            "250Hz": -9.55,
+            "315Hz": -8.97,
+            "400Hz": -2.71,
+            "500Hz": -7.67,
+            "630Hz": -7.32,
+            "800Hz": -6.97,
+            "1000Hz": -7.67,
+            "1250Hz": -7.68,
+            "1600Hz": -9.5,
+            "2000Hz": -10.82,
+            "2500Hz": -10.64,
+            "3150Hz": -10.9,
+            "4000Hz": -14.68,
+            "5000Hz": -18.75,
+            "6300Hz": -21.36,
+            "8000Hz": -23.76,
+            "10000Hz": -27.78,
+            "12500Hz": -38.83
+          },
+          "narrowband_whine_peaks": {
+            "upper_1500_3500_hz": [
+              {
+                "freq_hz": 3328.1,
+                "prominence_db": 6.28,
+                "p90_level_db": -43.93
+              },
+              {
+                "freq_hz": 1746.1,
+                "prominence_db": 6.24,
+                "p90_level_db": -42.93
+              },
+              {
+                "freq_hz": 2015.6,
+                "prominence_db": 5.44,
+                "p90_level_db": -44.18
+              },
+              {
+                "freq_hz": 1546.9,
+                "prominence_db": 5.15,
+                "p90_level_db": -43.05
+              }
+            ],
+            "mguk_gear_3500_7500_hz": [
+              {
+                "freq_hz": 3621.1,
+                "prominence_db": 3.61,
+                "p90_level_db": -48.88
+              },
+              {
+                "freq_hz": 4277.3,
+                "prominence_db": 2.72,
+                "p90_level_db": -54.2
+              },
+              {
+                "freq_hz": 4992.2,
+                "prominence_db": 2.52,
+                "p90_level_db": -57.36
+              },
+              {
+                "freq_hz": 5613.3,
+                "prominence_db": 1.89,
+                "p90_level_db": -60.7
+              },
+              {
+                "freq_hz": 7335.9,
+                "prominence_db": 1.66,
+                "p90_level_db": -62.47
+              }
+            ],
+            "turbo_ultra_7500_14000_hz": [
+              {
+                "freq_hz": 9199.2,
+                "prominence_db": 1.44,
+                "p90_level_db": -66.63
+              },
+              {
+                "freq_hz": 10851.6,
+                "prominence_db": 1.21,
+                "p90_level_db": -67.92
+              }
+            ],
+            "mguk_max_prominence_db": 3.61,
+            "turbo_max_prominence_db": 1.44
+          }
+        }
+      },
+      "clean_lap_overall": {
+        "orders": {
+          "n_frames": 6657,
+          "f0_median_hz": 351.0,
+          "f0_p90_hz": 555.0,
+          "implied_rpm_median": 7020.0,
+          "implied_rpm_p90": 11100.0,
+          "noise_floor_1500_5000_rel_f0_db": -17.65,
+          "firing_orders_db_rel_f0": {
+            "0.5x": -0.34,
+            "1.0x": 0.0,
+            "1.5x": -5.86,
+            "2.0x": -2.19,
+            "3.0x": -4.77,
+            "4.0x": -4.85,
+            "5.0x": -8.77,
+            "6.0x": -8.94
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -3.56,
+            "1.0x_o10": -5.55,
+            "1.5x_o15": -0.34,
+            "2.0x_o20": -6.64,
+            "2.5x_o25": -9.98,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -5.86,
+            "6.0x": -2.19,
+            "9.0x_o90": -4.77
+          }
+        },
+        "spectral": {
+          "band_energies_db_rel_rms": {
+            "sub_bass_60_180_hz": -6.65,
+            "v6_core_180_600_hz": -6.05,
+            "mid_exhaust_bark_600_1600_hz": -6.15,
+            "upper_exhaust_formant_1600_3500_hz": -8.66,
+            "mguk_gear_whine_3500_7500_hz": -14.09,
+            "turbo_ultra_high_whine_7500_14000_hz": -22.05
+          },
+          "spectral_centroid_hz": 1055.6,
+          "spectral_flatness_median": 0.05725,
+          "spectral_flatness_p90": 0.08861,
+          "spectral_flux_roughness": 0.2528,
+          "formant_peaks_hz": [
+            400,
+            1000
+          ],
+          "formant_envelope_db_rel_peak": {
+            "63Hz": 0.0,
+            "80Hz": -1.09,
+            "100Hz": -2.58,
+            "125Hz": -2.77,
+            "160Hz": -1.95,
+            "200Hz": -3.54,
+            "250Hz": -5.34,
+            "315Hz": -9.04,
+            "400Hz": -7.72,
+            "500Hz": -10.04,
+            "630Hz": -11.02,
+            "800Hz": -11.25,
+            "1000Hz": -9.65,
+            "1250Hz": -10.0,
+            "1600Hz": -11.11,
+            "2000Hz": -13.38,
+            "2500Hz": -13.36,
+            "3150Hz": -14.26,
+            "4000Hz": -17.46,
+            "5000Hz": -19.73,
+            "6300Hz": -23.27,
+            "8000Hz": -26.09,
+            "10000Hz": -30.23,
+            "12500Hz": -41.4
+          },
+          "narrowband_whine_peaks": {
+            "upper_1500_3500_hz": [
+              {
+                "freq_hz": 3304.7,
+                "prominence_db": 3.47,
+                "p90_level_db": -49.46
+              },
+              {
+                "freq_hz": 2789.1,
+                "prominence_db": 3.04,
+                "p90_level_db": -53.11
+              },
+              {
+                "freq_hz": 2414.1,
+                "prominence_db": 2.25,
+                "p90_level_db": -49.25
+              },
+              {
+                "freq_hz": 1652.3,
+                "prominence_db": 2.18,
+                "p90_level_db": -47.94
+              }
+            ],
+            "mguk_gear_3500_7500_hz": [
+              {
+                "freq_hz": 4968.8,
+                "prominence_db": 3.21,
+                "p90_level_db": -57.52
+              },
+              {
+                "freq_hz": 4195.3,
+                "prominence_db": 1.82,
+                "p90_level_db": -56.8
+              },
+              {
+                "freq_hz": 5203.1,
+                "prominence_db": 1.5,
+                "p90_level_db": -60.2
+              },
+              {
+                "freq_hz": 6410.2,
+                "prominence_db": 1.38,
+                "p90_level_db": -62.43
+              },
+              {
+                "freq_hz": 3644.5,
+                "prominence_db": 1.33,
+                "p90_level_db": -53.36
+              }
+            ],
+            "turbo_ultra_7500_14000_hz": [],
+            "mguk_max_prominence_db": 3.21,
+            "turbo_max_prominence_db": 1.19
+          }
+        }
+      },
+      "braking_downshift": {
+        "orders": {
+          "n_frames": 2750,
+          "f0_median_hz": 351.0,
+          "f0_p90_hz": 561.0,
+          "implied_rpm_median": 7020.0,
+          "implied_rpm_p90": 11220.0,
+          "noise_floor_1500_5000_rel_f0_db": -17.29,
+          "firing_orders_db_rel_f0": {
+            "0.5x": 1.02,
+            "1.0x": 0.0,
+            "1.5x": -3.77,
+            "2.0x": -3.99,
+            "3.0x": -3.62,
+            "4.0x": -4.54,
+            "5.0x": -7.3,
+            "6.0x": -8.0
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": 0.46,
+            "1.0x_o10": 2.96,
+            "1.5x_o15": 1.02,
+            "2.0x_o20": -1.53,
+            "2.5x_o25": -7.29,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -3.77,
+            "6.0x": -3.99,
+            "9.0x_o90": -3.62
+          }
+        },
+        "cadence": {
+          "braking_clusters_detected": 31,
+          "total_downshift_blips": 279,
+          "median_inter_blip_spacing_ms": 155.0,
+          "p25_p75_spacing_ms": [
+            125.0,
+            230.0
+          ],
+          "blip_sharpness_db_per_10ms": 1.14,
+          "blip_half_rise_ms": 15.0,
+          "blip_half_decay_ms": 15.0,
+          "blip_est_duration_ms": 30.0
+        }
+      }
+    },
+    "2024": {
+      "year": "2024",
+      "source_file": "C:\\Users\\wilki\\.gemini\\antigravity\\brain\\61f52093-90fe-45a2-9a63-30a61e51d081\\.user_uploaded\\uploaded_media_1_1797484640400.mp3",
+      "sample_rate_hz": 48000,
+      "duration_sec": 108.89,
+      "active_end_sec": 94.5,
+      "clean_window_sec": [
+        12.0,
+        80.5
+      ],
+      "high_rpm_sustained": {
+        "orders": {
+          "n_frames": 575,
+          "f0_median_hz": 567.0,
+          "f0_p90_hz": 615.0,
+          "implied_rpm_median": 11340.0,
+          "implied_rpm_p90": 12300.0,
+          "noise_floor_1500_5000_rel_f0_db": -15.18,
+          "firing_orders_db_rel_f0": {
+            "0.5x": -2.82,
+            "1.0x": 0.0,
+            "1.5x": 3.42,
+            "2.0x": -4.57,
+            "3.0x": 2.28,
+            "4.0x": -2.73,
+            "5.0x": -4.91,
+            "6.0x": -3.12
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -12.06,
+            "1.0x_o10": -9.23,
+            "1.5x_o15": -2.82,
+            "2.0x_o20": 9.55,
+            "2.5x_o25": -8.78,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": 3.42,
+            "6.0x": -4.57,
+            "9.0x_o90": 2.28
+          }
+        },
+        "spectral": {
+          "band_energies_db_rel_rms": {
+            "sub_bass_60_180_hz": -17.82,
+            "v6_core_180_600_hz": -5.82,
+            "mid_exhaust_bark_600_1600_hz": -6.26,
+            "upper_exhaust_formant_1600_3500_hz": -4.83,
+            "mguk_gear_whine_3500_7500_hz": -9.97,
+            "turbo_ultra_high_whine_7500_14000_hz": -16.01
+          },
+          "spectral_centroid_hz": 1900.6,
+          "spectral_flatness_median": 0.10279,
+          "spectral_flatness_p90": 0.12978,
+          "spectral_flux_roughness": 0.3983,
+          "formant_peaks_hz": [
+            200,
+            400,
+            1600
+          ],
+          "formant_envelope_db_rel_peak": {
+            "63Hz": 0.0,
+            "80Hz": -3.21,
+            "100Hz": -5.27,
+            "125Hz": -6.89,
+            "160Hz": -7.43,
+            "200Hz": -6.06,
+            "250Hz": -7.81,
+            "315Hz": -6.14,
+            "400Hz": -0.0,
+            "500Hz": -7.76,
+            "630Hz": -6.14,
+            "800Hz": -5.94,
+            "1000Hz": -6.85,
+            "1250Hz": -6.53,
+            "1600Hz": -3.34,
+            "2000Hz": -4.56,
+            "2500Hz": -7.31,
+            "3150Hz": -6.6,
+            "4000Hz": -9.67,
+            "5000Hz": -11.25,
+            "6300Hz": -13.87,
+            "8000Hz": -16.9,
+            "10000Hz": -20.12,
+            "12500Hz": -26.14
+          },
+          "narrowband_whine_peaks": {
+            "upper_1500_3500_hz": [
+              {
+                "freq_hz": 1710.9,
+                "prominence_db": 3.81,
+                "p90_level_db": -39.72
+              },
+              {
+                "freq_hz": 2121.1,
+                "prominence_db": 3.16,
+                "p90_level_db": -43.11
+              },
+              {
+                "freq_hz": 2976.6,
+                "prominence_db": 3.08,
+                "p90_level_db": -45.65
+              },
+              {
+                "freq_hz": 2543.0,
+                "prominence_db": 2.53,
+                "p90_level_db": -47.72
+              }
+            ],
+            "mguk_gear_3500_7500_hz": [
+              {
+                "freq_hz": 5519.5,
+                "prominence_db": 1.91,
+                "p90_level_db": -54.59
+              },
+              {
+                "freq_hz": 4242.2,
+                "prominence_db": 1.85,
+                "p90_level_db": -52.13
+              },
+              {
+                "freq_hz": 6304.7,
+                "prominence_db": 1.59,
+                "p90_level_db": -55.33
+              },
+              {
+                "freq_hz": 5261.7,
+                "prominence_db": 1.44,
+                "p90_level_db": -53.55
+              },
+              {
+                "freq_hz": 6773.4,
+                "prominence_db": 1.4,
+                "p90_level_db": -57.08
+              }
+            ],
+            "turbo_ultra_7500_14000_hz": [
+              {
+                "freq_hz": 9480.5,
+                "prominence_db": 2.16,
+                "p90_level_db": -58.16
+              },
+              {
+                "freq_hz": 12562.5,
+                "prominence_db": 1.75,
+                "p90_level_db": -65.53
+              },
+              {
+                "freq_hz": 7875.0,
+                "prominence_db": 1.16,
+                "p90_level_db": -59.31
+              }
+            ],
+            "mguk_max_prominence_db": 1.91,
+            "turbo_max_prominence_db": 2.16
+          }
+        }
+      },
+      "clean_lap_overall": {
+        "orders": {
+          "n_frames": 6422,
+          "f0_median_hz": 468.0,
+          "f0_p90_hz": 591.0,
+          "implied_rpm_median": 9360.0,
+          "implied_rpm_p90": 11820.0,
+          "noise_floor_1500_5000_rel_f0_db": -15.95,
+          "firing_orders_db_rel_f0": {
+            "0.5x": -4.91,
+            "1.0x": 0.0,
+            "1.5x": -2.78,
+            "2.0x": -5.66,
+            "3.0x": -3.2,
+            "4.0x": -3.31,
+            "5.0x": -5.24,
+            "6.0x": -4.64
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -10.22,
+            "1.0x_o10": -11.68,
+            "1.5x_o15": -4.91,
+            "2.0x_o20": 1.22,
+            "2.5x_o25": -8.2,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -2.78,
+            "6.0x": -5.66,
+            "9.0x_o90": -3.2
+          }
+        },
+        "spectral": {
+          "band_energies_db_rel_rms": {
+            "sub_bass_60_180_hz": -15.72,
+            "v6_core_180_600_hz": -5.76,
+            "mid_exhaust_bark_600_1600_hz": -6.19,
+            "upper_exhaust_formant_1600_3500_hz": -5.14,
+            "mguk_gear_whine_3500_7500_hz": -9.99,
+            "turbo_ultra_high_whine_7500_14000_hz": -16.48
+          },
+          "spectral_centroid_hz": 1835.9,
+          "spectral_flatness_median": 0.10672,
+          "spectral_flatness_p90": 0.13478,
+          "spectral_flux_roughness": 0.2502,
+          "formant_peaks_hz": [
+            250,
+            400,
+            1600
+          ],
+          "formant_envelope_db_rel_peak": {
+            "63Hz": 0.0,
+            "80Hz": -3.35,
+            "100Hz": -5.21,
+            "125Hz": -6.27,
+            "160Hz": -5.39,
+            "200Hz": -4.56,
+            "250Hz": -2.21,
+            "315Hz": -4.31,
+            "400Hz": -1.72,
+            "500Hz": -4.92,
+            "630Hz": -5.74,
+            "800Hz": -4.73,
+            "1000Hz": -5.39,
+            "1250Hz": -5.75,
+            "1600Hz": -2.17,
+            "2000Hz": -3.73,
+            "2500Hz": -7.05,
+            "3150Hz": -6.77,
+            "4000Hz": -9.69,
+            "5000Hz": -11.34,
+            "6300Hz": -14.04,
+            "8000Hz": -17.21,
+            "10000Hz": -20.61,
+            "12500Hz": -27.1
+          },
+          "narrowband_whine_peaks": {
+            "upper_1500_3500_hz": [
+              {
+                "freq_hz": 2976.6,
+                "prominence_db": 2.64,
+                "p90_level_db": -46.79
+              },
+              {
+                "freq_hz": 1628.9,
+                "prominence_db": 2.53,
+                "p90_level_db": -40.98
+              },
+              {
+                "freq_hz": 2109.4,
+                "prominence_db": 2.34,
+                "p90_level_db": -44.3
+              },
+              {
+                "freq_hz": 2554.7,
+                "prominence_db": 1.96,
+                "p90_level_db": -49.12
+              }
+            ],
+            "mguk_gear_3500_7500_hz": [],
+            "turbo_ultra_7500_14000_hz": [],
+            "mguk_max_prominence_db": 1.36,
+            "turbo_max_prominence_db": 1.31
+          }
+        }
+      },
+      "braking_downshift": {
+        "orders": {
+          "n_frames": 2260,
+          "f0_median_hz": 471.0,
+          "f0_p90_hz": 594.0,
+          "implied_rpm_median": 9420.0,
+          "implied_rpm_p90": 11880.0,
+          "noise_floor_1500_5000_rel_f0_db": -14.39,
+          "firing_orders_db_rel_f0": {
+            "0.5x": -2.63,
+            "1.0x": 0.0,
+            "1.5x": -1.38,
+            "2.0x": -3.77,
+            "3.0x": -1.9,
+            "4.0x": -1.79,
+            "5.0x": -3.77,
+            "6.0x": -3.84
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -9.48,
+            "1.0x_o10": -10.17,
+            "1.5x_o15": -2.63,
+            "2.0x_o20": 3.33,
+            "2.5x_o25": -7.46,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -1.38,
+            "6.0x": -3.77,
+            "9.0x_o90": -1.9
+          }
+        },
+        "cadence": {
+          "braking_clusters_detected": 7,
+          "total_downshift_blips": 401,
+          "median_inter_blip_spacing_ms": 150.0,
+          "p25_p75_spacing_ms": [
+            120.0,
+            193.7
+          ],
+          "blip_sharpness_db_per_10ms": 1.23,
+          "blip_half_rise_ms": 15.0,
+          "blip_half_decay_ms": 15.0,
+          "blip_est_duration_ms": 30.0
+        }
+      }
+    },
+    "2025": {
+      "year": "2025",
+      "source_file": "C:\\Users\\wilki\\.gemini\\antigravity\\brain\\61f52093-90fe-45a2-9a63-30a61e51d081\\.user_uploaded\\uploaded_media_2_1797484640400.mp3",
+      "sample_rate_hz": 44100,
+      "duration_sec": 107.32,
+      "active_end_sec": 97.0,
+      "clean_window_sec": [
+        12.0,
+        83.0
+      ],
+      "high_rpm_sustained": {
+        "orders": {
+          "n_frames": 700,
+          "f0_median_hz": 567.0,
+          "f0_p90_hz": 612.3,
+          "implied_rpm_median": 11340.0,
+          "implied_rpm_p90": 12246.0,
+          "noise_floor_1500_5000_rel_f0_db": -18.21,
+          "firing_orders_db_rel_f0": {
+            "0.5x": 2.39,
+            "1.0x": 0.0,
+            "1.5x": -4.66,
+            "2.0x": -5.15,
+            "3.0x": -3.76,
+            "4.0x": -5.44,
+            "5.0x": -7.14,
+            "6.0x": -9.26
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -5.65,
+            "1.0x_o10": -8.39,
+            "1.5x_o15": 2.39,
+            "2.0x_o20": 4.33,
+            "2.5x_o25": -7.55,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -4.66,
+            "6.0x": -5.15,
+            "9.0x_o90": -3.76
+          }
+        },
+        "spectral": {
+          "band_energies_db_rel_rms": {
+            "sub_bass_60_180_hz": -10.55,
+            "v6_core_180_600_hz": -5.26,
+            "mid_exhaust_bark_600_1600_hz": -6.0,
+            "upper_exhaust_formant_1600_3500_hz": -6.23,
+            "mguk_gear_whine_3500_7500_hz": -11.46,
+            "turbo_ultra_high_whine_7500_14000_hz": -19.18
+          },
+          "spectral_centroid_hz": 1486.6,
+          "spectral_flatness_median": 0.0744,
+          "spectral_flatness_p90": 0.09231,
+          "spectral_flux_roughness": 0.4587,
+          "formant_peaks_hz": [
+            315,
+            1250
+          ],
+          "formant_envelope_db_rel_peak": {
+            "63Hz": -6.72,
+            "80Hz": -6.36,
+            "100Hz": 0.0,
+            "125Hz": -3.84,
+            "160Hz": -5.32,
+            "200Hz": -7.12,
+            "250Hz": -6.74,
+            "315Hz": -5.9,
+            "400Hz": -6.71,
+            "500Hz": -9.37,
+            "630Hz": -8.74,
+            "800Hz": -11.31,
+            "1000Hz": -13.1,
+            "1250Hz": -8.55,
+            "1600Hz": -10.22,
+            "2000Hz": -9.93,
+            "2500Hz": -12.48,
+            "3150Hz": -12.91,
+            "4000Hz": -15.59,
+            "5000Hz": -18.87,
+            "6300Hz": -21.67,
+            "8000Hz": -23.55,
+            "10000Hz": -28.27,
+            "12500Hz": -35.12
+          },
+          "narrowband_whine_peaks": {
+            "upper_1500_3500_hz": [
+              {
+                "freq_hz": 2540.9,
+                "prominence_db": 4.2,
+                "p90_level_db": -44.12
+              },
+              {
+                "freq_hz": 3176.1,
+                "prominence_db": 3.31,
+                "p90_level_db": -43.45
+              },
+              {
+                "freq_hz": 1948.8,
+                "prominence_db": 2.94,
+                "p90_level_db": -39.96
+              },
+              {
+                "freq_hz": 2261.0,
+                "prominence_db": 2.4,
+                "p90_level_db": -43.37
+              }
+            ],
+            "mguk_gear_3500_7500_hz": [
+              {
+                "freq_hz": 5351.0,
+                "prominence_db": 3.09,
+                "p90_level_db": -54.3
+              },
+              {
+                "freq_hz": 3865.2,
+                "prominence_db": 2.41,
+                "p90_level_db": -48.14
+              },
+              {
+                "freq_hz": 6815.3,
+                "prominence_db": 1.96,
+                "p90_level_db": -57.22
+              },
+              {
+                "freq_hz": 6481.5,
+                "prominence_db": 1.68,
+                "p90_level_db": -57.29
+              },
+              {
+                "freq_hz": 4597.3,
+                "prominence_db": 1.44,
+                "p90_level_db": -50.77
+              }
+            ],
+            "turbo_ultra_7500_14000_hz": [
+              {
+                "freq_hz": 13738.2,
+                "prominence_db": 2.09,
+                "p90_level_db": -71.12
+              },
+              {
+                "freq_hz": 12650.8,
+                "prominence_db": 1.77,
+                "p90_level_db": -66.73
+              },
+              {
+                "freq_hz": 10120.6,
+                "prominence_db": 1.55,
+                "p90_level_db": -64.05
+              },
+              {
+                "freq_hz": 10895.8,
+                "prominence_db": 1.41,
+                "p90_level_db": -64.2
+              },
+              {
+                "freq_hz": 9786.8,
+                "prominence_db": 1.25,
+                "p90_level_db": -62.2
+              }
+            ],
+            "mguk_max_prominence_db": 3.09,
+            "turbo_max_prominence_db": 2.09
+          }
+        }
+      },
+      "clean_lap_overall": {
+        "orders": {
+          "n_frames": 6116,
+          "f0_median_hz": 534.0,
+          "f0_p90_hz": 594.0,
+          "implied_rpm_median": 10680.0,
+          "implied_rpm_p90": 11880.0,
+          "noise_floor_1500_5000_rel_f0_db": -17.22,
+          "firing_orders_db_rel_f0": {
+            "0.5x": 0.82,
+            "1.0x": 0.0,
+            "1.5x": -4.46,
+            "2.0x": -4.91,
+            "3.0x": -3.69,
+            "4.0x": -4.06,
+            "5.0x": -6.53,
+            "6.0x": -7.64
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -5.86,
+            "1.0x_o10": -6.39,
+            "1.5x_o15": 0.82,
+            "2.0x_o20": 2.2,
+            "2.5x_o25": -7.8,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -4.46,
+            "6.0x": -4.91,
+            "9.0x_o90": -3.69
+          }
+        },
+        "spectral": {
+          "band_energies_db_rel_rms": {
+            "sub_bass_60_180_hz": -9.32,
+            "v6_core_180_600_hz": -5.63,
+            "mid_exhaust_bark_600_1600_hz": -6.04,
+            "upper_exhaust_formant_1600_3500_hz": -6.39,
+            "mguk_gear_whine_3500_7500_hz": -11.63,
+            "turbo_ultra_high_whine_7500_14000_hz": -19.29
+          },
+          "spectral_centroid_hz": 1444.0,
+          "spectral_flatness_median": 0.07563,
+          "spectral_flatness_p90": 0.09693,
+          "spectral_flux_roughness": 0.2538,
+          "formant_peaks_hz": [
+            1250
+          ],
+          "formant_envelope_db_rel_peak": {
+            "63Hz": -6.54,
+            "80Hz": -6.27,
+            "100Hz": 0.0,
+            "125Hz": -3.65,
+            "160Hz": -5.52,
+            "200Hz": -6.76,
+            "250Hz": -5.61,
+            "315Hz": -6.54,
+            "400Hz": -7.98,
+            "500Hz": -9.44,
+            "630Hz": -9.86,
+            "800Hz": -11.64,
+            "1000Hz": -13.24,
+            "1250Hz": -8.74,
+            "1600Hz": -10.63,
+            "2000Hz": -10.38,
+            "2500Hz": -13.2,
+            "3150Hz": -14.1,
+            "4000Hz": -16.67,
+            "5000Hz": -19.94,
+            "6300Hz": -22.49,
+            "8000Hz": -24.4,
+            "10000Hz": -29.3,
+            "12500Hz": -36.13
+          },
+          "narrowband_whine_peaks": {
+            "upper_1500_3500_hz": [
+              {
+                "freq_hz": 2519.4,
+                "prominence_db": 3.95,
+                "p90_level_db": -44.87
+              },
+              {
+                "freq_hz": 3176.1,
+                "prominence_db": 2.55,
+                "p90_level_db": -44.97
+              },
+              {
+                "freq_hz": 1593.5,
+                "prominence_db": 2.45,
+                "p90_level_db": -41.03
+              },
+              {
+                "freq_hz": 1927.2,
+                "prominence_db": 2.19,
+                "p90_level_db": -41.33
+              }
+            ],
+            "mguk_gear_3500_7500_hz": [
+              {
+                "freq_hz": 5329.5,
+                "prominence_db": 2.24,
+                "p90_level_db": -55.19
+              },
+              {
+                "freq_hz": 6804.5,
+                "prominence_db": 1.75,
+                "p90_level_db": -57.67
+              },
+              {
+                "freq_hz": 3865.2,
+                "prominence_db": 1.68,
+                "p90_level_db": -49.73
+              },
+              {
+                "freq_hz": 6233.9,
+                "prominence_db": 1.4,
+                "p90_level_db": -57.77
+              },
+              {
+                "freq_hz": 4155.9,
+                "prominence_db": 1.37,
+                "p90_level_db": -50.51
+              }
+            ],
+            "turbo_ultra_7500_14000_hz": [
+              {
+                "freq_hz": 12532.3,
+                "prominence_db": 2.29,
+                "p90_level_db": -66.96
+              }
+            ],
+            "mguk_max_prominence_db": 2.24,
+            "turbo_max_prominence_db": 2.29
+          }
+        }
+      },
+      "braking_downshift": {
+        "orders": {
+          "n_frames": 2568,
+          "f0_median_hz": 523.5,
+          "f0_p90_hz": 606.0,
+          "implied_rpm_median": 10470.0,
+          "implied_rpm_p90": 12120.0,
+          "noise_floor_1500_5000_rel_f0_db": -16.24,
+          "firing_orders_db_rel_f0": {
+            "0.5x": 0.98,
+            "1.0x": 0.0,
+            "1.5x": -3.93,
+            "2.0x": -4.49,
+            "3.0x": -2.87,
+            "4.0x": -3.3,
+            "5.0x": -5.62,
+            "6.0x": -6.93
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -5.06,
+            "1.0x_o10": -5.62,
+            "1.5x_o15": 0.98,
+            "2.0x_o20": 2.23,
+            "2.5x_o25": -7.25,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -3.93,
+            "6.0x": -4.49,
+            "9.0x_o90": -2.87
+          }
+        },
+        "cadence": {
+          "braking_clusters_detected": 4,
+          "total_downshift_blips": 415,
+          "median_inter_blip_spacing_ms": 155.0,
+          "p25_p75_spacing_ms": [
+            125.0,
+            200.0
+          ],
+          "blip_sharpness_db_per_10ms": 1.26,
+          "blip_half_rise_ms": 15.0,
+          "blip_half_decay_ms": 15.0,
+          "blip_est_duration_ms": 30.0
+        }
+      }
+    },
+    "2026": {
+      "year": "2026",
+      "source_file": "C:\\Users\\wilki\\.gemini\\antigravity\\brain\\61f52093-90fe-45a2-9a63-30a61e51d081\\.user_uploaded\\uploaded_media_3_1797484640400.mp3",
+      "sample_rate_hz": 44100,
+      "duration_sec": 110.16,
+      "active_end_sec": 96.5,
+      "clean_window_sec": [
+        12.0,
+        82.5
+      ],
+      "high_rpm_sustained": {
+        "orders": {
+          "n_frames": 849,
+          "f0_median_hz": 573.0,
+          "f0_p90_hz": 630.0,
+          "implied_rpm_median": 11460.0,
+          "implied_rpm_p90": 12600.0,
+          "noise_floor_1500_5000_rel_f0_db": -19.14,
+          "firing_orders_db_rel_f0": {
+            "0.5x": -1.05,
+            "1.0x": 0.0,
+            "1.5x": -3.33,
+            "2.0x": -4.69,
+            "3.0x": -3.16,
+            "4.0x": -5.9,
+            "5.0x": -8.1,
+            "6.0x": -4.41
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -12.09,
+            "1.0x_o10": -11.55,
+            "1.5x_o15": -1.05,
+            "2.0x_o20": 6.1,
+            "2.5x_o25": -5.36,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -3.33,
+            "6.0x": -4.69,
+            "9.0x_o90": -3.16
+          }
+        },
+        "spectral": {
+          "band_energies_db_rel_rms": {
+            "sub_bass_60_180_hz": -13.41,
+            "v6_core_180_600_hz": -5.18,
+            "mid_exhaust_bark_600_1600_hz": -6.2,
+            "upper_exhaust_formant_1600_3500_hz": -6.2,
+            "mguk_gear_whine_3500_7500_hz": -8.94,
+            "turbo_ultra_high_whine_7500_14000_hz": -17.15
+          },
+          "spectral_centroid_hz": 1799.3,
+          "spectral_flatness_median": 0.09526,
+          "spectral_flatness_p90": 0.13584,
+          "spectral_flux_roughness": 0.2932,
+          "formant_peaks_hz": [
+            250,
+            400,
+            1600,
+            3150
+          ],
+          "formant_envelope_db_rel_peak": {
+            "63Hz": 0.0,
+            "80Hz": -0.65,
+            "100Hz": -1.91,
+            "125Hz": -4.22,
+            "160Hz": -5.26,
+            "200Hz": -3.91,
+            "250Hz": -3.89,
+            "315Hz": -5.28,
+            "400Hz": -1.01,
+            "500Hz": -5.85,
+            "630Hz": -5.23,
+            "800Hz": -8.14,
+            "1000Hz": -9.69,
+            "1250Hz": -7.56,
+            "1600Hz": -5.85,
+            "2000Hz": -9.68,
+            "2500Hz": -8.11,
+            "3150Hz": -6.96,
+            "4000Hz": -8.31,
+            "5000Hz": -11.38,
+            "6300Hz": -14.59,
+            "8000Hz": -16.82,
+            "10000Hz": -19.83,
+            "12500Hz": -25.27
+          },
+          "narrowband_whine_peaks": {
+            "upper_1500_3500_hz": [
+              {
+                "freq_hz": 2282.5,
+                "prominence_db": 6.98,
+                "p90_level_db": -34.87
+              },
+              {
+                "freq_hz": 1647.3,
+                "prominence_db": 5.37,
+                "p90_level_db": -31.72
+              },
+              {
+                "freq_hz": 2573.2,
+                "prominence_db": 4.46,
+                "p90_level_db": -38.11
+              },
+              {
+                "freq_hz": 3122.3,
+                "prominence_db": 4.31,
+                "p90_level_db": -36.21
+              }
+            ],
+            "mguk_gear_3500_7500_hz": [
+              {
+                "freq_hz": 3822.1,
+                "prominence_db": 4.1,
+                "p90_level_db": -36.46
+              },
+              {
+                "freq_hz": 5609.4,
+                "prominence_db": 3.07,
+                "p90_level_db": -45.51
+              },
+              {
+                "freq_hz": 5092.6,
+                "prominence_db": 2.83,
+                "p90_level_db": -44.15
+              },
+              {
+                "freq_hz": 3596.0,
+                "prominence_db": 2.6,
+                "p90_level_db": -37.21
+              },
+              {
+                "freq_hz": 4199.0,
+                "prominence_db": 2.25,
+                "p90_level_db": -43.66
+              }
+            ],
+            "turbo_ultra_7500_14000_hz": [
+              {
+                "freq_hz": 7708.9,
+                "prominence_db": 2.81,
+                "p90_level_db": -50.33
+              },
+              {
+                "freq_hz": 11627.9,
+                "prominence_db": 1.96,
+                "p90_level_db": -56.06
+              },
+              {
+                "freq_hz": 13016.8,
+                "prominence_db": 1.69,
+                "p90_level_db": -60.21
+              },
+              {
+                "freq_hz": 10529.7,
+                "prominence_db": 1.49,
+                "p90_level_db": -54.23
+              },
+              {
+                "freq_hz": 8516.4,
+                "prominence_db": 1.44,
+                "p90_level_db": -52.2
+              }
+            ],
+            "mguk_max_prominence_db": 4.1,
+            "turbo_max_prominence_db": 2.81
+          }
+        }
+      },
+      "clean_lap_overall": {
+        "orders": {
+          "n_frames": 6072,
+          "f0_median_hz": 522.0,
+          "f0_p90_hz": 618.0,
+          "implied_rpm_median": 10440.0,
+          "implied_rpm_p90": 12360.0,
+          "noise_floor_1500_5000_rel_f0_db": -16.45,
+          "firing_orders_db_rel_f0": {
+            "0.5x": -0.23,
+            "1.0x": 0.0,
+            "1.5x": -3.08,
+            "2.0x": -6.87,
+            "3.0x": -5.96,
+            "4.0x": -6.08,
+            "5.0x": -7.86,
+            "6.0x": -5.72
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -11.83,
+            "1.0x_o10": -11.27,
+            "1.5x_o15": -0.23,
+            "2.0x_o20": 1.57,
+            "2.5x_o25": -7.85,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -3.08,
+            "6.0x": -6.87,
+            "9.0x_o90": -5.96
+          }
+        },
+        "spectral": {
+          "band_energies_db_rel_rms": {
+            "sub_bass_60_180_hz": -13.08,
+            "v6_core_180_600_hz": -5.45,
+            "mid_exhaust_bark_600_1600_hz": -6.31,
+            "upper_exhaust_formant_1600_3500_hz": -6.22,
+            "mguk_gear_whine_3500_7500_hz": -8.75,
+            "turbo_ultra_high_whine_7500_14000_hz": -16.94
+          },
+          "spectral_centroid_hz": 1848.3,
+          "spectral_flatness_median": 0.12564,
+          "spectral_flatness_p90": 0.18147,
+          "spectral_flux_roughness": 0.2679,
+          "formant_peaks_hz": [
+            250,
+            630,
+            1600,
+            3150
+          ],
+          "formant_envelope_db_rel_peak": {
+            "63Hz": -1.11,
+            "80Hz": -1.35,
+            "100Hz": -1.22,
+            "125Hz": -1.47,
+            "160Hz": -2.74,
+            "200Hz": -0.26,
+            "250Hz": 0.0,
+            "315Hz": -2.77,
+            "400Hz": -1.66,
+            "500Hz": -3.98,
+            "630Hz": -2.76,
+            "800Hz": -5.66,
+            "1000Hz": -7.93,
+            "1250Hz": -4.87,
+            "1600Hz": -2.94,
+            "2000Hz": -7.35,
+            "2500Hz": -5.9,
+            "3150Hz": -5.31,
+            "4000Hz": -6.94,
+            "5000Hz": -9.1,
+            "6300Hz": -12.69,
+            "8000Hz": -15.56,
+            "10000Hz": -18.75,
+            "12500Hz": -24.46
+          },
+          "narrowband_whine_peaks": {
+            "upper_1500_3500_hz": [
+              {
+                "freq_hz": 2261.0,
+                "prominence_db": 6.55,
+                "p90_level_db": -37.42
+              },
+              {
+                "freq_hz": 1539.6,
+                "prominence_db": 3.12,
+                "p90_level_db": -34.97
+              },
+              {
+                "freq_hz": 3122.3,
+                "prominence_db": 3.0,
+                "p90_level_db": -39.36
+              },
+              {
+                "freq_hz": 2562.5,
+                "prominence_db": 2.65,
+                "p90_level_db": -42.37
+              }
+            ],
+            "mguk_gear_3500_7500_hz": [
+              {
+                "freq_hz": 3811.4,
+                "prominence_db": 2.9,
+                "p90_level_db": -39.41
+              },
+              {
+                "freq_hz": 5609.4,
+                "prominence_db": 2.54,
+                "p90_level_db": -46.82
+              },
+              {
+                "freq_hz": 5964.7,
+                "prominence_db": 2.52,
+                "p90_level_db": -49.94
+              },
+              {
+                "freq_hz": 5092.6,
+                "prominence_db": 2.25,
+                "p90_level_db": -45.68
+              },
+              {
+                "freq_hz": 4855.7,
+                "prominence_db": 1.68,
+                "p90_level_db": -46.06
+              }
+            ],
+            "turbo_ultra_7500_14000_hz": [
+              {
+                "freq_hz": 7730.4,
+                "prominence_db": 2.63,
+                "p90_level_db": -51.8
+              },
+              {
+                "freq_hz": 11617.2,
+                "prominence_db": 1.61,
+                "p90_level_db": -57.81
+              }
+            ],
+            "mguk_max_prominence_db": 2.9,
+            "turbo_max_prominence_db": 2.63
+          }
+        }
+      },
+      "braking_downshift": {
+        "orders": {
+          "n_frames": 3135,
+          "f0_median_hz": 444.0,
+          "f0_p90_hz": 618.0,
+          "implied_rpm_median": 8880.0,
+          "implied_rpm_p90": 12360.0,
+          "noise_floor_1500_5000_rel_f0_db": -13.22,
+          "firing_orders_db_rel_f0": {
+            "0.5x": 3.84,
+            "1.0x": 0.0,
+            "1.5x": -0.01,
+            "2.0x": -4.2,
+            "3.0x": -3.45,
+            "4.0x": -2.68,
+            "5.0x": -4.02,
+            "6.0x": -4.27
+          },
+          "crank_orders_db_rel_3x": {
+            "0.5x_o05": -7.62,
+            "1.0x_o10": -5.79,
+            "1.5x_o15": 3.84,
+            "2.0x_o20": 3.95,
+            "2.5x_o25": -5.1,
+            "3.0x_o30": 0.0,
+            "4.5x_o45": -0.01,
+            "6.0x": -4.2,
+            "9.0x_o90": -3.45
+          }
+        },
+        "cadence": {
+          "braking_clusters_detected": 29,
+          "total_downshift_blips": 297,
+          "median_inter_blip_spacing_ms": 165.0,
+          "p25_p75_spacing_ms": [
+            120.0,
+            220.0
+          ],
+          "blip_sharpness_db_per_10ms": 1.15,
+          "blip_half_rise_ms": 15.0,
+          "blip_half_decay_ms": 15.0,
+          "blip_est_duration_ms": 30.0
+        }
+      }
+    }
+  },
+  "proposedF1V6SynthPresets": {
+    "2022": {
+      "is_baseline": true,
+      "deltas_vs_2022": {},
+      "effective_params": {
+        "mix": {
+          "master": 0.65,
+          "exhaust": 0.92,
+          "grit": 0.78,
+          "wind": 0.3
+        },
+        "orders_base_gain": {
+          "o05": 0.18,
+          "o10": 0.16,
+          "o15": 0.62,
+          "o20": 0.95,
+          "o25": 0.26,
+          "o30": 0.58,
+          "o45": 0.34,
+          "o90": 0.16
+        },
+        "orders_full_throttle_gain": {
+          "o15": 0.62,
+          "o20": 0.95,
+          "o30": 0.68,
+          "o45": 0.4,
+          "o90": 0.2
+        },
+        "formant_eq": {
+          "eqBass": {
+            "type": "lowshelf",
+            "frequency": 135.0,
+            "gain": 5.5
+          },
+          "eqGrunt": {
+            "type": "peaking",
+            "frequency": 265.0,
+            "Q": 1.1,
+            "gain": 5.0
+          },
+          "eqChest": {
+            "type": "peaking",
+            "frequency": 410.0,
+            "Q": 1.4,
+            "gain": 3.5
+          },
+          "eqScoop": {
+            "type": "peaking",
+            "frequency": 1000.0,
+            "Q": 0.9,
+            "gain": -9.5
+          },
+          "eqPresence": {
+            "type": "peaking",
+            "frequency": 2700.0,
+            "Q": 1.2,
+            "gain": 4.0
+          },
+          "exhaustLP_max_hz": 4100.0
+        },
+        "shaper": {
+          "drive": 3.1,
+          "asymmetry": 0.13
+        },
+        "imperfections": {
+          "jitter_scale": 1.0,
+          "flutter_scale": 1.0,
+          "crackle_gain_scale": 1.0,
+          "pipe_delay_ms": 2.4,
+          "pipe_wet_base": 0.28,
+          "pipe_fb_base": 0.14
+        },
+        "turbo_mguk": {
+          "turbo_freq_base_hz": 2100.0,
+          "turbo_freq_span_hz": 1900.0,
+          "mguk_freq_base_hz": 1150.0,
+          "mguk_freq_span_hz": 1650.0,
+          "mguk_brk_offset_hz": 320.0,
+          "turbo_filter_Q": 4.2,
+          "elec_level_scale": 1.0
+        },
+        "downshift_envelope": {
+          "blip_spacing_ms": 170.0,
+          "blip_dur_ms": 115.0,
+          "blip_pitch_bump": 0.055,
+          "upshift_pop_ms": 16.0
+        }
+      }
+    },
+    "2023": {
+      "is_baseline": false,
+      "deltas_vs_2022": {
+        "mix_multipliers": {
+          "grit": 0.943,
+          "exhaust": 0.963
+        },
+        "order_gain_multipliers": {
+          "o05": 1.155,
+          "o10": 1.954,
+          "o15": 0.822,
+          "o20": 0.651,
+          "o25": 0.715,
+          "o30": 1.0,
+          "o45": 1.24,
+          "o90": 1.749
+        },
+        "formant_eq_gain_deltas_db": {
+          "eqBass_135Hz": 0.7,
+          "eqGrunt_265Hz": -1.29,
+          "eqChest_410Hz": -1.04,
+          "eqScoop_1000Hz": 4.94,
+          "eqPresence_2700Hz": -0.27,
+          "exhaustLP_max_hz_delta": -535.0
+        },
+        "shaper_drive_delta": 0.11,
+        "turbo_mguk_deltas": {
+          "elec_level_scale": 0.729,
+          "mguk_freq_base_hz_delta": -45.0,
+          "turbo_freq_base_hz_delta": -349.0,
+          "mguk_band_db_vs_2022": -4.83,
+          "turbo_band_db_vs_2022": -7.75
+        },
+        "downshift_envelope_deltas": {
+          "blip_spacing_ms_delta": -10.0,
+          "blip_dur_ms_delta": 0.0,
+          "blip_pitch_bump_delta": 0.0002
+        }
+      },
+      "effective_params": {
+        "mix": {
+          "master": 0.65,
+          "exhaust": 0.886,
+          "grit": 0.736,
+          "wind": 0.3
+        },
+        "orders_base_gain": {
+          "o05": 0.208,
+          "o10": 0.313,
+          "o15": 0.51,
+          "o20": 0.619,
+          "o25": 0.186,
+          "o30": 0.58,
+          "o45": 0.421,
+          "o90": 0.28
+        },
+        "formant_eq": {
+          "eqBass_gain": 6.2,
+          "eqGrunt_gain": 3.71,
+          "eqChest_gain": 2.46,
+          "eqScoop_gain": -4.56,
+          "eqPresence_gain": 3.73,
+          "exhaustLP_max_hz": 3565.0
+        },
+        "shaper_drive": 3.21,
+        "turbo_mguk": {
+          "elec_level_scale": 0.729,
+          "mguk_freq_base_hz": 1105.0,
+          "turbo_freq_base_hz": 1751.0
+        },
+        "downshift_envelope": {
+          "blip_spacing_ms": 160.0,
+          "blip_dur_ms": 115.0,
+          "blip_pitch_bump": 0.0552
+        }
+      }
+    },
+    "2024": {
+      "is_baseline": false,
+      "deltas_vs_2022": {
+        "mix_multipliers": {
+          "grit": 1.219,
+          "exhaust": 0.952
+        },
+        "order_gain_multipliers": {
+          "o05": 0.965,
+          "o10": 1.736,
+          "o15": 0.869,
+          "o20": 1.507,
+          "o25": 0.941,
+          "o30": 1.0,
+          "o45": 1.928,
+          "o90": 2.25
+        },
+        "formant_eq_gain_deltas_db": {
+          "eqBass_135Hz": -2.23,
+          "eqGrunt_265Hz": -1.69,
+          "eqChest_410Hz": -1.36,
+          "eqScoop_1000Hz": 3.54,
+          "eqPresence_2700Hz": 1.56,
+          "exhaustLP_max_hz_delta": 218.0
+        },
+        "shaper_drive_delta": 0.7,
+        "turbo_mguk_deltas": {
+          "elec_level_scale": 0.788,
+          "mguk_freq_base_hz_delta": 430.0,
+          "turbo_freq_base_hz_delta": -90.0,
+          "mguk_band_db_vs_2022": -1.21,
+          "turbo_band_db_vs_2022": -2.01
+        },
+        "downshift_envelope_deltas": {
+          "blip_spacing_ms_delta": -15.0,
+          "blip_dur_ms_delta": 0.0,
+          "blip_pitch_bump_delta": 0.0006
+        }
+      },
+      "effective_params": {
+        "mix": {
+          "master": 0.65,
+          "exhaust": 0.876,
+          "grit": 0.951,
+          "wind": 0.3
+        },
+        "orders_base_gain": {
+          "o05": 0.174,
+          "o10": 0.278,
+          "o15": 0.539,
+          "o20": 1.432,
+          "o25": 0.245,
+          "o30": 0.58,
+          "o45": 0.655,
+          "o90": 0.36
+        },
+        "formant_eq": {
+          "eqBass_gain": 3.27,
+          "eqGrunt_gain": 3.31,
+          "eqChest_gain": 2.14,
+          "eqScoop_gain": -5.96,
+          "eqPresence_gain": 5.56,
+          "exhaustLP_max_hz": 4318.0
+        },
+        "shaper_drive": 3.8,
+        "turbo_mguk": {
+          "elec_level_scale": 0.788,
+          "mguk_freq_base_hz": 1580.0,
+          "turbo_freq_base_hz": 2010.0
+        },
+        "downshift_envelope": {
+          "blip_spacing_ms": 155.0,
+          "blip_dur_ms": 115.0,
+          "blip_pitch_bump": 0.0556
+        }
+      }
+    },
+    "2025": {
+      "is_baseline": false,
+      "deltas_vs_2022": {
+        "mix_multipliers": {
+          "grit": 1.061,
+          "exhaust": 0.963
+        },
+        "order_gain_multipliers": {
+          "o05": 1.56,
+          "o10": 1.849,
+          "o15": 1.284,
+          "o20": 1.02,
+          "o25": 1.032,
+          "o30": 1.0,
+          "o45": 1.053,
+          "o90": 1.504
+        },
+        "formant_eq_gain_deltas_db": {
+          "eqBass_135Hz": 2.13,
+          "eqGrunt_265Hz": -1.3,
+          "eqChest_410Hz": -1.04,
+          "eqScoop_1000Hz": 3.74,
+          "eqPresence_2700Hz": 0.51,
+          "exhaustLP_max_hz_delta": -260.0
+        },
+        "shaper_drive_delta": 0.34,
+        "turbo_mguk_deltas": {
+          "elec_level_scale": 0.765,
+          "mguk_freq_base_hz_delta": 388.0,
+          "turbo_freq_base_hz_delta": -233.0,
+          "mguk_band_db_vs_2022": -2.7,
+          "turbo_band_db_vs_2022": -5.18
+        },
+        "downshift_envelope_deltas": {
+          "blip_spacing_ms_delta": -10.0,
+          "blip_dur_ms_delta": 0.0,
+          "blip_pitch_bump_delta": 0.0007
+        }
+      },
+      "effective_params": {
+        "mix": {
+          "master": 0.65,
+          "exhaust": 0.886,
+          "grit": 0.828,
+          "wind": 0.3
+        },
+        "orders_base_gain": {
+          "o05": 0.281,
+          "o10": 0.296,
+          "o15": 0.796,
+          "o20": 0.969,
+          "o25": 0.268,
+          "o30": 0.58,
+          "o45": 0.358,
+          "o90": 0.241
+        },
+        "formant_eq": {
+          "eqBass_gain": 7.63,
+          "eqGrunt_gain": 3.7,
+          "eqChest_gain": 2.46,
+          "eqScoop_gain": -5.76,
+          "eqPresence_gain": 4.51,
+          "exhaustLP_max_hz": 3840.0
+        },
+        "shaper_drive": 3.44,
+        "turbo_mguk": {
+          "elec_level_scale": 0.765,
+          "mguk_freq_base_hz": 1538.0,
+          "turbo_freq_base_hz": 1867.0
+        },
+        "downshift_envelope": {
+          "blip_spacing_ms": 160.0,
+          "blip_dur_ms": 115.0,
+          "blip_pitch_bump": 0.0557
+        }
+      }
+    },
+    "2026": {
+      "is_baseline": false,
+      "deltas_vs_2022": {
+        "mix_multipliers": {
+          "grit": 1.098,
+          "exhaust": 0.965
+        },
+        "order_gain_multipliers": {
+          "o05": 0.963,
+          "o10": 1.459,
+          "o15": 0.993,
+          "o20": 1.164,
+          "o25": 1.216,
+          "o30": 1.0,
+          "o45": 1.163,
+          "o90": 1.573
+        },
+        "formant_eq_gain_deltas_db": {
+          "eqBass_135Hz": 0.41,
+          "eqGrunt_265Hz": -1.25,
+          "eqChest_410Hz": -1.0,
+          "eqScoop_1000Hz": 3.58,
+          "eqPresence_2700Hz": 0.53,
+          "exhaustLP_max_hz_delta": 9.0
+        },
+        "shaper_drive_delta": 0.35,
+        "turbo_mguk_deltas": {
+          "elec_level_scale": 1.021,
+          "mguk_freq_base_hz_delta": 6.0,
+          "turbo_freq_base_hz_delta": -142.0,
+          "mguk_band_db_vs_2022": -0.18,
+          "turbo_band_db_vs_2022": -3.15
+        },
+        "downshift_envelope_deltas": {
+          "blip_spacing_ms_delta": 0.0,
+          "blip_dur_ms_delta": 0.0,
+          "blip_pitch_bump_delta": 0.0002
+        }
+      },
+      "effective_params": {
+        "mix": {
+          "master": 0.65,
+          "exhaust": 0.888,
+          "grit": 0.857,
+          "wind": 0.3
+        },
+        "orders_base_gain": {
+          "o05": 0.173,
+          "o10": 0.233,
+          "o15": 0.615,
+          "o20": 1.106,
+          "o25": 0.316,
+          "o30": 0.58,
+          "o45": 0.395,
+          "o90": 0.252
+        },
+        "formant_eq": {
+          "eqBass_gain": 5.91,
+          "eqGrunt_gain": 3.75,
+          "eqChest_gain": 2.5,
+          "eqScoop_gain": -5.92,
+          "eqPresence_gain": 4.53,
+          "exhaustLP_max_hz": 4109.0
+        },
+        "shaper_drive": 3.45,
+        "turbo_mguk": {
+          "elec_level_scale": 1.021,
+          "mguk_freq_base_hz": 1156.0,
+          "turbo_freq_base_hz": 1958.0
+        },
+        "downshift_envelope": {
+          "blip_spacing_ms": 170.0,
+          "blip_dur_ms": 115.0,
+          "blip_pitch_bump": 0.0552
+        }
+      }
+    }
+  }
+}

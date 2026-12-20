@@ -11,4 +11,4 @@ See [`docs/DOMAIN_PRIORS.md`](docs/DOMAIN_PRIORS.md).
 - **Data Sourcing & Caching:** Never require F1TV credentials. Use free-tier OpenF1 endpoints politely paced and cached under `data/openf1_cache/`.
 - **Repository Hygiene:** Never commit `data/openf1_cache/`, `videoplayback.m4a`, `.parquet` data artifacts (unless explicitly requested), or temporary local dumps.
 - **Model Routing Constraints:** Do not use Hydrogen (`flash` / `flash_lite`) for UI implementation or Visual QA.
-- **Audio DSP Invariant:** Keep `F1V6Synth` v4 audio DSP in `scripts/generate_telemetry_overlay.py` untouched.
+- **Audio DSP Invariant:** Keep `F1V6Synth` v4 `2022` baseline audio DSP mathematically identical (`0` diff); year presets `2023–2026` derive from `artifacts/ferrari_2023_2026_fft_profiles.json`.

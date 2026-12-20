@@ -2067,7 +2067,7 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
           <div class="group">
             <button type="button" class="btn primary" id="play-btn">▶ Play</button>
             <button type="button" class="btn" id="reset-btn">↺ Reset</button>
-            <button type="button" class="btn sound-on" id="audio-toggle">🔊 Sound: ON</button>
+            <button type="button" class="btn sound-on" id="audio-toggle" title="Ferrari {meta.get('year', 2022)} Hybrid Audio Profile (Click or press M to mute/unmute)">🔊 Sound: ON</button>
           </div>
           <div class="scrubber-wrap">
             <input type="range" id="scrubber" class="scrubber" min="0" max="{meta['lapDurationSec']}" step="0.05" value="0" aria-label="Lap timeline scrubber" />
@@ -2108,23 +2108,247 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
     const mix = {{ master: 0.65, exhaust: 0.92, grit: 0.78, wind: 0.30 }};
 
     // =========================================================================
-    // WEB AUDIO API: FFT-CALIBRATED FERRARI 066/7 V6 TURBO-HYBRID SYNTH (v4)
+    // WEB AUDIO API: PER-YEAR FERRARI V6 TURBO-HYBRID SYNTH (2022–2026)
+    // Parameterized from artifacts/ferrari_2023_2026_fft_profiles.json.
+    // INVARIANT: 2022 evaluates to exact F1V6Synth v4 mathematical values.
     // Adds 4 physical imperfections on top of the measured FFT order & formant curve:
     //   1. Cycle-to-cycle combustion micro-jitter (low-passed random FM breaks "crystal oscillator" sheen)
     //   2. MGU-K harvest / exhaust flutter AM (chewy 0.5x sub-crank & ragged overrun modulation)
     //   3. Physical tailpipe & carbon-tub comb resonance (2.4ms feedback delay standing wave)
     //   4. Intermittent off-throttle cylinder-cut crackle & wastegate micro-pops
     // =========================================================================
+    const FERRARI_ERA_PRESETS = Object.freeze({{
+      2022: Object.freeze({{
+        year: 2022,
+        isBaseline: true,
+        eraLabel: "Ferrari 2022 Hybrid Audio Profile",
+        character: "066/7 v4 Baseline",
+        mix: Object.freeze({{ master: 0.65, exhaust: 0.92, grit: 0.78, wind: 0.30 }}),
+        orderMult: Object.freeze({{ o05: 1.0, o10: 1.0, o15: 1.0, o20: 1.0, o25: 1.0, o30: 1.0, o45: 1.0, o90: 1.0 }}),
+        eq: Object.freeze({{ bass: 5.5, grunt: 5.0, chest: 3.5, scoop: -9.5, presence: 4.0 }}),
+        exhaustLpInitHz: 3800.0,
+        exhaustLpMaxHz: 4100.0,
+        airShelf7500GainDb: 0.0,
+        shaperDrive: 3.1,
+        shaperAsymmetry: 0.13,
+        elecLevelScale: 1.0,
+        turboFreqBaseHz: 2100.0,
+        turboFreqSpanHz: 1900.0,
+        mgukFreqBaseHz: 1150.0,
+        mgukFreqSpanHz: 1650.0,
+        mgukBrkOffsetHz: 320.0,
+        turboFilterQ: 4.2,
+        mgukResonanceGain: 0.0,
+        mgukResFreqsHz: Object.freeze([2282.5, 3822.1]),
+        brakingSubHarmonicDb: 0.0,
+        blipSpacingMs: 170.0,
+        blipDurMs: 115.0,
+        blipAttackFrac: 0.22,
+        blipPunchGain: 1.0,
+        blipPitchBump: 0.055,
+        upshiftPopMs: 16.0,
+        rpmMaxClamp: 12900.0,
+        physRpmMax: 12650.0,
+      }}),
+      2023: Object.freeze({{
+        year: 2023,
+        isBaseline: false,
+        eraLabel: "Ferrari 2023 Hybrid Audio Profile",
+        character: "Warm / Dark Mid-Bark",
+        mix: Object.freeze({{ master: 0.65, exhaust: 0.886, grit: 0.736, wind: 0.30 }}),
+        orderMult: Object.freeze({{ o05: 1.155, o10: 1.954, o15: 0.822, o20: 0.651, o25: 0.715, o30: 1.0, o45: 1.24, o90: 1.749 }}),
+        eq: Object.freeze({{ bass: 6.2, grunt: 3.71, chest: 2.46, scoop: -4.56, presence: 3.73 }}),
+        exhaustLpInitHz: 3265.0,
+        exhaustLpMaxHz: 3565.0,
+        airShelf7500GainDb: 0.0,
+        shaperDrive: 3.21,
+        shaperAsymmetry: 0.13,
+        elecLevelScale: 0.729,
+        turboFreqBaseHz: 1751.0,
+        turboFreqSpanHz: 1900.0,
+        mgukFreqBaseHz: 1105.0,
+        mgukFreqSpanHz: 1650.0,
+        mgukBrkOffsetHz: 320.0,
+        turboFilterQ: 4.2,
+        mgukResonanceGain: 0.0,
+        mgukResFreqsHz: Object.freeze([2282.5, 3822.1]),
+        brakingSubHarmonicDb: 0.0,
+        blipSpacingMs: 160.0,
+        blipDurMs: 115.0,
+        blipAttackFrac: 0.22,
+        blipPunchGain: 1.0,
+        blipPitchBump: 0.0552,
+        upshiftPopMs: 16.0,
+        rpmMaxClamp: 12900.0,
+        physRpmMax: 12650.0,
+      }}),
+      2024: Object.freeze({{
+        year: 2024,
+        isBaseline: false,
+        eraLabel: "Ferrari 2024 Hybrid Audio Profile",
+        character: "Bright Exhaust Harmonics / Fast Shifts",
+        mix: Object.freeze({{ master: 0.65, exhaust: 0.876, grit: 0.951, wind: 0.30 }}),
+        orderMult: Object.freeze({{ o05: 0.965, o10: 1.736, o15: 0.869, o20: 1.507, o25: 0.941, o30: 1.0, o45: 1.928, o90: 2.25 }}),
+        eq: Object.freeze({{ bass: 3.27, grunt: 3.31, chest: 2.14, scoop: -5.96, presence: 5.56 }}),
+        exhaustLpInitHz: 4018.0,
+        exhaustLpMaxHz: 4318.0,
+        airShelf7500GainDb: 0.0,
+        shaperDrive: 3.8,
+        shaperAsymmetry: 0.13,
+        elecLevelScale: 0.788,
+        turboFreqBaseHz: 2010.0,
+        turboFreqSpanHz: 1900.0,
+        mgukFreqBaseHz: 1580.0,
+        mgukFreqSpanHz: 1650.0,
+        mgukBrkOffsetHz: 320.0,
+        turboFilterQ: 4.2,
+        mgukResonanceGain: 0.0,
+        mgukResFreqsHz: Object.freeze([2282.5, 3822.1]),
+        brakingSubHarmonicDb: 0.0,
+        blipSpacingMs: 155.0,
+        blipDurMs: 115.0,
+        blipAttackFrac: 0.19,
+        blipPunchGain: 1.08,
+        blipPitchBump: 0.0556,
+        upshiftPopMs: 16.0,
+        rpmMaxClamp: 12900.0,
+        physRpmMax: 12650.0,
+      }}),
+      2025: Object.freeze({{
+        year: 2025,
+        isBaseline: false,
+        eraLabel: "Ferrari 2025 Hybrid Audio Profile",
+        character: "Heavy Sub-Bass Grunt / Punchy Blips",
+        mix: Object.freeze({{ master: 0.65, exhaust: 0.886, grit: 0.828, wind: 0.30 }}),
+        orderMult: Object.freeze({{ o05: 1.56, o10: 1.849, o15: 1.284, o20: 1.02, o25: 1.032, o30: 1.0, o45: 1.053, o90: 1.504 }}),
+        eq: Object.freeze({{ bass: 7.63, grunt: 3.7, chest: 2.46, scoop: -5.76, presence: 4.51 }}),
+        exhaustLpInitHz: 3540.0,
+        exhaustLpMaxHz: 3840.0,
+        airShelf7500GainDb: 0.0,
+        shaperDrive: 3.44,
+        shaperAsymmetry: 0.13,
+        elecLevelScale: 0.765,
+        turboFreqBaseHz: 1867.0,
+        turboFreqSpanHz: 1900.0,
+        mgukFreqBaseHz: 1538.0,
+        mgukFreqSpanHz: 1650.0,
+        mgukBrkOffsetHz: 320.0,
+        turboFilterQ: 4.2,
+        mgukResonanceGain: 0.0,
+        mgukResFreqsHz: Object.freeze([2282.5, 3822.1]),
+        brakingSubHarmonicDb: 0.0,
+        blipSpacingMs: 160.0,
+        blipDurMs: 115.0,
+        blipAttackFrac: 0.17,
+        blipPunchGain: 1.18,
+        blipPitchBump: 0.0557,
+        upshiftPopMs: 16.0,
+        rpmMaxClamp: 12900.0,
+        physRpmMax: 12650.0,
+      }}),
+      2026: Object.freeze({{
+        year: 2026,
+        isBaseline: false,
+        eraLabel: "Ferrari 2026 Hybrid Audio Profile",
+        character: "50/50 350 kW MGU-K Hybrid (No MGU-H)",
+        mix: Object.freeze({{ master: 0.65, exhaust: 0.888, grit: 0.857, wind: 0.30 }}),
+        orderMult: Object.freeze({{ o05: 0.963, o10: 1.459, o15: 0.993, o20: 1.164, o25: 1.216, o30: 1.0, o45: 1.163, o90: 1.573 }}),
+        eq: Object.freeze({{ bass: 5.91, grunt: 3.75, chest: 2.5, scoop: -5.92, presence: 4.53 }}),
+        exhaustLpInitHz: 3809.0,
+        exhaustLpMaxHz: 4109.0,
+        airShelf7500GainDb: -3.15,
+        shaperDrive: 3.45,
+        shaperAsymmetry: 0.13,
+        elecLevelScale: 1.021,
+        turboFreqBaseHz: 1958.0,
+        turboFreqSpanHz: 1900.0,
+        mgukFreqBaseHz: 1156.0,
+        mgukFreqSpanHz: 1650.0,
+        mgukBrkOffsetHz: 320.0,
+        turboFilterQ: 4.2,
+        mgukResonanceGain: 0.016,
+        mgukResFreqsHz: Object.freeze([2282.5, 3822.1]),
+        brakingSubHarmonicDb: 3.84,
+        blipSpacingMs: 170.0,
+        blipDurMs: 115.0,
+        blipAttackFrac: 0.22,
+        blipPunchGain: 1.0,
+        blipPitchBump: 0.0552,
+        upshiftPopMs: 16.0,
+        rpmMaxClamp: 13600.0,
+        physRpmMax: 13200.0,
+      }}),
+    }});
+
     class F1V6Synth {{
       constructor() {{
         this.ctx = null;
         this.running = false;
         this.blipQueue = [];
         this.upshiftPopUntil = 0;
+        this.presets = FERRARI_ERA_PRESETS;
+        this.activeEraYear = 2022;
+        this.activePreset = FERRARI_ERA_PRESETS[2022];
+        this._shaperCurves = new Map();
+      }}
+
+      static resolveEraYear(year) {{
+        const y = Math.round(Number(year));
+        if (!Number.isFinite(y)) return 2022;
+        if (FERRARI_ERA_PRESETS[y]) return y;
+        if (y < 2022) return 2022;
+        if (y > 2026) return 2026;
+        return 2022;
+      }}
+
+      _getShaperCurve(preset) {{
+        const key = preset.year;
+        if (this._shaperCurves.has(key)) return this._shaperCurves.get(key);
+        const curve = new Float32Array(2048);
+        const d = preset.shaperDrive;
+        const a = preset.shaperAsymmetry;
+        for (let i = 0; i < 2048; i++) {{
+          const x = (i * 2) / 2048 - 1;
+          curve[i] = Math.tanh(d * (x + a)) - Math.tanh(d * a);
+        }}
+        this._shaperCurves.set(key, curve);
+        return curve;
+      }}
+
+      getEraLabel() {{
+        return this.activePreset.eraLabel;
+      }}
+
+      setEraYear(year) {{
+        const resolved = F1V6Synth.resolveEraYear(year);
+        const p = FERRARI_ERA_PRESETS[resolved];
+        this.activeEraYear = resolved;
+        this.activePreset = p;
+        if (!this.ctx || !this.running) return this.activeEraYear;
+
+        const now = this.ctx.currentTime;
+        const tau = 0.025;
+        this.shaper.curve = this._getShaperCurve(p);
+        this.eqBass.gain.setTargetAtTime(p.eq.bass, now, tau);
+        this.eqGrunt.gain.setTargetAtTime(p.eq.grunt, now, tau);
+        this.eqChest.gain.setTargetAtTime(p.eq.chest, now, tau);
+        this.eqScoop.gain.setTargetAtTime(p.eq.scoop, now, tau);
+        this.eqPresence.gain.setTargetAtTime(p.eq.presence, now, tau);
+        this.exhaustLP.frequency.setTargetAtTime(p.exhaustLpInitHz, now, tau);
+        this.airShelf.gain.setTargetAtTime(p.airShelf7500GainDb, now, tau);
+        this.turboFilter.Q.setTargetAtTime(p.turboFilterQ, now, tau);
+        this.o05.g.gain.setTargetAtTime(0.18 * p.orderMult.o05, now, tau);
+        this.o10.g.gain.setTargetAtTime(0.16 * p.orderMult.o10, now, tau);
+        this.o25.g.gain.setTargetAtTime(0.26 * p.orderMult.o25, now, tau);
+        if (p.mgukResonanceGain <= 0) {{
+          this.mgukResGain.gain.setTargetAtTime(0.0, now, 0.015);
+        }}
+        return this.activeEraYear;
       }}
 
       init() {{
         if (this.ctx) return;
+        const p = this.activePreset;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         const ctx = new AudioCtx();
         this.ctx = ctx;
@@ -2144,48 +2368,49 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
 
         // Asymmetric manifold saturation (stronger nonlinear bite for raw metallic grain)
         this.shaper = ctx.createWaveShaper();
-        const curve = new Float32Array(2048);
-        for (let i = 0; i < 2048; i++) {{
-          const x = (i * 2) / 2048 - 1;
-          curve[i] = Math.tanh(3.1 * (x + 0.13)) - Math.tanh(3.1 * 0.13);
-        }}
-        this.shaper.curve = curve;
+        this.shaper.curve = this._getShaperCurve(p);
         this.shaper.oversample = "2x";
 
-        // Measured Ferrari 066/7 Formant EQ Curve from videoplayback.m4a FFT
+        // Per-year Ferrari Formant EQ Curve (2022 = exact 066/7 v4 baseline)
         this.eqBass = ctx.createBiquadFilter();
         this.eqBass.type = "lowshelf";
         this.eqBass.frequency.value = 135;
-        this.eqBass.gain.value = 5.5;
+        this.eqBass.gain.value = p.eq.bass;
 
         this.eqGrunt = ctx.createBiquadFilter();
         this.eqGrunt.type = "peaking";
         this.eqGrunt.frequency.value = 265;
         this.eqGrunt.Q.value = 1.1;
-        this.eqGrunt.gain.value = 5.0;
+        this.eqGrunt.gain.value = p.eq.grunt;
 
         this.eqChest = ctx.createBiquadFilter();
         this.eqChest.type = "peaking";
         this.eqChest.frequency.value = 410;
         this.eqChest.Q.value = 1.4;
-        this.eqChest.gain.value = 3.5;
+        this.eqChest.gain.value = p.eq.chest;
 
         this.eqScoop = ctx.createBiquadFilter();
         this.eqScoop.type = "peaking";
         this.eqScoop.frequency.value = 1000;
         this.eqScoop.Q.value = 0.9;
-        this.eqScoop.gain.value = -9.5;
+        this.eqScoop.gain.value = p.eq.scoop;
 
         this.eqPresence = ctx.createBiquadFilter();
         this.eqPresence.type = "peaking";
         this.eqPresence.frequency.value = 2700;
         this.eqPresence.Q.value = 1.2;
-        this.eqPresence.gain.value = 4.0;
+        this.eqPresence.gain.value = p.eq.presence;
 
         this.exhaustLP = ctx.createBiquadFilter();
         this.exhaustLP.type = "lowpass";
-        this.exhaustLP.frequency.value = 3800;
+        this.exhaustLP.frequency.value = p.exhaustLpInitHz;
         this.exhaustLP.Q.value = 0.85;
+
+        // Ultra-high >7.5 kHz turbo-hiss air shelf (0.0 dB transparent unity on 2022–2025; -3.15 dB on 2026 no-MGU-H)
+        this.airShelf = ctx.createBiquadFilter();
+        this.airShelf.type = "highshelf";
+        this.airShelf.frequency.value = 7500;
+        this.airShelf.gain.value = p.airShelf7500GainDb;
 
         this.exhaustGain = ctx.createGain();
         this.exhaustGain.gain.value = 0.5;
@@ -2218,14 +2443,14 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
           return {{ osc, g }};
         }};
 
-        this.o05 = makeOrder("sine",     0.18,  0);
-        this.o10 = makeOrder("triangle", 0.16, -3);
-        this.o15 = makeOrder("triangle", 0.62,  6);
-        this.o20 = makeOrder("triangle", 0.95, -5);
-        this.o25 = makeOrder("sine",     0.26,  4);
-        this.o30 = makeOrder("sawtooth", 0.58,  2);
-        this.o45 = makeOrder("triangle", 0.34, -7);
-        this.o90 = makeOrder("sine",     0.16,  8);
+        this.o05 = makeOrder("sine",     0.18 * p.orderMult.o05,  0);
+        this.o10 = makeOrder("triangle", 0.16 * p.orderMult.o10, -3);
+        this.o15 = makeOrder("triangle", 0.62 * p.orderMult.o15,  6);
+        this.o20 = makeOrder("triangle", 0.95 * p.orderMult.o20, -5);
+        this.o25 = makeOrder("sine",     0.26 * p.orderMult.o25,  4);
+        this.o30 = makeOrder("sawtooth", 0.58 * p.orderMult.o30,  2);
+        this.o45 = makeOrder("triangle", 0.34 * p.orderMult.o45, -7);
+        this.o90 = makeOrder("sine",     0.16 * p.orderMult.o90,  8);
 
         // Cross-order FM texture
         this.fm20 = ctx.createGain();
@@ -2329,12 +2554,13 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
           .connect(this.eqChest)
           .connect(this.eqScoop)
           .connect(this.eqPresence)
-          .connect(this.exhaustLP);
+          .connect(this.exhaustLP)
+          .connect(this.airShelf);
 
         // Dry path
-        this.exhaustLP.connect(this.exhaustGain).connect(this.masterGain);
+        this.airShelf.connect(this.exhaustGain).connect(this.masterGain);
         // Resonant exhaust-pipe / carbon-tub comb path
-        this.exhaustLP.connect(this.pipeDelay);
+        this.airShelf.connect(this.pipeDelay);
         this.pipeDelay.connect(this.pipeDamp);
         this.pipeDamp.connect(this.pipeFb).connect(this.pipeDelay);
         this.pipeDamp.connect(this.pipeWet).connect(this.exhaustGain);
@@ -2347,12 +2573,29 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
         this.turboFilter = ctx.createBiquadFilter();
         this.turboFilter.type = "bandpass";
         this.turboFilter.frequency.value = 2600;
-        this.turboFilter.Q.value = 4.2;
+        this.turboFilter.Q.value = p.turboFilterQ;
         this.turboGain = ctx.createGain();
         this.turboGain.gain.value = 0.0;
         this.oscTurbo.connect(this.turboFilter);
         this.oscMguk.connect(this.turboFilter);
         this.turboFilter.connect(this.turboGain).connect(this.masterGain);
+
+        // 2026 350 kW MGU-K narrowband tonal resonators (2.28 kHz & 3.82 kHz; strictly 0.0 gain for 2022–2025)
+        this.oscMgukRes1 = ctx.createOscillator();
+        this.oscMgukRes1.type = "sine";
+        this.oscMgukRes1.frequency.value = p.mgukResFreqsHz[0];
+        this.oscMgukRes2 = ctx.createOscillator();
+        this.oscMgukRes2.type = "sine";
+        this.oscMgukRes2.frequency.value = p.mgukResFreqsHz[1];
+        this.mgukResMix1 = ctx.createGain();
+        this.mgukResMix1.gain.value = 0.55;
+        this.mgukResMix2 = ctx.createGain();
+        this.mgukResMix2.gain.value = 0.45;
+        this.mgukResGain = ctx.createGain();
+        this.mgukResGain.gain.value = 0.0;
+        this.oscMgukRes1.connect(this.mgukResMix1).connect(this.mgukResGain);
+        this.oscMgukRes2.connect(this.mgukResMix2).connect(this.mgukResGain);
+        this.mgukResGain.connect(this.masterGain);
 
         // Cockpit aero wind rush ∝ v²
         this.windSrc = ctx.createBufferSource();
@@ -2371,6 +2614,8 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
         this.flutterOsc.start(now);
         this.oscTurbo.start(now);
         this.oscMguk.start(now);
+        this.oscMgukRes1.start(now);
+        this.oscMgukRes2.start(now);
         this.jitterSrc.start(now);
         this.crackleSrc.start(now);
         this.chassisSrc.start(now);
@@ -2381,48 +2626,57 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
 
       triggerUpshift() {{
         if (!this.ctx) return;
+        const p = this.activePreset;
+        const popSec = p.upshiftPopMs / 1000.0;
         const now = this.ctx.currentTime;
-        this.upshiftPopUntil = now + 0.016;
+        this.upshiftPopUntil = now + popSec;
         this.exhaustGain.gain.cancelScheduledValues(now);
-        this.exhaustGain.gain.setValueAtTime(mix.exhaust * 0.42, now);
-        this.exhaustGain.gain.linearRampToValueAtTime(mix.exhaust * 0.80, now + 0.016);
+        this.exhaustGain.gain.setValueAtTime(p.mix.exhaust * 0.42, now);
+        this.exhaustGain.gain.linearRampToValueAtTime(p.mix.exhaust * 0.80, now + popSec);
       }}
 
       triggerDownshifts(count) {{
         if (!this.ctx) return;
+        const p = this.activePreset;
+        const spacingSec = p.blipSpacingMs / 1000.0;
+        const durSec = p.blipDurMs / 1000.0;
         const now = this.ctx.currentTime;
         const n = Math.max(1, Math.min(2, count));
         for (let k = 0; k < n; k++) {{
-          this.blipQueue.push({{ start: now + k * 0.17, dur: 0.115 }});
+          this.blipQueue.push({{ start: now + k * spacingSec, dur: durSec }});
         }}
       }}
 
       update(sample, isActive, rate, isGearStep) {{
         if (!this.ctx || !this.running) return;
+        const p = this.activePreset;
+        const pm = p.mix;
         const now = this.ctx.currentTime;
         if (this.ctx.state === "suspended" && isActive) {{
           this.ctx.resume().catch(() => {{}});
         }}
 
-        const targetMaster = isActive && audioEnabled ? mix.master * 0.62 : 0.0001;
+        const targetMaster = isActive && audioEnabled ? pm.master * 0.62 : 0.0001;
         this.masterGain.gain.setTargetAtTime(targetMaster, now, 0.02);
         if (!isActive || !audioEnabled) return;
 
+        const atk = p.blipAttackFrac;
         this.blipQueue = this.blipQueue.filter((b) => now < b.start + b.dur);
         let blipEnv = 0.0;
         for (const b of this.blipQueue) {{
           if (now >= b.start && now <= b.start + b.dur) {{
             const u = (now - b.start) / b.dur;
-            const env = u < 0.22
-              ? Math.sin((u / 0.22) * (Math.PI / 2))
-              : Math.cos(((u - 0.22) / 0.78) * (Math.PI / 2));
+            const env = u < atk
+              ? Math.sin((u / atk) * (Math.PI / 2))
+              : Math.cos(((u - atk) / (1.0 - atk)) * (Math.PI / 2));
             blipEnv = Math.max(blipEnv, env * env);
           }}
         }}
+        const blipTransient = blipEnv * p.blipPunchGain;
 
-        const rpm = Math.max(4800, Math.min(12900, sample.rpm || 7500));
+        const rpm = Math.max(4800, Math.min(p.rpmMaxClamp, sample.rpm || 7500));
         const pitchScale = rate < 0.99 ? 0.72 + 0.28 * rate : 1.0;
-        const blipPitch = 1.0 + 0.055 * blipEnv;
+        const blipPitch = 1.0 + p.blipPitchBump * blipEnv;
         const fc = (rpm / 60.0) * pitchScale * blipPitch;
 
         const tau = isGearStep ? (sample.brk ? 0.014 : 0.005) : 0.012;
@@ -2438,17 +2692,29 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
         const thr = Math.max(0, Math.min(1, sample.thr / 100.0));
         const effThr = Math.max(thr, 0.55 * blipEnv);
         const overrunBlend = Math.max(0, Math.min(1, (0.20 - effThr) / 0.20));
-        const gAmt = mix.grit;
+        const gAmt = pm.grit;
 
         // Smooth morph between measured Full-Throttle & Braking-Overrun FFT order ratios
-        const g15 = 0.62 + 0.16 * overrunBlend;
-        const g20 = 0.95 + 0.33 * overrunBlend;
-        const g30 = (0.42 + 0.26 * effThr) * (1 - 0.58 * overrunBlend) + 0.14 * blipEnv;
-        const g45 = (0.18 + 0.22 * effThr) * (1 - 0.55 * overrunBlend) + 0.10 * blipEnv;
-        const g90 = (0.08 + 0.12 * effThr) * (1 - 0.60 * overrunBlend);
+        const om = p.orderMult;
+        const brkHarvest = sample.brk ? 1.0 : overrunBlend * 0.7;
+        const subBoost = p.brakingSubHarmonicDb > 0
+          ? 1.0 + (Math.pow(10, p.brakingSubHarmonicDb / 20) - 1.0) * brkHarvest
+          : 1.0;
 
+        const g05 = 0.18 * om.o05 * subBoost;
+        const g10 = 0.16 * om.o10;
+        const g15 = (0.62 + 0.16 * overrunBlend) * om.o15 * subBoost;
+        const g20 = (0.95 + 0.33 * overrunBlend) * om.o20;
+        const g25 = 0.26 * om.o25;
+        const g30 = ((0.42 + 0.26 * effThr) * (1 - 0.58 * overrunBlend) + 0.14 * blipTransient) * om.o30;
+        const g45 = ((0.18 + 0.22 * effThr) * (1 - 0.55 * overrunBlend) + 0.10 * blipTransient) * om.o45;
+        const g90 = ((0.08 + 0.12 * effThr) * (1 - 0.60 * overrunBlend)) * om.o90;
+
+        this.o05.g.gain.setTargetAtTime(g05, now, 0.018);
+        this.o10.g.gain.setTargetAtTime(g10, now, 0.018);
         this.o15.g.gain.setTargetAtTime(g15, now, 0.018);
         this.o20.g.gain.setTargetAtTime(g20, now, 0.018);
+        this.o25.g.gain.setTargetAtTime(g25, now, 0.018);
         this.o30.g.gain.setTargetAtTime(g30, now, 0.016);
         this.o45.g.gain.setTargetAtTime(g45, now, 0.016);
         this.o90.g.gain.setTargetAtTime(g90, now, 0.020);
@@ -2467,39 +2733,51 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
 
         // 3) Exhaust crackle / cylinder-cut pops peak on off-throttle overrun, braking & rev-match blips!
         this.crackleBP.frequency.setTargetAtTime(750 + fc * 3.5, now, 0.02);
-        const crackleLvl = gAmt * (0.09 + 0.28 * overrunBlend + 0.22 * blipEnv + 0.07 * (sample.brk ? 1 : 0));
+        const crackleLvl = gAmt * (0.09 + 0.28 * overrunBlend + 0.22 * blipTransient + 0.07 * (sample.brk ? 1 : 0));
         this.crackleGain.gain.setTargetAtTime(crackleLvl, now, 0.016);
 
         // 4) Metallic tailpipe/carbon-tub comb resonance
         this.pipeWet.gain.setTargetAtTime(gAmt * 0.28, now, 0.03);
         this.pipeFb.gain.setTargetAtTime(0.14 + gAmt * 0.18, now, 0.03);
 
-        const lpFreq = 1700 + Math.pow(effThr, 0.7) * 2400 + 600 * blipEnv;
+        const lpBase = p.exhaustLpMaxHz - 2400;
+        const lpFreq = lpBase + Math.pow(effThr, 0.7) * 2400 + 600 * blipTransient;
         this.exhaustLP.frequency.setTargetAtTime(lpFreq, now, 0.018);
 
         this.combBP.frequency.setTargetAtTime(340 + fc * 2.4, now, 0.02);
-        this.combGain.gain.setTargetAtTime((0.22 + 0.16 * effThr + 0.14 * blipEnv + 0.10 * overrunBlend) * (0.5 + 0.65 * gAmt), now, 0.018);
+        this.combGain.gain.setTargetAtTime((0.22 + 0.16 * effThr + 0.14 * blipTransient + 0.10 * overrunBlend) * (0.5 + 0.65 * gAmt), now, 0.018);
 
         if (now >= this.upshiftPopUntil) {{
-          const loadGain = 0.52 + 0.34 * Math.pow(effThr, 0.7) + 0.16 * blipEnv;
-          this.exhaustGain.gain.setTargetAtTime(mix.exhaust * loadGain * 0.78, now, 0.016);
+          const loadGain = 0.52 + 0.34 * Math.pow(effThr, 0.7) + 0.16 * blipTransient;
+          this.exhaustGain.gain.setTargetAtTime(pm.exhaust * loadGain * 0.78, now, 0.016);
         }}
 
         const vNorm = Math.max(0, Math.min(1.1, sample.spd / 320.0));
-        this.chassisGain.gain.setTargetAtTime(mix.exhaust * (0.26 + 0.34 * vNorm + 0.14 * thr), now, 0.03);
+        this.chassisGain.gain.setTargetAtTime(pm.exhaust * (0.26 + 0.34 * vNorm + 0.14 * thr), now, 0.03);
 
         // Subtle MGU-H turbo + MGU-K harvest/deploy electrical whine (shifts character under braking harvest!)
-        const turboFreq = (2100 + (rpm / 12500) * 1900) * pitchScale;
-        const mgukFreq = (1150 + (rpm / 12500) * 1650 + (sample.brk ? 320 : 0)) * pitchScale;
+        const turboFreq = (p.turboFreqBaseHz + (rpm / 12500) * p.turboFreqSpanHz) * pitchScale;
+        const mgukFreq = (p.mgukFreqBaseHz + (rpm / 12500) * p.mgukFreqSpanHz + (sample.brk ? p.mgukBrkOffsetHz : 0)) * pitchScale;
         this.oscTurbo.frequency.setTargetAtTime(turboFreq, now, 0.03);
         this.oscMguk.frequency.setTargetAtTime(mgukFreq, now, 0.025);
         this.turboFilter.frequency.setTargetAtTime(sample.brk ? mgukFreq : turboFreq, now, 0.03);
-        const elecLvl = mix.wind * 0.45 * (0.04 + 0.09 * thr + 0.08 * overrunBlend);
+        const elecLvl = pm.wind * 0.45 * p.elecLevelScale * (0.04 + 0.09 * thr + 0.08 * overrunBlend);
         this.turboGain.gain.setTargetAtTime(elecLvl, now, 0.03);
+
+        // 2026 narrowband tonal MGU-K emphasis around 2.28 kHz & 3.82 kHz (strictly 0.0 for 2022–2025)
+        if (p.mgukResonanceGain > 0) {{
+          const resScale = (0.84 + 0.16 * (rpm / 12000)) * pitchScale;
+          this.oscMgukRes1.frequency.setTargetAtTime(p.mgukResFreqsHz[0] * resScale, now, 0.025);
+          this.oscMgukRes2.frequency.setTargetAtTime(p.mgukResFreqsHz[1] * resScale, now, 0.025);
+          const resDrive = 0.25 + 0.75 * Math.max(thr, sample.brk ? 1.0 : overrunBlend);
+          this.mgukResGain.gain.setTargetAtTime(p.mgukResonanceGain * resDrive, now, 0.025);
+        }} else {{
+          this.mgukResGain.gain.setTargetAtTime(0.0, now, 0.025);
+        }}
 
         // Cockpit aero wind rush ∝ v²
         this.windBP.frequency.setTargetAtTime(550 + vNorm * 1350, now, 0.04);
-        this.windGain.gain.setTargetAtTime(mix.wind * (vNorm * vNorm) * 0.34, now, 0.04);
+        this.windGain.gain.setTargetAtTime(pm.wind * (vNorm * vNorm) * 0.34, now, 0.04);
       }}
     }}
 
@@ -2534,7 +2812,8 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
       let rpm;
       const ratio = GEAR_RATIOS[String(gear)];
       if (ratio && spd > 35) {{
-        const physRpm = Math.max(5000, Math.min(12650, spd * ratio));
+        const physRpmMax = (synth && synth.activePreset && synth.activePreset.physRpmMax) || 12650;
+        const physRpm = Math.max(5000, Math.min(physRpmMax, spd * ratio));
         if (a.gear === b.gear) {{
           // Blend smoothly with raw RPM within the same gear (keeps subtle wheelspin/slip nuance)
           const interpRpm = a.rpm + (b.rpm - a.rpm) * f;
@@ -3010,6 +3289,12 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
       GEAR_RATIOS = DATA.meta.gearRatios || {{ "1": 108, "2": 87.86, "3": 76.96, "4": 64.26, "5": 54.02, "6": 46.16, "7": 40.32, "8": 35.63 }};
 
       const m = DATA.meta;
+      synth.setEraYear(m.year);
+      if (audioBtn) {{
+        const profileTip = synth.getEraLabel();
+        audioBtn.title = `${{profileTip}} (Click or press M to mute/unmute)`;
+        audioBtn.setAttribute("aria-label", `${{audioEnabled ? "Mute" : "Unmute"}} audio — ${{profileTip}}`);
+      }}
       const teamCol = m.teamColor || "#e8002d";
       const tyreSty = TYRE_STYLE[String(m.compound || "SOFT").toUpperCase()] || TYRE_STYLE.SOFT;
 
@@ -4153,6 +4438,9 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
       audioEnabled = !audioEnabled;
       audioBtn.textContent = audioEnabled ? "🔊 Sound: ON" : "🔇 Sound: OFF";
       audioBtn.className = audioEnabled ? "btn sound-on" : "btn";
+      const profileTip = synth.getEraLabel();
+      audioBtn.title = `${{profileTip}} (Click or press M to mute/unmute)`;
+      audioBtn.setAttribute("aria-label", `${{audioEnabled ? "Mute" : "Unmute"}} audio — ${{profileTip}}`);
       if (!audioEnabled) stopAudio();
     }});
     scrubber.addEventListener("input", () => seekTo(parseFloat(scrubber.value) || 0));

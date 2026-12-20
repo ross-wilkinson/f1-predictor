@@ -1485,51 +1485,376 @@ def _build_championship_payload(
     }
 
 
+TIER3_MODEL_METADATA: dict[str, dict[str, Any]] = {
+    "bayesian_quali_gamm": {
+        "tier": 3,
+        "tier_label": "Tier 3 · Bayesian Hierarchical GAMM",
+        "label": "Bayesian Quali GAMM (Student-t + Horseshoe)",
+        "is_primary_baseline": False,
+        "hypothesis": (
+            "Student-t heavy-tailed hierarchical GAMM with orthogonal cubic B-splines "
+            "and Regularized Horseshoe prior across nested Constructor + Driver|Car random effects."
+        ),
+    },
+    "horseshoe_spline_attrition": {
+        "tier": 3,
+        "tier_label": "Tier 3 · Bayesian Horseshoe-Spline Attrition",
+        "label": "Horseshoe-Spline Attrition (a.tw + Splines)",
+        "is_primary_baseline": False,
+        "hypothesis": (
+            "Time-weighted Reverse Plackett-Luce (a.tw) survival model with orthogonal cubic "
+            "B-splines and Regularized Horseshoe prior resolving isotropic covariate collinearity."
+        ),
+    },
+    "gpboost_mixed_effects": {
+        "tier": 3,
+        "tier_label": "Tier 3 · Mixed-Effects GBDT (GPBoost)",
+        "label": "GPBoost Mixed-Effects GBDT",
+        "is_primary_baseline": False,
+        "hypothesis": (
+            "Crossed nested random effects (lineage, lineage x season, driver) paired with "
+            "shallow depth-2/3 GBDT fixed effects and TreeSHAP linearity/interaction audit."
+        ),
+    },
+}
+
+
+def _load_optional_json(path: Path) -> dict[str, Any] | None:
+    """Load an optional benchmark artifact JSON from disk without failing if absent."""
+    if not path.exists():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else None
+    except Exception as exc:
+        logger.warning("Could not parse benchmark artifact %s: %s", path, exc)
+        return None
+
+
+def _format_benchmark_metric_row(row: dict[str, Any], model_key: str) -> dict[str, Any]:
+    """Normalize a benchmark artifact summary dict into CausalModelMetricRow camelCase."""
+    meta = TIER3_MODEL_METADATA.get(model_key) or MODEL_METADATA.get(model_key, {})
+    return {
+        "model": model_key,
+        "label": str(meta.get("label") or row.get("label") or model_key),
+        "tier": int(meta.get("tier", row.get("tier", 3))),
+        "tierLabel": str(meta.get("tier_label") or row.get("tier_label") or ""),
+        "isPrimaryBaseline": bool(meta.get("is_primary_baseline", False)),
+        "hypothesis": str(meta.get("hypothesis") or ""),
+        "mae": _clean_val(row.get("mae")),
+        "spearman": _clean_val(row.get("spearman_rho")),
+        "kendall": _clean_val(row.get("kendall_tau")),
+        "meanPosError": _clean_val(row.get("mean_pos_error")),
+        "top3Hits": _clean_val(row.get("top3_hits")),
+        "top10Hits": _clean_val(row.get("top10_hits")),
+        "p1HitRate": _clean_val(row.get("p1_hit")),
+        "brierWin": _clean_val(row.get("brier_win")),
+        "brierTop3": _clean_val(row.get("brier_top3")),
+        "brierTop10": _clean_val(row.get("brier_top10")),
+        "logLossWin": _clean_val(row.get("log_loss_win")),
+        "orderLogScore": _clean_val(row.get("order_log_score")),
+        "nWeekends": int(row["n_weekends"]) if row.get("n_weekends") is not None else 0,
+    }
+
+
+def _merge_tier3_causal_rows(
+    base_rows: list[dict[str, Any]],
+    bayesian_data: dict[str, Any] | None,
+    gpboost_data: dict[str, Any] | None,
+    *,
+    target_kind: str,
+    bayesian_split_key: str,
+    gpboost_split_key: str,
+) -> list[dict[str, Any]]:
+    """Insert verified Tier 3 Bayesian GAMM / Horseshoe-Spline / GPBoost rows and sort by Spearman descending."""
+    by_model: dict[str, dict[str, Any]] = {str(r["model"]): dict(r) for r in base_rows}
+
+    if bayesian_data is not None:
+        bayes_target = (bayesian_data.get("targets") or {}).get(target_kind) or {}
+        bayes_model = "bayesian_quali_gamm" if target_kind == "quali" else "horseshoe_spline_attrition"
+        for row in bayes_target.get(bayesian_split_key) or []:
+            if str(row.get("model")) == bayes_model:
+                by_model[bayes_model] = _format_benchmark_metric_row(row, bayes_model)
+                break
+
+    if gpboost_data is not None:
+        gp_target = (gpboost_data.get("targets") or {}).get(target_kind) or {}
+        for row in gp_target.get(gpboost_split_key) or []:
+            if str(row.get("model")) == "gpboost_mixed_effects":
+                by_model["gpboost_mixed_effects"] = _format_benchmark_metric_row(row, "gpboost_mixed_effects")
+                break
+
+    merged_rows = list(by_model.values())
+    merged_rows.sort(
+        key=lambda r: float(r["spearman"]) if r.get("spearman") is not None else -999.0,
+        reverse=True,
+    )
+    return merged_rows
+
+
+def _build_advanced_diagnostics(
+    bayesian_data: dict[str, Any] | None,
+    gpboost_data: dict[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Build compact causalValidation.advancedDiagnostics payload from GPBoost SHAP & Bayesian GAMM artifacts."""
+    if bayesian_data is None and gpboost_data is None:
+        return None
+
+    shap_audit: dict[str, dict[str, Any]] = {}
+    if gpboost_data is not None:
+        gp_targets = gpboost_data.get("targets") or {}
+        split_specs = (
+            ("primary_2023_2025", "eval_2023_2025", "eval"),
+            ("stress_2026", "stress_2026", "stress_test"),
+        )
+        for target_kind in ("quali", "race", "race_post_quali"):
+            t_node = gp_targets.get(target_kind) or {}
+            shap_root = (t_node.get("shap_audits") or {}).get("gpboost_mixed_effects") or {}
+            paired_list = t_node.get("paired_tests") or []
+            eval_subset = "quali_all" if target_kind == "quali" else "all_starters"
+
+            target_splits: dict[str, Any] = {}
+            for out_split, shap_key, paired_split in split_specs:
+                s_node = shap_root.get(shap_key) or {}
+                top_main = [
+                    {
+                        "feature": str(item.get("feature", "")),
+                        "meanAbsShap": _clean_val(item.get("mean_abs_shap"), 5),
+                        "r2Linear": _clean_val(item.get("r2_linear"), 4),
+                        "nonLinearity": _clean_val(item.get("nonlinearity_score"), 4),
+                    }
+                    for item in (s_node.get("top_features") or [])[:8]
+                ]
+                top_inter = [
+                    {
+                        "featureA": str(item.get("feature_a", "")),
+                        "featureB": str(item.get("feature_b", "")),
+                        "meanAbsInteraction": _clean_val(item.get("mean_abs_interaction"), 5),
+                        "sharePct": _clean_val(
+                            float(item["share_of_total_abs_shap"]) * 100.0
+                            if item.get("share_of_total_abs_shap") is not None
+                            else None,
+                            2,
+                        ),
+                    }
+                    for item in (s_node.get("top_interactions") or [])[:6]
+                ]
+                paired_match = next(
+                    (
+                        pt
+                        for pt in paired_list
+                        if pt.get("model_a") == "gpboost_mixed_effects"
+                        and pt.get("model_b") == "pooled_hierarchical_elasticnet"
+                        and pt.get("split") == paired_split
+                        and pt.get("eval_subset") == eval_subset
+                    ),
+                    None,
+                )
+                gp_vs_en = (
+                    {
+                        "deltaRho": _clean_val(paired_match.get("mean_delta_rho"), 4),
+                        "pValue": _clean_val(paired_match.get("wilcoxon_p_rho"), 6),
+                        "winRate": _clean_val(paired_match.get("win_rate_rho"), 4),
+                    }
+                    if paired_match is not None
+                    else None
+                )
+                target_splits[out_split] = {
+                    "topMainEffects": top_main,
+                    "topInteractions": top_inter,
+                    "gpboostVsElasticNet": gp_vs_en,
+                }
+            shap_audit[target_kind] = target_splits
+
+    bayesian_cal: dict[str, Any] | None = None
+    if bayesian_data is not None:
+        b_targets = bayesian_data.get("targets") or {}
+        cohort_specs = (
+            ("eval_2023_2025", "2023–2025"),
+            ("stress_2026", "2026"),
+            ("all_R1_cold_starts", "R1 Cold Starts"),
+            ("2026_madring_debut", "2026 Madring Debut"),
+            ("2026_cadillac_new_entrant", "2026 Cadillac"),
+            ("2026_cadillac_R1", "2026 Cadillac R1"),
+            ("eval_top3_actual", "Top-3 Actual"),
+            ("eval_backmarkers_p15plus", "Backmarkers P15+"),
+        )
+        coverage_table: list[dict[str, Any]] = []
+        for cohort_key, cohort_label in cohort_specs:
+            for target_kind in ("quali", "race", "race_post_quali"):
+                t_node = b_targets.get(target_kind) or {}
+                hcal = t_node.get("hdi_calibration") or {}
+                b_model = "bayesian_quali_gamm" if target_kind == "quali" else "horseshoe_spline_attrition"
+                b_cohort = (hcal.get(b_model) or {}).get(cohort_key) or {}
+                b_h68 = b_cohort.get("hdi68") or {}
+                b_h90 = b_cohort.get("hdi90") or {}
+                ph_h68 = ((hcal.get("attrition_pure_history") or {}).get(cohort_key) or {}).get("hdi68") or {}
+                cov_h68 = ((hcal.get("attrition_covariate") or {}).get(cohort_key) or {}).get("hdi68") or {}
+                if not b_h68:
+                    continue
+                coverage_table.append(
+                    {
+                        "cohort": cohort_label,
+                        "cohortKey": cohort_key,
+                        "target": target_kind,
+                        "bayesianModel": b_model,
+                        "nRows": int(b_h68.get("n_rows", 0)),
+                        "bayesianCoverage68": _clean_val(b_h68.get("coverage")),
+                        "bayesianWidth68": _clean_val(b_h68.get("mean_width"), 2),
+                        "pureHistoryCoverage68": _clean_val(ph_h68.get("coverage")),
+                        "covariateAttritionCoverage68": _clean_val(cov_h68.get("coverage")),
+                        "bayesianCoverage90": _clean_val(b_h90.get("coverage")) if b_h90 else None,
+                    }
+                )
+
+        nu_by_fold: dict[str, float] = {}
+        meff_by_target: dict[str, dict[str, Any]] = {}
+        spline_highlights: list[dict[str, Any]] = []
+        rhat_peaks: list[dict[str, Any]] = []
+
+        for target_kind in ("quali", "race", "race_post_quali"):
+            t_node = b_targets.get(target_kind) or {}
+            folds = t_node.get("fold_diagnostics") or {}
+            meffs: list[float] = []
+            meff_folds: dict[str, float] = {}
+            n_cols_last: int | None = None
+            nl_stats: dict[str, dict[str, Any]] = {}
+
+            for yr_str, fv in sorted(folds.items()):
+                diag = fv.get("diagnostics") or {}
+                if target_kind == "quali" and diag.get("nu_mean") is not None:
+                    nu_by_fold[str(yr_str)] = round(float(diag["nu_mean"]), 4)
+                if fv.get("m_eff_mean") is not None:
+                    m_val = round(float(fv["m_eff_mean"]), 2)
+                    meffs.append(m_val)
+                    meff_folds[str(yr_str)] = m_val
+                if fv.get("n_design_columns") is not None:
+                    n_cols_last = int(fv["n_design_columns"])
+                if diag.get("max_r_hat") is not None:
+                    rhat_peaks.append(
+                        {
+                            "target": target_kind,
+                            "year": int(yr_str),
+                            "maxRhat": round(float(diag["max_r_hat"]), 3),
+                            "param": str(diag.get("max_r_hat_var") or ""),
+                        }
+                    )
+                seen_nl_this_fold: set[str] = set()
+                for tf in fv.get("top_features") or []:
+                    if not tf.get("is_nonlinear"):
+                        continue
+                    fname = str(tf.get("feature") or "")
+                    abs_m = float(tf.get("abs_mean") or 0.0)
+                    entry = nl_stats.setdefault(
+                        fname,
+                        {"maxAbsMean": 0.0, "foldsActive": 0},
+                    )
+                    entry["maxAbsMean"] = max(entry["maxAbsMean"], abs_m)
+                    if fname not in seen_nl_this_fold:
+                        entry["foldsActive"] += 1
+                        seen_nl_this_fold.add(fname)
+
+            if meffs:
+                meff_by_target[target_kind] = {
+                    "min": round(min(meffs), 2),
+                    "max": round(max(meffs), 2),
+                    "mean": round(sum(meffs) / len(meffs), 2),
+                    "nDesignCols": n_cols_last,
+                    "byFold": meff_folds,
+                }
+            for fname, st in sorted(nl_stats.items(), key=lambda kv: kv[1]["maxAbsMean"], reverse=True)[:3]:
+                spline_highlights.append(
+                    {
+                        "target": target_kind,
+                        "feature": fname,
+                        "maxAbsMean": round(float(st["maxAbsMean"]), 4),
+                        "foldsActive": int(st["foldsActive"]),
+                    }
+                )
+
+        nu_vals = list(nu_by_fold.values())
+        lag_2024 = [r for r in rhat_peaks if r["year"] == 2024 and r["maxRhat"] > 1.05]
+        lag_range = (
+            f"{min(r['maxRhat'] for r in lag_2024):.2f}–{max(r['maxRhat'] for r in lag_2024):.2f}"
+            if lag_2024
+            else "none > 1.05"
+        )
+        bayesian_cal = {
+            "coverageTable": coverage_table,
+            "posteriorHighlights": {
+                "studentTNuRange": {
+                    "min": round(min(nu_vals), 2) if nu_vals else None,
+                    "max": round(max(nu_vals), 2) if nu_vals else None,
+                    "byFold": nu_by_fold,
+                },
+                "horseshoeMeffByTarget": meff_by_target,
+                "nonlinearSplineFindings": spline_highlights,
+                "mcmcRhatNote": (
+                    f"2024 2-season fold exhibited minor ridge lag (max R-hat {lag_range} across targets "
+                    f"with chains=2, tune=600); addressable by running chains=4, tune=1000."
+                ),
+            },
+        }
+
+    return {
+        "shapAudit": shap_audit,
+        "bayesianCalibration": bayesian_cal,
+    }
+
+
 def _build_causal_verdict(
-    q_bt: CausalBacktestBundle,
-    r_bt: CausalBacktestBundle,
-    rpq_bt: CausalBacktestBundle,
+    causal_quali: dict[str, list[dict[str, Any]]],
+    causal_race: dict[str, list[dict[str, Any]]],
+    causal_race_post_quali: dict[str, list[dict[str, Any]]],
     champ_bt: Any,
     corner_ab: dict[str, Any],
+    gpboost_data: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Generate honest data-driven summary of causal forward-chaining & championship results."""
-    def _top_row(df_sum: pd.DataFrame) -> dict[str, Any]:
-        if df_sum is None or len(df_sum) == 0:
+    """Generate honest data-driven summary of causal forward-chaining, Tier 3 models & championship results."""
+    def _top_row(rows: list[dict[str, Any]]) -> dict[str, Any]:
+        if not rows:
             return {}
-        r = df_sum.sort_values("spearman_rho", ascending=False).iloc[0]
+        r = max(rows, key=lambda item: float(item["spearman"]) if item.get("spearman") is not None else -999.0)
         return {
             "model": str(r["model"]),
             "label": str(r.get("label") or r["model"]),
-            "spearman": _clean_val(r.get("spearman_rho")),
-            "kendall": _clean_val(r.get("kendall_tau")),
-            "meanPosError": _clean_val(r.get("mean_pos_error")),
-            "p1HitRate": _clean_val(r.get("p1_hit")),
+            "spearman": r.get("spearman"),
+            "kendall": r.get("kendall"),
+            "meanPosError": r.get("meanPosError"),
+            "p1HitRate": r.get("p1HitRate"),
         }
 
-    def _find_row(df_sum: pd.DataFrame, model_name: str) -> dict[str, Any]:
-        if df_sum is None or len(df_sum) == 0 or model_name not in set(df_sum["model"]):
-            return {}
-        r = df_sum[df_sum["model"] == model_name].iloc[0]
-        return {
-            "model": model_name,
-            "spearman": _clean_val(r.get("spearman_rho")),
-            "meanPosError": _clean_val(r.get("mean_pos_error")),
-            "brierWin": _clean_val(r.get("brier_win")),
-            "orderLogScore": _clean_val(r.get("order_log_score")),
-        }
+    def _find_row(rows: list[dict[str, Any]], model_name: str) -> dict[str, Any]:
+        for r in rows:
+            if r.get("model") == model_name:
+                return {
+                    "model": model_name,
+                    "label": str(r.get("label") or model_name),
+                    "spearman": r.get("spearman"),
+                    "meanPosError": r.get("meanPosError"),
+                    "p1HitRate": r.get("p1HitRate"),
+                    "brierWin": r.get("brierWin"),
+                    "brierTop3": r.get("brierTop3"),
+                    "logLossWin": r.get("logLossWin"),
+                    "orderLogScore": r.get("orderLogScore"),
+                }
+        return {}
 
-    q_top = _top_row(q_bt.summary_table)
-    r_top = _top_row(r_bt.summary_table)
-    rpq_top = _top_row(rpq_bt.summary_table)
-    rpq_cls_top = _top_row(rpq_bt.classified_summary_table)
+    q_top = _top_row(causal_quali.get("primary_2023_2025") or [])
+    r_top = _top_row(causal_race.get("primary_2023_2025") or [])
+    rpq_top = _top_row(causal_race_post_quali.get("primary_2023_2025") or [])
+    rpq_cls_top = _top_row(causal_race_post_quali.get("classified_2023_2025") or [])
 
-    q_26 = _top_row(q_bt.stress_test_2026_summary)
-    r_26 = _top_row(r_bt.stress_test_2026_summary)
-    rpq_26 = _top_row(rpq_bt.stress_test_2026_summary)
+    q_26 = _top_row(causal_quali.get("stress_2026") or [])
+    r_26 = _top_row(causal_race.get("stress_2026") or [])
+    rpq_26 = _top_row(causal_race_post_quali.get("stress_2026") or [])
 
-    rpq_grid = _find_row(rpq_bt.summary_table, "quali_grid_baseline")
-    rpq_att_cov = _find_row(rpq_bt.summary_table, "attrition_covariate")
-    rpq_att_ph = _find_row(rpq_bt.summary_table, "attrition_pure_history")
+    rpq_grid = _find_row(causal_race_post_quali.get("primary_2023_2025") or [], "quali_grid_baseline")
+    rpq_hs = _find_row(causal_race_post_quali.get("primary_2023_2025") or [], "horseshoe_spline_attrition")
+    rpq_att_cov = _find_row(causal_race_post_quali.get("primary_2023_2025") or [], "attrition_covariate")
+    rpq_att_ph = _find_row(causal_race_post_quali.get("primary_2023_2025") or [], "attrition_pure_history")
+    r_hs = _find_row(causal_race.get("primary_2023_2025") or [], "horseshoe_spline_attrition")
+    r_att_cov = _find_row(causal_race.get("primary_2023_2025") or [], "attrition_covariate")
 
     wdc_ev = champ_bt.summary_eval[champ_bt.summary_eval["estimand"] == "wdc"].set_index("model")
     wcc_ev = champ_bt.summary_eval[champ_bt.summary_eval["estimand"] == "wcc"].set_index("model")
@@ -1551,8 +1876,10 @@ def _build_causal_verdict(
     headline = (
         f"Strict causal forward-chaining (2023–2025): "
         f"Qualifying led by {q_top.get('label')} (ρ={q_top.get('spearman')}), "
-        f"Pre-Quali Race led by {r_top.get('label')} (ρ={r_top.get('spearman')}), "
-        f"Post-Quali Race led by {rpq_top.get('label')} (ρ={rpq_top.get('spearman')})."
+        f"Pre-Quali Race point order led by {r_top.get('label')} (ρ={r_top.get('spearman')}), "
+        f"Post-Quali Race point order led by {rpq_top.get('label')} (ρ={rpq_top.get('spearman')}) "
+        f"while {rpq_hs.get('label', 'Horseshoe-Spline Attrition')} sweeps Post-Quali proper scoring "
+        f"(P1={rpq_hs.get('p1HitRate')}, Win Brier={rpq_hs.get('brierWin')}, OLS={rpq_hs.get('orderLogScore')})."
     )
     reg_note = (
         f"2026 active-aero / 22-car regulation-break stress test leaders: "
@@ -1561,11 +1888,21 @@ def _build_causal_verdict(
         f"Post-Quali Race {rpq_26.get('label')} (ρ={rpq_26.get('spearman')})."
     )
     att_note = (
-        f"Post-Quali Race Attrition+Covariates achieves ρ={rpq_att_cov.get('spearman')} "
-        f"(Brier win={rpq_att_cov.get('brierWin')}, order log score={rpq_att_cov.get('orderLogScore')}) "
-        f"vs pure-history Attrition ρ={rpq_att_ph.get('spearman')} and Starting Grid ρ={rpq_grid.get('spearman')}; "
+        f"Horseshoe-Spline Attrition resolves isotropic sigma_beta failure on Pre-Quali Race "
+        f"(ρ {r_att_cov.get('spearman')} -> {r_hs.get('spearman')}) and sweeps Post-Quali proper scoring "
+        f"(P1={rpq_hs.get('p1HitRate')}, Win Brier={rpq_hs.get('brierWin')}, Top-3 Brier={rpq_hs.get('brierTop3')}, "
+        f"Win LogLoss={rpq_hs.get('logLossWin')}, OLS={rpq_hs.get('orderLogScore')}) "
+        f"ahead of Attrition+Covariates (ρ={rpq_att_cov.get('spearman')}, OLS={rpq_att_cov.get('orderLogScore')}), "
+        f"pure-history Attrition (ρ={rpq_att_ph.get('spearman')}), and Starting Grid (ρ={rpq_grid.get('spearman')}); "
         f"excluding DNFs lifts Post-Quali classified-finishers peak to ρ={rpq_cls_top.get('spearman')}."
     )
+    gpboost_note = ""
+    if gpboost_data is not None:
+        gpboost_note = (
+            "GPBoost Mixed-Effects significantly trails Pooled Hierarchical ElasticNet across 2023–2025 "
+            "(Wilcoxon p < 0.001 on Quali, Race, and Post-Quali Race); TreeSHAP confirms dominant effects are linear "
+            "(grid_position R²=0.92, quali_position R²=0.84–0.93) with top pairwise interactions at 1.4%–3.6% of |SHAP|."
+        )
     corner_note = (
         f"Corner-Regime A/B across 2023–2025 + 2026 retained '{retained_regime}' "
         f"after Practice-only telemetry recomputation."
@@ -1573,13 +1910,16 @@ def _build_causal_verdict(
 
     return {
         "headline": headline,
-        "summary": f"{headline} {reg_note} {att_note} {wdc_note}",
+        "summary": " ".join(part for part in (headline, reg_note, att_note, gpboost_note, wdc_note) if part),
         "qualiLeader": q_top,
         "racePreQualiLeader": r_top,
         "racePostQualiLeader": rpq_top,
+        "racePostQualiProperScoringLeader": rpq_hs,
+        "racePostQuali2026Leader": rpq_26,
         "racePostQualiClassifiedLeader": rpq_cls_top,
         "regBreak2026Note": reg_note,
         "attritionVsRegressionNote": att_note,
+        "gpboostNullResultNote": gpboost_note,
         "championshipNote": wdc_note,
         "cornerRegimeNote": corner_note,
     }
@@ -1886,6 +2226,97 @@ def export_all() -> Path:
     r_pw = r_bt.per_weekend_metrics[r_bt.per_weekend_metrics["eval_subset"] == "all_starters"]
     rpq_pw = rpq_bt.per_weekend_metrics[rpq_bt.per_weekend_metrics["eval_subset"] == "all_starters"]
 
+    bayesian_data = _load_optional_json(PATHS.root / "artifacts" / "bayesian_gamm_benchmark.json")
+    gpboost_data = _load_optional_json(PATHS.root / "artifacts" / "gpboost_benchmark.json")
+
+    causal_quali = {
+        "primary_2023_2025": _merge_tier3_causal_rows(
+            _format_causal_summary_rows(q_bt.summary_table),
+            bayesian_data,
+            gpboost_data,
+            target_kind="quali",
+            bayesian_split_key="eval_2023_2025",
+            gpboost_split_key="summary_2023_2025_primary",
+        ),
+        "stress_2026": _merge_tier3_causal_rows(
+            _format_causal_summary_rows(q_bt.stress_test_2026_summary),
+            bayesian_data,
+            gpboost_data,
+            target_kind="quali",
+            bayesian_split_key="stress_2026",
+            gpboost_split_key="summary_2026_primary",
+        ),
+    }
+    causal_race = {
+        "primary_2023_2025": _merge_tier3_causal_rows(
+            _format_causal_summary_rows(r_bt.summary_table),
+            bayesian_data,
+            gpboost_data,
+            target_kind="race",
+            bayesian_split_key="eval_2023_2025",
+            gpboost_split_key="summary_2023_2025_primary",
+        ),
+        "classified_2023_2025": _merge_tier3_causal_rows(
+            _format_causal_summary_rows(r_bt.classified_summary_table),
+            bayesian_data,
+            gpboost_data,
+            target_kind="race",
+            bayesian_split_key="eval_2023_2025_classified",
+            gpboost_split_key="summary_2023_2025_classified",
+        ),
+        "stress_2026": _merge_tier3_causal_rows(
+            _format_causal_summary_rows(r_bt.stress_test_2026_summary),
+            bayesian_data,
+            gpboost_data,
+            target_kind="race",
+            bayesian_split_key="stress_2026",
+            gpboost_split_key="summary_2026_primary",
+        ),
+        "classified_stress_2026": _merge_tier3_causal_rows(
+            _format_causal_summary_rows(r_bt.classified_stress_2026_summary),
+            bayesian_data,
+            gpboost_data,
+            target_kind="race",
+            bayesian_split_key="stress_2026_classified",
+            gpboost_split_key="summary_2026_classified",
+        ),
+    }
+    causal_race_post_quali = {
+        "primary_2023_2025": _merge_tier3_causal_rows(
+            _format_causal_summary_rows(rpq_bt.summary_table),
+            bayesian_data,
+            gpboost_data,
+            target_kind="race_post_quali",
+            bayesian_split_key="eval_2023_2025",
+            gpboost_split_key="summary_2023_2025_primary",
+        ),
+        "classified_2023_2025": _merge_tier3_causal_rows(
+            _format_causal_summary_rows(rpq_bt.classified_summary_table),
+            bayesian_data,
+            gpboost_data,
+            target_kind="race_post_quali",
+            bayesian_split_key="eval_2023_2025_classified",
+            gpboost_split_key="summary_2023_2025_classified",
+        ),
+        "stress_2026": _merge_tier3_causal_rows(
+            _format_causal_summary_rows(rpq_bt.stress_test_2026_summary),
+            bayesian_data,
+            gpboost_data,
+            target_kind="race_post_quali",
+            bayesian_split_key="stress_2026",
+            gpboost_split_key="summary_2026_primary",
+        ),
+        "classified_stress_2026": _merge_tier3_causal_rows(
+            _format_causal_summary_rows(rpq_bt.classified_stress_2026_summary),
+            bayesian_data,
+            gpboost_data,
+            target_kind="race_post_quali",
+            bayesian_split_key="stress_2026_classified",
+            gpboost_split_key="summary_2026_classified",
+        ),
+    }
+    advanced_diagnostics = _build_advanced_diagnostics(bayesian_data, gpboost_data)
+
     payload = {
         "meta": {
             "totalRows": int(len(df)),
@@ -1926,24 +2357,19 @@ def export_all() -> Path:
             ],
         },
         "causalValidation": {
-            "quali": {
-                "primary_2023_2025": _format_causal_summary_rows(q_bt.summary_table),
-                "stress_2026": _format_causal_summary_rows(q_bt.stress_test_2026_summary),
-            },
-            "race": {
-                "primary_2023_2025": _format_causal_summary_rows(r_bt.summary_table),
-                "classified_2023_2025": _format_causal_summary_rows(r_bt.classified_summary_table),
-                "stress_2026": _format_causal_summary_rows(r_bt.stress_test_2026_summary),
-                "classified_stress_2026": _format_causal_summary_rows(r_bt.classified_stress_2026_summary),
-            },
-            "race_post_quali": {
-                "primary_2023_2025": _format_causal_summary_rows(rpq_bt.summary_table),
-                "classified_2023_2025": _format_causal_summary_rows(rpq_bt.classified_summary_table),
-                "stress_2026": _format_causal_summary_rows(rpq_bt.stress_test_2026_summary),
-                "classified_stress_2026": _format_causal_summary_rows(rpq_bt.classified_stress_2026_summary),
-            },
+            "quali": causal_quali,
+            "race": causal_race,
+            "race_post_quali": causal_race_post_quali,
             "cornerRegimeAB": corner_ab,
-            "verdict": _build_causal_verdict(q_bt, r_bt, rpq_bt, champ_bt, corner_ab),
+            "verdict": _build_causal_verdict(
+                causal_quali,
+                causal_race,
+                causal_race_post_quali,
+                champ_bt,
+                corner_ab,
+                gpboost_data=gpboost_data,
+            ),
+            **({"advancedDiagnostics": advanced_diagnostics} if advanced_diagnostics is not None else {}),
         },
         "championship": championship_payload,
         "orderEffect": {

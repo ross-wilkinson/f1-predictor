@@ -1,5 +1,10 @@
 """Modeling strategy: Regularized within-track, pooled track-interaction, hierarchical attrition, and championship models."""
 
+from __future__ import annotations
+
+import importlib
+from typing import TYPE_CHECKING, Any
+
 from f1_predictor.models.attrition import (
     AttritionRaceForecast,
     HierarchicalAttritionModel,
@@ -26,6 +31,44 @@ from f1_predictor.models.pooled_interaction import (
 )
 from f1_predictor.models.within_track import WithinTrackModel
 
+if TYPE_CHECKING:
+    from f1_predictor.models.bayesian_gamm import (
+        BayesianQualiGAMM,
+        HorseshoeSplineAttritionModel,
+    )
+    from f1_predictor.models.gpboost_model import GPBoostMixedEffectsModel
+
+_LAZY_EXPORTS: dict[str, tuple[str, str]] = {
+    "GPBoostMixedEffectsModel": (
+        "f1_predictor.models.gpboost_model",
+        "GPBoostMixedEffectsModel",
+    ),
+    "BayesianQualiGAMM": (
+        "f1_predictor.models.bayesian_gamm",
+        "BayesianQualiGAMM",
+    ),
+    "HorseshoeSplineAttritionModel": (
+        "f1_predictor.models.bayesian_gamm",
+        "HorseshoeSplineAttritionModel",
+    ),
+}
+
+
+def __getattr__(name: str) -> Any:
+    """Lazily import optional/heavy Tier-3 models (GPBoost, PyMC) on first access."""
+    if name in _LAZY_EXPORTS:
+        module_path, attr_name = _LAZY_EXPORTS[name]
+        module = importlib.import_module(module_path)
+        value = getattr(module, attr_name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))
+
+
 __all__ = [
     "WithinTrackModel",
     "PooledInteractionModel",
@@ -44,4 +87,7 @@ __all__ = [
     "evaluate_models_causal",
     "evaluate_models_loyo",
     "extract_seat_swap_check",
+    "GPBoostMixedEffectsModel",
+    "BayesianQualiGAMM",
+    "HorseshoeSplineAttritionModel",
 ]
