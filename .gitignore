@@ -4,6 +4,10 @@ __pycache__/
 .pytest_cache/
 data/cache*/
 data/openf1_cache/
+data/processed/f1_fastf1_2022.parquet
+data/processed/f1_openf1_2023_2026.parquet
+data/processed/openf1_driver_corner_speeds.parquet
+artifacts/qa_*/
 *.egg-info/
 dist/
 build/
