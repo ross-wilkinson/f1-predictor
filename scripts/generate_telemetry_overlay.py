@@ -7,8 +7,10 @@ import json
 import math
 import struct
 import zlib
+from html import escape as _html_escape
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote_plus as _quote_plus
 
 import numpy as np
 import pandas as pd
@@ -35,6 +37,76 @@ from f1_predictor.telemetry.exporter import (
 
 G_ACCEL = 9.80665
 DEFAULT_YOUTUBE_ID = "jSIAT0UYotQ"
+POLE_YOUTUBE_LINKS_PATH = PATHS.root / "src" / "f1_predictor" / "telemetry" / "pole_youtube_links.json"
+
+
+def _load_pole_youtube_links() -> dict[str, dict[str, Any]]:
+    if not POLE_YOUTUBE_LINKS_PATH.exists():
+        return {}
+    try:
+        raw = json.loads(POLE_YOUTUBE_LINKS_PATH.read_text(encoding="utf-8"))
+        return raw if isinstance(raw, dict) else {}
+    except Exception:
+        return {}
+
+
+def _build_pole_youtube_search_url(year: int, event_name: str, driver_full: str) -> str:
+    last_name = driver_full.strip().split()[-1] if driver_full.strip() else ""
+    query = f"Formula 1 {year} {event_name} Pole Lap {last_name}".strip()
+    return f"https://www.youtube.com/results?search_query={_quote_plus(query)}"
+
+
+def _resolve_pole_youtube_entry(
+    year: int,
+    track: str,
+    event_name: str,
+    driver_full: str,
+    links_map: dict[str, dict[str, Any]],
+) -> dict[str, Any]:
+    key = f"{year}_{track}"
+    rec = links_map.get(key)
+    if rec and rec.get("direct") and rec.get("url"):
+        drv_name = str(rec.get("driverName") or driver_full or "").strip()
+        return {
+            "url": str(rec["url"]),
+            "direct": True,
+            "videoId": str(rec.get("videoId") or ""),
+            "title": str(rec.get("title") or ""),
+            "driverName": drv_name,
+        }
+    return {
+        "url": _build_pole_youtube_search_url(year, event_name, driver_full),
+        "direct": False,
+        "videoId": "",
+        "title": "",
+        "driverName": str(driver_full or "").strip(),
+    }
+
+
+def _apply_pole_youtube_meta(
+    payload: dict[str, Any],
+    links_map: dict[str, dict[str, Any]],
+    weekend_map: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    meta = payload.get("meta") or {}
+    yr = int(meta.get("year") or 0)
+    trk = str(meta.get("track") or "")
+    wk_key = f"{yr}_{trk}"
+    rec = (weekend_map or {}).get(wk_key) or _resolve_pole_youtube_entry(
+        year=yr,
+        track=trk,
+        event_name=str(meta.get("eventName") or f"{trk} Grand Prix"),
+        driver_full=str(meta.get("driverFull") or meta.get("driver") or ""),
+        links_map=links_map,
+    )
+    meta["poleYoutubeUrl"] = str(rec["url"])
+    meta["poleYoutubeDirect"] = bool(rec["direct"])
+    meta["poleDriverName"] = str(rec.get("driverName") or meta.get("driverFull") or meta.get("driver") or "")
+    meta["poleYoutubeTitle"] = str(rec.get("title") or "")
+    if rec["direct"] and rec.get("videoId") and not meta.get("youtubeId"):
+        meta["youtubeId"] = str(rec["videoId"])
+    payload["meta"] = meta
+    return rec
 
 
 def _safe_float(v: Any, digits: int = 2) -> float | None:
@@ -529,14 +601,29 @@ def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
 
     # Tag the fastest Qualifying lap (P1 Pole) per (year, track)
     pole_lap_by_yt: dict[tuple[int, str], str] = {}
+    pole_entry_by_yt: dict[tuple[int, str], dict[str, Any]] = {}
     for x in manifest_laps:
         if x.get("session") == "Q":
             yt = (int(x["year"]), str(x["track"]))
             if yt not in pole_lap_by_yt:
                 pole_lap_by_yt[yt] = str(x["lapId"])
+                pole_entry_by_yt[yt] = x
     for x in manifest_laps:
         yt = (int(x["year"]), str(x["track"]))
         x["isPole"] = bool(x.get("session") == "Q" and pole_lap_by_yt.get(yt) == x.get("lapId"))
+
+    # Resolve verified @Formula1 Pole Lap YouTube links (or clean search fallback) per (year, track)
+    pole_links_map = _load_pole_youtube_links()
+    pole_youtube_by_weekend: dict[str, dict[str, Any]] = {}
+    for (yr, trk), p_entry in sorted(pole_entry_by_yt.items()):
+        wk_key = f"{yr}_{trk}"
+        pole_youtube_by_weekend[wk_key] = _resolve_pole_youtube_entry(
+            year=yr,
+            track=trk,
+            event_name=str(p_entry.get("eventName") or f"{trk} Grand Prix"),
+            driver_full=str(p_entry.get("driverFull") or p_entry.get("driver") or ""),
+            links_map=pole_links_map,
+        )
 
     # Scan every exported lap JSON to lock a catalog-wide global G-force scale (never shrinks per track)
     max_lap_g_limit = 6.0
@@ -581,6 +668,7 @@ def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
         "lapCount": len(manifest_laps),
         "years": sorted({int(x["year"]) for x in manifest_laps}),
         "tracks": tracks_ordered,
+        "poleYoutubeByWeekend": pole_youtube_by_weekend,
         "laps": manifest_laps,
     }
     index_path.write_text(json.dumps(index_payload, indent=2), encoding="utf-8")
@@ -624,6 +712,10 @@ def build_overlay_html(
     if youtube_id and not payload["meta"].get("youtubeId"):
         payload["meta"]["youtubeId"] = youtube_id
 
+    pole_links_map = _load_pole_youtube_links()
+    pole_yt_by_weekend = index_payload.get("poleYoutubeByWeekend") or {}
+    _apply_pole_youtube_meta(payload, pole_links_map, pole_yt_by_weekend)
+
     html = _render_theatre_html(payload, global_g_limit=global_g_limit)
     out = output_path or (PATHS.root / "artifacts" / "leclerc_bahrain_overlay.html")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -636,6 +728,7 @@ def build_overlay_html(
     default_lap_id = str(index_payload.get("defaultLapId") or "")
     theatre_json = PATHS.root / "web" / "public" / "telemetry" / "laps" / f"{default_lap_id}.json"
     theatre_payload = json.loads(theatre_json.read_text(encoding="utf-8")) if theatre_json.exists() else payload
+    _apply_pole_youtube_meta(theatre_payload, pole_links_map, pole_yt_by_weekend)
     theatre_html = _render_theatre_html(theatre_payload, global_g_limit=global_g_limit)
     pub_theatre = PATHS.root / "web" / "public" / "telemetry-theatre.html"
     pub_theatre.write_text(theatre_html, encoding="utf-8")
@@ -648,6 +741,30 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
     meta = payload["meta"]
     g_lim_num = float(global_g_limit or 9.0)
     g_lim_str = str(int(g_lim_num)) if g_lim_num.is_integer() else f"{g_lim_num:.1f}"
+    init_pole_direct = bool(meta.get("poleYoutubeDirect"))
+    init_pole_drv = str(meta.get("poleDriverName") or meta.get("driverFull") or meta.get("driver") or "")
+    init_pole_last = init_pole_drv.strip().split()[-1] if init_pole_drv.strip() else init_pole_drv
+    init_pole_track = str(meta.get("track") or meta.get("eventName") or "")
+    init_pole_url = str(meta.get("poleYoutubeUrl") or "")
+    if not init_pole_url:
+        if meta.get("youtubeId"):
+            init_pole_url = f"https://www.youtube.com/watch?v={meta['youtubeId']}"
+            init_pole_direct = True
+        else:
+            init_pole_url = _build_pole_youtube_search_url(
+                int(meta.get("year") or 0),
+                str(meta.get("eventName") or f"{init_pole_track} Grand Prix"),
+                init_pole_drv,
+            )
+            init_pole_direct = False
+    init_pole_label = "Pole Lap on YouTube ↗" if init_pole_direct else "Find Pole Lap on YouTube ↗"
+    init_pole_tooltip = (
+        f"Watch {init_pole_drv}'s {meta.get('year')} {init_pole_track} Pole Lap on YouTube"
+        if init_pole_direct
+        else f"Search YouTube for {meta.get('year')} {init_pole_track} Pole Lap ({init_pole_last})"
+    )
+    init_pole_url_esc = _html_escape(init_pole_url, quote=True)
+    init_pole_tooltip_esc = _html_escape(init_pole_tooltip, quote=True)
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -1677,8 +1794,8 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
         <span class="brand-sub" id="brand-source">{meta.get('dataSource', 'FastF1')}</span>
       </div>
       <div class="controls">
-        <a class="btn" id="btn-youtube" href="https://www.youtube.com/watch?v={meta.get('youtubeId', '')}" target="_blank" rel="noopener noreferrer" style="text-decoration:none{'' if meta.get('youtubeId') else ';display:none'}">
-          Watch on YouTube ↗
+        <a class="btn" id="yt-pole-link" href="{init_pole_url_esc}" title="{init_pole_tooltip_esc}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">
+          {init_pole_label}
         </a>
         <a class="btn" id="btn-main-app" href="./" style="text-decoration:none">← Main App</a>
       </div>
@@ -2613,7 +2730,7 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
     const traceTooltip = document.getElementById("trace-tooltip");
     const selectorCardEl = document.querySelector(".selector-card");
     const brandSourceEl = document.getElementById("brand-source");
-    const btnYoutubeEl = document.getElementById("btn-youtube");
+    const btnYoutubeEl = document.getElementById("yt-pole-link");
     const selLeadBarEl = document.getElementById("sel-lead-bar");
     const selTyreRingEl = document.getElementById("sel-tyre-ring");
     const stageEyebrowEl = document.getElementById("stage-eyebrow");
@@ -2892,12 +3009,36 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
       document.title = `${{m.driver}} · ${{m.year}} ${{m.track || m.eventName}} (${{m.sessionLabel || m.session}}) Telemetry`;
       if (brandSourceEl) brandSourceEl.textContent = m.dataSource || "FastF1";
       if (btnYoutubeEl) {{
-        if (m.youtubeId) {{
-          btnYoutubeEl.href = `https://www.youtube.com/watch?v=${{m.youtubeId}}`;
-          btnYoutubeEl.style.display = "";
+        const wkKey = `${{m.year}}_${{m.track || ""}}`;
+        const wkRec = (typeof POLE_YT_BY_WEEKEND === "object" && POLE_YT_BY_WEEKEND && POLE_YT_BY_WEEKEND[wkKey]) || null;
+        let ytUrl = "";
+        let ytDirect = false;
+        let ytDriver = String(m.poleDriverName || m.driverFull || m.driver || "").trim();
+        const ytTrack = String(m.track || m.eventName || "").trim();
+        const ytEvent = String(m.eventName || `${{ytTrack}} Grand Prix`).trim();
+        if (wkRec && wkRec.url) {{
+          ytUrl = String(wkRec.url);
+          ytDirect = Boolean(wkRec.direct);
+          if (wkRec.driverName) ytDriver = String(wkRec.driverName).trim();
+        }} else if (m.poleYoutubeUrl) {{
+          ytUrl = String(m.poleYoutubeUrl);
+          ytDirect = Boolean(m.poleYoutubeDirect);
+        }} else if (m.youtubeId) {{
+          ytUrl = `https://www.youtube.com/watch?v=${{m.youtubeId}}`;
+          ytDirect = true;
         }} else {{
-          btnYoutubeEl.style.display = "none";
+          const lastFallback = ytDriver ? ytDriver.split(/\s+/).pop() : "";
+          const q = encodeURIComponent(`Formula 1 ${{m.year}} ${{ytEvent}} Pole Lap ${{lastFallback}}`.trim()).replace(/%20/g, "+");
+          ytUrl = `https://www.youtube.com/results?search_query=${{q}}`;
+          ytDirect = false;
         }}
+        const ytLast = ytDriver ? ytDriver.split(/\s+/).pop() : ytDriver;
+        btnYoutubeEl.href = ytUrl;
+        btnYoutubeEl.textContent = ytDirect ? "Pole Lap on YouTube ↗" : "Find Pole Lap on YouTube ↗";
+        btnYoutubeEl.title = ytDirect
+          ? `Watch ${{ytDriver}}'s ${{m.year}} ${{ytTrack}} Pole Lap on YouTube`
+          : `Search YouTube for ${{m.year}} ${{ytTrack}} Pole Lap (${{ytLast}})`;
+        btnYoutubeEl.style.display = "";
       }}
       if (selLeadBarEl) {{
         selLeadBarEl.style.background = teamCol;
@@ -3337,6 +3478,7 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
       lapCache.set(INITIAL_DATA.meta.lapId, INITIAL_DATA);
     }}
     let INDEX_LAPS = [];
+    let POLE_YT_BY_WEEKEND = {{}};
     let currentLapId = (INITIAL_DATA.meta && INITIAL_DATA.meta.lapId) || "2022_bahrain_Q_LEC_SOFT";
 
     function setSelectOptions(selEl, options, selectedVal) {{
@@ -3607,6 +3749,7 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
         const idx = await resp.json();
         if (!idx || !Array.isArray(idx.laps) || !idx.laps.length) return;
         INDEX_LAPS = idx.laps;
+        POLE_YT_BY_WEEKEND = (idx.poleYoutubeByWeekend && typeof idx.poleYoutubeByWeekend === "object") ? idx.poleYoutubeByWeekend : {{}};
         if (Number.isFinite(Number(idx.globalGLimit)) && Number(idx.globalGLimit) > 0) {{
           GLOBAL_G_LIMIT = Number(idx.globalGLimit);
         }}
@@ -3657,7 +3800,7 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
         const resolved = resolveCascadingSelection(target);
         if (resolved && resolved.lapId !== (DATA.meta && DATA.meta.lapId)) {{
           await selectLapEntry(resolved);
-        }} else if (G_LIMIT !== GLOBAL_G_LIMIT) {{
+        }} else {{
           mountLapPayload(DATA, false);
         }}
         const reqCompare = URL_PARAMS.get("compare");
