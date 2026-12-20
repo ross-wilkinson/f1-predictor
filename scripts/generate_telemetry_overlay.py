@@ -595,6 +595,7 @@ def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
             int(x["roundNum"]),
             SESSION_ORDER.get(str(x["session"]), 99),
             float(x["lapDurationSec"]),
+            str(x.get("driver", "")),
             COMPOUND_ORDER.get(str(x["compound"]), 99),
         ),
     )
@@ -666,7 +667,7 @@ def extend_telemetry_catalog_from_quali_cache() -> dict[str, Any]:
         "defaultLapId": default_lap_id,
         "globalGLimit": global_g_limit,
         "lapCount": len(manifest_laps),
-        "years": sorted({int(x["year"]) for x in manifest_laps}),
+        "years": sorted({int(x["year"]) for x in manifest_laps}, reverse=True),
         "tracks": tracks_ordered,
         "poleYoutubeByWeekend": pole_youtube_by_weekend,
         "laps": manifest_laps,
@@ -1059,6 +1060,12 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
     .sel-wrap select option {{
       background: #16161b;
       color: #f5f5f7;
+    }}
+    .sel-wrap select optgroup {{
+      background: #16161b;
+      color: #8e8e93;
+      font-style: normal;
+      font-weight: 700;
     }}
     .sel-wrap.has-lead select {{
       padding-left: 24px;
@@ -3481,6 +3488,15 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
     let POLE_YT_BY_WEEKEND = {{}};
     let currentLapId = (INITIAL_DATA.meta && INITIAL_DATA.meta.lapId) || "2022_bahrain_Q_LEC_SOFT";
 
+    function compareLapFastest(a, b) {{
+      const durA = (Number.isFinite(Number(a.lapDurationSec)) && Number(a.lapDurationSec) > 0) ? Number(a.lapDurationSec) : 999;
+      const durB = (Number.isFinite(Number(b.lapDurationSec)) && Number(b.lapDurationSec) > 0) ? Number(b.lapDurationSec) : 999;
+      if (durA !== durB) return durA - durB;
+      const drvCmp = String(a.driver || "").localeCompare(String(b.driver || ""));
+      if (drvCmp !== 0) return drvCmp;
+      return String(a.lapId || "").localeCompare(String(b.lapId || ""));
+    }}
+
     function setSelectOptions(selEl, options, selectedVal) {{
       selEl.innerHTML = "";
       options.forEach((opt) => {{
@@ -3492,11 +3508,27 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
       }});
     }}
 
+    function setGroupedSelectOptions(selEl, groups, selectedVal) {{
+      selEl.innerHTML = "";
+      groups.forEach((grp) => {{
+        const og = document.createElement("optgroup");
+        og.label = grp.label;
+        grp.options.forEach((opt) => {{
+          const o = document.createElement("option");
+          o.value = String(opt.value);
+          o.textContent = opt.label;
+          if (String(opt.value) === String(selectedVal)) o.selected = true;
+          og.appendChild(o);
+        }});
+        selEl.appendChild(og);
+      }});
+    }}
+
     function resolveCascadingSelection(pref) {{
       if (!INDEX_LAPS.length) return null;
-      const years = [...new Set(INDEX_LAPS.map((l) => l.year))];
-      const year = years.includes(Number(pref.year)) ? Number(pref.year) : years[years.length - 1];
-      const byYear = INDEX_LAPS.filter((l) => l.year === year);
+      const years = [...new Set(INDEX_LAPS.map((l) => Number(l.year)))].sort((a, b) => b - a);
+      const year = years.includes(Number(pref.year)) ? Number(pref.year) : years[0];
+      const byYear = INDEX_LAPS.filter((l) => Number(l.year) === year);
 
       // Preserve championship calendar roundNum order within each season
       const trackRoundMap = new Map();
@@ -3514,10 +3546,10 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
       const session = (pref.session && sessions.includes(pref.session))
         ? pref.session
         : (sessions.includes("Q") ? "Q" : sessions[0]);
-      // Sort session laps by fastest lapDurationSec so drivers[0] is always Pole / fastest lap
+      // Sort session laps by fastest lapDurationSec ascending (deterministic tiebreak on driver code) so drivers[0] is always Pole
       const bySession = byTrack
         .filter((l) => l.session === session)
-        .sort((a, b) => (a.lapDurationSec || 999) - (b.lapDurationSec || 999));
+        .sort(compareLapFastest);
 
       // Unique drivers in fastest-lap order (index 0 = Pole / fastest driver)
       const seenDrv = new Set();
@@ -3589,10 +3621,16 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
       const curYr = Number(DATA.meta && DATA.meta.year);
       const curSess = String((DATA.meta && DATA.meta.session) || "Q");
       const curDrv = String((DATA.meta && DATA.meta.driver) || "");
+      const smartDefaultSorted = [...sameTrack].sort((a, b) => {{
+        const scoreA = (Number(a.year) === curYr ? 0 : 2) + (a.session === curSess ? 0 : 1) + (a.driver === curDrv ? 0.5 : 0);
+        const scoreB = (Number(b.year) === curYr ? 0 : 2) + (b.session === curSess ? 0 : 1) + (b.driver === curDrv ? 0.5 : 0);
+        return scoreA - scoreB || compareLapFastest(a, b);
+      }});
+      // Display options grouped by year descending (2026 → 2022), strictly fastest → slowest within each year
       const sorted = [...sameTrack].sort((a, b) => {{
-        const scoreA = (a.year === curYr ? 0 : 2) + (a.session === curSess ? 0 : 1) + (a.driver === curDrv ? 0.5 : 0);
-        const scoreB = (b.year === curYr ? 0 : 2) + (b.session === curSess ? 0 : 1) + (b.driver === curDrv ? 0.5 : 0);
-        return scoreA - scoreB || a.lapDurationSec - b.lapDurationSec;
+        const dy = Number(b.year) - Number(a.year);
+        if (dy !== 0) return dy;
+        return compareLapFastest(a, b);
       }});
       const curGhostId = GHOST_DATA && GHOST_DATA.meta && GHOST_DATA.meta.lapId;
       const yearOrTrackChanged = Boolean(
@@ -3610,16 +3648,19 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
         picked = sorted.find((l) => l.lapId === curGhostId) || null;
       }}
       if (!picked) {{
-        picked = sorted[0];
+        picked = smartDefaultSorted[0];
       }}
-      setSelectOptions(
-        selGhostEl,
-        sorted.map((l) => ({{
-          value: l.lapId,
-          label: `${{l.year}} ${{l.session}} · ${{l.driver}} (${{l.lapTime}} · ${{l.compound.slice(0, 1)}})`,
-        }})),
-        picked.lapId
-      );
+      const ghostYears = [...new Set(sorted.map((l) => Number(l.year)))].sort((a, b) => b - a);
+      const ghostGroups = ghostYears.map((yr) => ({{
+        label: String(yr),
+        options: sorted
+          .filter((l) => Number(l.year) === yr)
+          .map((l) => ({{
+            value: l.lapId,
+            label: `${{l.year}} ${{l.session}} · ${{l.driver}} (${{l.lapTime}} · ${{l.compound.slice(0, 1)}})`,
+          }})),
+      }}));
+      setGroupedSelectOptions(selGhostEl, ghostGroups, picked.lapId);
       if (compareEnabled) {{
         try {{
           const ghostPayload = await fetchLapPayload(picked);
@@ -3739,7 +3780,7 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
       const byRound = byYear.filter((l) => (Number(l.roundNum) || 0) === maxRound);
       const qPool = byRound.filter((l) => l.session === "Q");
       const pool = qPool.length ? qPool : byRound;
-      return [...pool].sort((a, b) => (a.lapDurationSec || 999) - (b.lapDurationSec || 999))[0] || laps[0];
+      return [...pool].sort(compareLapFastest)[0] || laps[0];
     }}
 
     async function initTelemetryIndex() {{
@@ -3792,7 +3833,7 @@ def _render_theatre_html(payload: dict[str, Any], global_g_limit: float = 9.0) -
           const rndPool = yrPool.filter((l) => (Number(l.roundNum) || 0) === bestRnd);
           const qPool = !requestedSession ? rndPool.filter((l) => l.session === "Q") : [];
           const finalPool = qPool.length ? qPool : rndPool;
-          target = [...finalPool].sort((a, b) => (a.lapDurationSec || 999) - (b.lapDurationSec || 999))[0] || pool[0];
+          target = [...finalPool].sort(compareLapFastest)[0] || pool[0];
         }}
         if (!target) {{
           target = pickDefaultLatestLap(INDEX_LAPS) || INDEX_LAPS.find((l) => l.lapId === idx.defaultLapId) || INDEX_LAPS[0];

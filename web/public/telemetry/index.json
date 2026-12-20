@@ -3,11 +3,11 @@
   "globalGLimit": 10.5,
   "lapCount": 1140,
   "years": [
-    2022,
-    2023,
-    2024,
+    2026,
     2025,
-    2026
+    2024,
+    2023,
+    2022
   ],
   "tracks": [
     "Melbourne",
@@ -16080,26 +16080,6 @@
       "isPole": false
     },
     {
-      "lapId": "2025_barcelona_Q_VER_SOFT",
-      "year": 2025,
-      "track": "Barcelona",
-      "eventName": "Spanish Grand Prix",
-      "circuitFull": "Circuit de Barcelona-Catalunya",
-      "session": "Q",
-      "sessionLabel": "Qualifying",
-      "driver": "VER",
-      "driverFull": "Max Verstappen",
-      "team": "Red Bull Racing",
-      "teamColor": "#4781d7",
-      "compound": "SOFT",
-      "lapTime": "1:11.848",
-      "lapDurationSec": 71.848,
-      "dataSource": "OpenF1",
-      "path": "laps/2025_barcelona_Q_VER_SOFT.json",
-      "roundNum": 9,
-      "isPole": false
-    },
-    {
       "lapId": "2025_barcelona_Q_RUS_SOFT",
       "year": 2025,
       "track": "Barcelona",
@@ -16116,6 +16096,26 @@
       "lapDurationSec": 71.848,
       "dataSource": "OpenF1",
       "path": "laps/2025_barcelona_Q_RUS_SOFT.json",
+      "roundNum": 9,
+      "isPole": false
+    },
+    {
+      "lapId": "2025_barcelona_Q_VER_SOFT",
+      "year": 2025,
+      "track": "Barcelona",
+      "eventName": "Spanish Grand Prix",
+      "circuitFull": "Circuit de Barcelona-Catalunya",
+      "session": "Q",
+      "sessionLabel": "Qualifying",
+      "driver": "VER",
+      "driverFull": "Max Verstappen",
+      "team": "Red Bull Racing",
+      "teamColor": "#4781d7",
+      "compound": "SOFT",
+      "lapTime": "1:11.848",
+      "lapDurationSec": 71.848,
+      "dataSource": "OpenF1",
+      "path": "laps/2025_barcelona_Q_VER_SOFT.json",
       "roundNum": 9,
       "isPole": false
     },
