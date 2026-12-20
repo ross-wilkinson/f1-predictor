@@ -361,8 +361,28 @@ def build_weekend_features(
             pq_cols = [c for c in quali_feature_cols if c in pq_agg.columns]
             if pq_cols and len(pq_agg) > 0:
                 pq_idx = pq_agg.drop_duplicates("Driver").set_index("Driver")
-                for col in pq_cols:
-                    agg[col] = agg["Driver"].map(pq_idx[col])
+                for col in quali_feature_cols:
+                    agg[col] = agg["Driver"].map(pq_idx[col]) if col in pq_idx.columns else np.nan
+            else:
+                for col in quali_feature_cols:
+                    agg[col] = np.nan
+        else:
+            for col in (
+                "quali_pace_delta",
+                "best_lap_delta",
+                "s1_delta",
+                "s2_delta",
+                "s3_delta",
+                "theoretical_best_delta",
+                "ideal_lap_gap_delta",
+                "speed_trap_delta",
+                "top_speed_delta",
+                "full_throttle_pct_delta",
+                "slow_corner_delta",
+                "medium_corner_delta",
+                "fast_corner_delta",
+            ):
+                agg[col] = np.nan
     else:
         agg = aggregate_session_features(
             session_dfs,

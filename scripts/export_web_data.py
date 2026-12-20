@@ -65,6 +65,7 @@ def _slug_circuit(name: str) -> str:
         "red_bull_ring": "austria",
         "silverstone": "silverstone",
         "monza": "monza",
+        "le_castellet": "paul_ricard",
     }
     return aliases.get(s, s)
 
@@ -296,6 +297,14 @@ CIRCUIT_INFO_META: dict[str, dict[str, Any]] = {
         "country": "United Arab Emirates",
         "length_km": 5.281,
     },
+    "paul_ricard": {
+        "short_name": "Paul Ricard",
+        "gp_name": "French Grand Prix",
+        "circuit_name": "Circuit Paul Ricard",
+        "location": "Le Castellet, France",
+        "country": "France",
+        "length_km": 5.842,
+    },
     "kuala_lumpur": {
         "short_name": "Sepang",
         "gp_name": "Malaysian GP (Sepang)",
@@ -432,6 +441,7 @@ def _extract_fastf1_core_maps(loader: FastF1Loader) -> dict[str, dict[str, Any]]
         ("monaco", 2022, "Monaco", "Circuit de Monaco", "Monte Carlo, Monaco"),
         ("austria", 2022, "Austria", "Red Bull Ring", "Spielberg, Austria"),
         ("silverstone", 2022, "Silverstone", "Silverstone Circuit", "Silverstone, UK"),
+        ("paul_ricard", 2022, "French", "Circuit Paul Ricard", "Le Castellet, France"),
         ("monza", 2022, "Monza", "Autodromo Nazionale Monza", "Monza, Italy"),
     ]
     maps: dict[str, dict[str, Any]] = {}

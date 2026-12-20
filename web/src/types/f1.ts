@@ -623,6 +623,7 @@ export const TELEMETRY_THEATRE_TRACKS = new Set([
   'mexico_city',
   'miami',
   'montreal',
+  'paul_ricard',
   'shanghai',
   'singapore',
   'spa_francorchamps',

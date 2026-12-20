@@ -243,7 +243,7 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(screen.getByText(/Post-Pen Grid/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('radio', { name: /Classified Finishers/i }));
-    expect(screen.getAllByText(/0\.813/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/0\.821/).length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole('radio', { name: /2026 Reg Break/i }));
     expect(screen.getByText(/14-Model Causal Ladder \(2026 Reg Break \(23 GPs\)\)/i)).toBeInTheDocument();
@@ -261,7 +261,7 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(
       screen.getByText(/Fixed km\/h vs\. Era-Quantile vs\. Lateral-G Corner Thresholds/i)
     ).toBeInTheDocument();
-    expect(screen.getByText(/Default Retained: lateral_g/i)).toBeInTheDocument();
+    expect(screen.getByText(/Default Retained: fixed_kmh/i)).toBeInTheDocument();
     expect(screen.getByText(/Seat-Swap Reality Check — Liam Lawson/i)).toBeInTheDocument();
     expect(screen.getByText(/R3 Suzuka Switch/i)).toBeInTheDocument();
 

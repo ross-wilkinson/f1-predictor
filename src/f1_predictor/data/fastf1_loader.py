@@ -12,7 +12,7 @@ import fastf1
 import numpy as np
 import pandas as pd
 
-from f1_predictor.config import PATHS
+from f1_predictor.config import PATHS, canonicalize_circuit_key
 
 logger = logging.getLogger(__name__)
 
@@ -42,45 +42,7 @@ class WeekendInfo:
     sessions: dict[str, pd.Timestamp | None]
 
 
-def canonicalize_circuit_key(location: str, event_name: str = "") -> str:
-    """Create a stable lowercase circuit identifier (e.g., 'monza', 'monaco')."""
-    raw = (location or event_name or "unknown").strip().lower()
-    mapping = {
-        "monza": "monza",
-        "monte carlo": "monaco",
-        "monaco": "monaco",
-        "silverstone": "silverstone",
-        "sakhir": "bahrain",
-        "bahrain": "bahrain",
-        "spielberg": "austria",
-        "spa-francorchamps": "spa",
-        "spa": "spa",
-        "suzuka": "suzuka",
-        "melbourne": "melbourne",
-        "jeddah": "jeddah",
-        "barcelona": "barcelona",
-        "montreal": "montreal",
-        "montréal": "montreal",
-        "budapest": "budapest",
-        "zandvoort": "zandvoort",
-        "baku": "baku",
-        "singapore": "singapore",
-        "austin": "austin",
-        "mexico city": "mexico",
-        "são paulo": "interlagos",
-        "sao paulo": "interlagos",
-        "las vegas": "las_vegas",
-        "lusail": "qatar",
-        "yas island": "abu_dhabi",
-        "yas marina": "abu_dhabi",
-        "imola": "imola",
-        "miami": "miami",
-        "shanghai": "shanghai",
-    }
-    for k, v in mapping.items():
-        if k in raw:
-            return v
-    return "".join(ch if ch.isalnum() else "_" for ch in raw).strip("_")
+# Re-exported from f1_predictor.config (`canonicalize_circuit_key`) so FastF1 and OpenF1 share identical circuit keys.
 
 
 def detect_weekend_format(event_format: str | None) -> WeekendFormat:
@@ -192,13 +154,32 @@ class FastF1Loader:
                         f"Session {year} {event} {cand} loaded with 0 laps."
                     )
                 if telemetry:
-                    # Verify at least one driver has car data available
+                    # Verify at least one lap has car data available (skip early-session telemetry gaps)
                     try:
-                        sample_lap = session.laps.pick_quicklaps().iloc[0]
+                        cand_laps = session.laps.pick_quicklaps()
                     except Exception:
-                        sample_lap = session.laps.iloc[0]
-                    car_data = sample_lap.get_car_data()
-                    if car_data is None or len(car_data) == 0:
+                        cand_laps = session.laps
+                    if cand_laps is None or len(cand_laps) == 0:
+                        cand_laps = session.laps
+                    has_tel = False
+                    for _, sample_lap in cand_laps.head(40).iterrows():
+                        try:
+                            car_data = sample_lap.get_car_data()
+                            if car_data is not None and len(car_data) > 0:
+                                has_tel = True
+                                break
+                        except Exception:
+                            continue
+                    if not has_tel and len(session.laps) > 0:
+                        for _, sample_lap in session.laps.iloc[::max(1, len(session.laps) // 25)].iterrows():
+                            try:
+                                car_data = sample_lap.get_car_data()
+                                if car_data is not None and len(car_data) > 0:
+                                    has_tel = True
+                                    break
+                            except Exception:
+                                continue
+                    if not has_tel:
                         raise SessionUnavailableError(
                             f"Session {year} {event} {cand} has no car telemetry yet."
                         )

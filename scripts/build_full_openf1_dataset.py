@@ -57,7 +57,30 @@ from f1_predictor.features.stints import detect_rookie_fp1_drivers, extract_stin
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger(__name__)
 
-_2022_FASTF1_EVENTS: tuple[str, ...] = ("Bahrain", "Monaco", "Silverstone", "Austria", "Monza")
+_2022_FASTF1_EVENTS: tuple[str, ...] = (
+    "Bahrain",
+    "Saudi Arabian",
+    "Australian",
+    "Emilia Romagna",
+    "Miami",
+    "Spanish",
+    "Monaco",
+    "Azerbaijan",
+    "Canadian",
+    "British",
+    "Austrian",
+    "French",
+    "Hungarian",
+    "Belgian",
+    "Dutch",
+    "Italian",
+    "Singapore",
+    "Japanese",
+    "United States",
+    "Mexico City",
+    "São Paulo",
+    "Abu Dhabi",
+)
 
 _TRACK_FP_COLS: tuple[str, ...] = (
     "pct_slow_corners",

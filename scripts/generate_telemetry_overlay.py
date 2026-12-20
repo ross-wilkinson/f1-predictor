@@ -129,6 +129,7 @@ _TELEMETRY_CIRCUIT_META: dict[str, dict[str, Any]] = {
     "las_vegas": {"track": "Las Vegas", "event_name": "Las Vegas Grand Prix", "circuit_full": "Las Vegas Strip Circuit", "length_km": 6.201, "drs_zones": 2},
     "lusail": {"track": "Lusail", "event_name": "Qatar Grand Prix", "circuit_full": "Lusail International Circuit", "length_km": 5.419, "drs_zones": 1},
     "yas_marina_circuit": {"track": "Abu Dhabi", "event_name": "Abu Dhabi Grand Prix", "circuit_full": "Yas Marina Circuit", "length_km": 5.281, "drs_zones": 2},
+    "paul_ricard": {"track": "Paul Ricard", "event_name": "French Grand Prix", "circuit_full": "Circuit Paul Ricard", "length_km": 5.842, "drs_zones": 2},
     "kuala_lumpur": {"track": "Sepang", "event_name": "Malaysian Grand Prix", "circuit_full": "Sepang International Circuit", "length_km": 5.543, "drs_zones": 2},
 }
 

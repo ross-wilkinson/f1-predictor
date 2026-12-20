@@ -69,6 +69,51 @@ CIRCUIT_CATALOG: dict[str, dict[str, Any]] = {
         "length_km": 5.412,
         "drs_zones": 3,
     },
+    "Jeddah": {
+        "track": "Jeddah",
+        "fastf1_event": "Saudi Arabian",
+        "openf1_query": "Jeddah",
+        "event_name": "Saudi Arabian Grand Prix",
+        "circuit_full": "Jeddah Corniche Circuit",
+        "length_km": 6.174,
+        "drs_zones": 3,
+    },
+    "Melbourne": {
+        "track": "Melbourne",
+        "fastf1_event": "Australian",
+        "openf1_query": "Melbourne",
+        "event_name": "Australian Grand Prix",
+        "circuit_full": "Albert Park Circuit",
+        "length_km": 5.278,
+        "drs_zones": 4,
+    },
+    "Imola": {
+        "track": "Imola",
+        "fastf1_event": "Emilia Romagna",
+        "openf1_query": "Imola",
+        "event_name": "Emilia Romagna Grand Prix",
+        "circuit_full": "Autodromo Enzo e Dino Ferrari",
+        "length_km": 4.909,
+        "drs_zones": 1,
+    },
+    "Miami": {
+        "track": "Miami",
+        "fastf1_event": "Miami",
+        "openf1_query": "Miami",
+        "event_name": "Miami Grand Prix",
+        "circuit_full": "Miami International Autodrome",
+        "length_km": 5.412,
+        "drs_zones": 3,
+    },
+    "Barcelona": {
+        "track": "Barcelona",
+        "fastf1_event": "Spanish",
+        "openf1_query": "Catalunya",
+        "event_name": "Spanish Grand Prix",
+        "circuit_full": "Circuit de Barcelona-Catalunya",
+        "length_km": 4.675,
+        "drs_zones": 2,
+    },
     "Monaco": {
         "track": "Monaco",
         "fastf1_event": "Monaco",
@@ -77,6 +122,24 @@ CIRCUIT_CATALOG: dict[str, dict[str, Any]] = {
         "circuit_full": "Circuit de Monaco",
         "length_km": 3.337,
         "drs_zones": 1,
+    },
+    "Baku": {
+        "track": "Baku",
+        "fastf1_event": "Azerbaijan",
+        "openf1_query": "Baku",
+        "event_name": "Azerbaijan Grand Prix",
+        "circuit_full": "Baku City Circuit",
+        "length_km": 6.003,
+        "drs_zones": 2,
+    },
+    "Montreal": {
+        "track": "Montreal",
+        "fastf1_event": "Canadian",
+        "openf1_query": "Montreal",
+        "event_name": "Canadian Grand Prix",
+        "circuit_full": "Circuit Gilles Villeneuve",
+        "length_km": 4.361,
+        "drs_zones": 3,
     },
     "Silverstone": {
         "track": "Silverstone",
@@ -96,6 +159,42 @@ CIRCUIT_CATALOG: dict[str, dict[str, Any]] = {
         "length_km": 4.318,
         "drs_zones": 3,
     },
+    "Paul Ricard": {
+        "track": "Paul Ricard",
+        "fastf1_event": "French",
+        "openf1_query": "Le Castellet",
+        "event_name": "French Grand Prix",
+        "circuit_full": "Circuit Paul Ricard",
+        "length_km": 5.842,
+        "drs_zones": 2,
+    },
+    "Budapest": {
+        "track": "Budapest",
+        "fastf1_event": "Hungarian",
+        "openf1_query": "Hungaroring",
+        "event_name": "Hungarian Grand Prix",
+        "circuit_full": "Hungaroring",
+        "length_km": 4.381,
+        "drs_zones": 2,
+    },
+    "Spa": {
+        "track": "Spa",
+        "fastf1_event": "Belgian",
+        "openf1_query": "Spa-Francorchamps",
+        "event_name": "Belgian Grand Prix",
+        "circuit_full": "Circuit de Spa-Francorchamps",
+        "length_km": 7.004,
+        "drs_zones": 2,
+    },
+    "Zandvoort": {
+        "track": "Zandvoort",
+        "fastf1_event": "Dutch",
+        "openf1_query": "Zandvoort",
+        "event_name": "Dutch Grand Prix",
+        "circuit_full": "Circuit Zandvoort",
+        "length_km": 4.259,
+        "drs_zones": 2,
+    },
     "Monza": {
         "track": "Monza",
         "fastf1_event": "Italian",
@@ -103,6 +202,60 @@ CIRCUIT_CATALOG: dict[str, dict[str, Any]] = {
         "event_name": "Italian Grand Prix",
         "circuit_full": "Autodromo Nazionale Monza",
         "length_km": 5.793,
+        "drs_zones": 2,
+    },
+    "Singapore": {
+        "track": "Singapore",
+        "fastf1_event": "Singapore",
+        "openf1_query": "Singapore",
+        "event_name": "Singapore Grand Prix",
+        "circuit_full": "Marina Bay Street Circuit",
+        "length_km": 5.063,
+        "drs_zones": 3,
+    },
+    "Suzuka": {
+        "track": "Suzuka",
+        "fastf1_event": "Japanese",
+        "openf1_query": "Suzuka",
+        "event_name": "Japanese Grand Prix",
+        "circuit_full": "Suzuka International Racing Course",
+        "length_km": 5.807,
+        "drs_zones": 1,
+    },
+    "Austin": {
+        "track": "Austin",
+        "fastf1_event": "United States",
+        "openf1_query": "Austin",
+        "event_name": "United States Grand Prix",
+        "circuit_full": "Circuit of the Americas",
+        "length_km": 5.513,
+        "drs_zones": 2,
+    },
+    "Mexico City": {
+        "track": "Mexico City",
+        "fastf1_event": "Mexico City",
+        "openf1_query": "Mexico City",
+        "event_name": "Mexico City Grand Prix",
+        "circuit_full": "Autódromo Hermanos Rodríguez",
+        "length_km": 4.304,
+        "drs_zones": 3,
+    },
+    "Interlagos": {
+        "track": "Interlagos",
+        "fastf1_event": "São Paulo",
+        "openf1_query": "Interlagos",
+        "event_name": "São Paulo Grand Prix",
+        "circuit_full": "Autódromo José Carlos Pace",
+        "length_km": 4.309,
+        "drs_zones": 2,
+    },
+    "Abu Dhabi": {
+        "track": "Abu Dhabi",
+        "fastf1_event": "Abu Dhabi",
+        "openf1_query": "Yas Marina",
+        "event_name": "Abu Dhabi Grand Prix",
+        "circuit_full": "Yas Marina Circuit",
+        "length_km": 5.281,
         "drs_zones": 2,
     },
 }
@@ -1083,7 +1236,8 @@ def build_lap_payload_from_fastf1(
             }
         )
 
-    lap_id = f"{year}_{track_key.lower()}_{session_code}_{drv_code}_{compound}"
+    track_slug = track_key.lower().replace(" ", "_")
+    lap_id = f"{year}_{track_slug}_{session_code}_{drv_code}_{compound}"
     meta_in = {
         "lapId": lap_id,
         "year": year,
@@ -1410,7 +1564,8 @@ def build_lap_payload_from_openf1(
             }
         )
 
-    lap_id = f"{year}_{track_key.lower()}_{session_code}_{drv_code}_{compound}"
+    track_slug = track_key.lower().replace(" ", "_")
+    lap_id = f"{year}_{track_slug}_{session_code}_{drv_code}_{compound}"
     meta_in = {
         "lapId": lap_id,
         "year": year,
@@ -1477,14 +1632,31 @@ def export_telemetry_library(
     seen_ids: set[str] = set()
     track_corner_cache: dict[str, tuple[pd.DataFrame, float]] = {}
 
-    # 1. Local Cached 2022 FastF1 Sessions (uniform Top-10 Qualifying P1-P10 across all 5 circuits)
+    # 1. Local Cached 2022 FastF1 Sessions (uniform Top-10 Qualifying P1-P10 across all 22 circuits)
     fastf1_plan: list[tuple[int, str, str, int, bool]] = [
         # (year, track_key, session_code, top_n_drivers, include_multi_compound)
         (2022, "Bahrain", "Q", 10, False),
+        (2022, "Jeddah", "Q", 10, False),
+        (2022, "Melbourne", "Q", 10, False),
+        (2022, "Imola", "Q", 10, False),
+        (2022, "Miami", "Q", 10, False),
+        (2022, "Barcelona", "Q", 10, False),
         (2022, "Monaco", "Q", 10, False),
-        (2022, "Austria", "Q", 10, False),
+        (2022, "Baku", "Q", 10, False),
+        (2022, "Montreal", "Q", 10, False),
         (2022, "Silverstone", "Q", 10, False),
+        (2022, "Austria", "Q", 10, False),
+        (2022, "Paul Ricard", "Q", 10, False),
+        (2022, "Budapest", "Q", 10, False),
+        (2022, "Spa", "Q", 10, False),
+        (2022, "Zandvoort", "Q", 10, False),
         (2022, "Monza", "Q", 10, False),
+        (2022, "Singapore", "Q", 10, False),
+        (2022, "Suzuka", "Q", 10, False),
+        (2022, "Austin", "Q", 10, False),
+        (2022, "Mexico City", "Q", 10, False),
+        (2022, "Interlagos", "Q", 10, False),
+        (2022, "Abu Dhabi", "Q", 10, False),
     ]
 
     for year, track_key, sess_code, top_n, multi_comp in fastf1_plan:

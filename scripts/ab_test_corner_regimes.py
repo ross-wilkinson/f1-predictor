@@ -47,10 +47,27 @@ PRACTICE_SESSION_PRIORITY: dict[str, int] = {
 
 FASTF1_2022_EVENTS: tuple[tuple[str, int, str, str], ...] = (
     ("bahrain", 2022, "Bahrain", "FP3"),
+    ("jeddah", 2022, "Saudi Arabian", "FP3"),
+    ("melbourne", 2022, "Australian", "FP3"),
+    ("imola", 2022, "Emilia Romagna", "FP1"),
+    ("miami", 2022, "Miami", "FP3"),
+    ("catalunya", 2022, "Spanish", "FP3"),
     ("monaco", 2022, "Monaco", "FP3"),
-    ("austria", 2022, "Austria", "FP1"),
+    ("baku", 2022, "Azerbaijan", "FP3"),
+    ("montreal", 2022, "Canadian", "FP2"),
     ("silverstone", 2022, "Silverstone", "FP3"),
+    ("austria", 2022, "Austria", "FP1"),
+    ("paul_ricard", 2022, "French", "FP3"),
+    ("hungaroring", 2022, "Hungarian", "FP2"),
+    ("spa_francorchamps", 2022, "Belgian", "FP3"),
+    ("zandvoort", 2022, "Dutch", "FP3"),
     ("monza", 2022, "Monza", "FP3"),
+    ("singapore", 2022, "Singapore", "FP2"),
+    ("suzuka", 2022, "Japanese", "FP3"),
+    ("austin", 2022, "United States", "FP3"),
+    ("mexico_city", 2022, "Mexico City", "FP3"),
+    ("interlagos", 2022, "São Paulo", "FP1"),
+    ("yas_marina_circuit", 2022, "Abu Dhabi", "FP3"),
 )
 
 REGIME_ARMS: tuple[str, ...] = ("fixed_kmh", "era_quantile", "lateral_g")

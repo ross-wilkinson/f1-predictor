@@ -121,19 +121,30 @@ _KNOWN_NEW_ENTRANT_YEARS: dict[str, int] = {
 
 DEFAULT_2022_CALENDAR_ROUNDS: dict[str, int] = {
     "bahrain": 1,
+    "jeddah": 2,
+    "melbourne": 3,
+    "imola": 4,
+    "miami": 5,
+    "catalunya": 6,
     "monaco": 7,
+    "baku": 8,
+    "montreal": 9,
     "silverstone": 10,
     "austria": 11,
+    "paul_ricard": 12,
+    "hungaroring": 13,
+    "spa_francorchamps": 14,
+    "zandvoort": 15,
     "monza": 16,
+    "singapore": 17,
+    "suzuka": 18,
+    "austin": 19,
+    "mexico_city": 20,
+    "interlagos": 21,
+    "yas_marina_circuit": 22,
 }
 
-DEFAULT_2022_ROUND_NUMS: dict[str, int] = {
-    "bahrain": 1,
-    "monaco": 2,
-    "silverstone": 3,
-    "austria": 4,
-    "monza": 5,
-}
+DEFAULT_2022_ROUND_NUMS: dict[str, int] = dict(DEFAULT_2022_CALENDAR_ROUNDS)
 
 HIERARCHICAL_COLUMNS: list[str] = [
     "quali_constructor_rolling_form",
