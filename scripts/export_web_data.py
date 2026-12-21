@@ -29,17 +29,17 @@ from ab_test_corner_regimes import (
     load_practice_telemetry_bundles,
     run_corner_regime_ab_test,
 )
+from benchmark_dynamic_driver_form import simulate_championship_r0_post_testing_ddf
 from benchmark_experience_driver_and_raw_testing import (
+    _fit_laplace_with_r1_testing_prior_spec,
     _resolve_testing_obs_generic,
     build_raw_lr_testing_matrix,
     fit_causal_raw_lr_testing_prior_map,
 )
 from benchmark_preseason_testing import (
-    _fit_laplace_with_r1_testing_prior,
     _resolve_r1_driver_testing_observations,
     build_driver_testing_matrix,
     fit_causal_driver_testing_map,
-    simulate_championship_r0_post_testing,
 )
 from f1_predictor.config import CORNER_CONFIG, PATHS, CornerConfig
 from f1_predictor.data import FastF1Loader
@@ -68,7 +68,11 @@ from f1_predictor.models.championship import (
     has_fastest_lap_point,
     rank_with_countback,
 )
-from f1_predictor.models.dynamic_pl import DynamicReversePLModel, generate_causal_stage1_scores
+from f1_predictor.models.dynamic_pl import (
+    DynamicReversePLModel,
+    generate_causal_stage1_scores,
+    load_pre_2022_driver_starts,
+)
 from f1_predictor.models.evaluation import MODEL_METADATA, PROB_OUTPUT_COLS, _resolve_race_masks
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -1377,14 +1381,14 @@ def _build_post_testing_payload(testing_by_year: dict[str, list[dict[str, Any]]]
     exp_bench = _load_optional_json(exp_bench_path) or {}
 
     mode_specs = (
-        ("pre_testing_r0", "Pre-Testing (R0)", "preseason", "w_0.00"),
+        ("pre_testing_r0", "Pre-Testing (R0)", "exp_pre", "experience_decay"),
         (
             "post_testing_lr_only_causal",
-            "Post-Testing R0+ (Raw Long-Run Pace %)",
+            "Post-Testing R0+ (Experience-Decay + Raw LR %)",
             "exp_post",
-            "static + raw_lr_pct",
+            "experience_decay + raw_lr_pct",
         ),
-        ("post_testing_ridge_causal", "Post-Testing R0+ (Causal Ridge)", "preseason", "ridge_causal"),
+        ("post_testing_ridge_causal", "Post-Testing R0+ (Causal Ridge, static)", "preseason", "ridge_causal"),
     )
 
     summary: dict[str, dict[str, list[dict[str, Any]]]] = {}
@@ -1409,6 +1413,8 @@ def _build_post_testing_payload(testing_by_year: dict[str, list[dict[str, Any]]]
             for out_mode, label, source, raw_key in mode_specs:
                 if source == "exp_post":
                     rec = exp_post_by_est_model.get((est, raw_key))
+                elif source == "exp_pre":
+                    rec = exp_pre_by_est_model.get((est, raw_key))
                 else:
                     rec = by_est_mode.get((est, raw_key))
                     if rec is None and raw_key == "w_0.00":
@@ -1455,8 +1461,8 @@ def _build_post_testing_payload(testing_by_year: dict[str, list[dict[str, Any]]]
         }
 
     return {
-        "method": "raw_lr_pct_causal",
-        "label": "Dynamic Reverse-PL + Bahrain Testing (Raw Long-Run Pace %)",
+        "method": "experience_decay_raw_lr_pct_causal",
+        "label": "Dynamic Reverse-PL (Experience-Decay) + Bahrain Testing (Raw Long-Run Pace %)",
         "summary": summary,
         "testingByYear": testing_by_year,
         "rawCorrelations": {
@@ -1496,6 +1502,18 @@ def _build_championship_payload(
     dyn_rows: list[dict[str, Any]] = []
     seasons: dict[str, dict[str, Any]] = {}
     testing_by_year: dict[str, list[dict[str, Any]]] = {}
+    pre_2022_starts = load_pre_2022_driver_starts()
+    exp_decay_spec: dict[str, Any] = {
+        "name": "experience_decay",
+        "dynamic_driver_form": True,
+        "driver_experience_mode": "experience_decay",
+        "eb_sigma_d_off": False,
+        "rho_d_vet": 0.96,
+        "sigma_d_off_vet": 0.10,
+        "rho_d_rookie": 0.70,
+        "sigma_d_off_rookie": 0.35,
+        "veteran_min_starts": 35,
+    }
 
     for yr in target_years:
         sdf = work[work["_year"] == yr].copy()
@@ -1547,14 +1565,27 @@ def _build_championship_payload(
         prior_years_df = work[work["_year"] < yr]
         regime = "stress_test_2026" if yr in stress_yrs else "eval_2023_2025"
 
-        # Seed causal Empirical-Bayes sigma_rw strictly on prior_years_df (year < yr)
+        # Seed causal Empirical-Bayes sigma_rw strictly on prior_years_df (year < yr).
+        # Both Pre-Testing (R0..Final) and Post-Testing (R0+..Final) championship exports share
+        # uncensored experience_decay driver form (pre-2022 Jolpica/Ergast career starts) so the
+        # R0 vs R0+ toggle isolates the Bahrain Pre-Season Testing prior apples-to-apples.
         m_seed = DynamicReversePLModel(
             likelihood="reverse_pl",
             backend="laplace",
             eb_sigma_rw=True,
+            dynamic_driver_form=True,
+            driver_experience_mode="experience_decay",
+            rho_d_vet=0.96,
+            sigma_d_off_vet=0.10,
+            rho_d_rookie=0.70,
+            sigma_d_off_rookie=0.35,
+            veteran_min_starts=35,
+            prior_career_starts=pre_2022_starts,
+            eb_sigma_d_off=False,
             random_state=seed + yr,
         ).fit(prior_years_df, target_col="race_position")
         sigma_rw_yr = float(m_seed.effective_sigma_rw_)
+        sigma_d_off_yr = float(m_seed.effective_sigma_d_off_)
 
         y_test: dict[str, float] = {}
         tau_test: dict[str, float] = {}
@@ -1619,6 +1650,15 @@ def _build_championship_payload(
                     backend="laplace",
                     sigma_rw=sigma_rw_yr,
                     eb_sigma_rw=False,
+                    dynamic_driver_form=True,
+                    driver_experience_mode="experience_decay",
+                    rho_d_vet=0.96,
+                    sigma_d_off_vet=0.10,
+                    rho_d_rookie=0.70,
+                    sigma_d_off_rookie=0.35,
+                    veteran_min_starts=35,
+                    prior_career_starts=pre_2022_starts,
+                    eb_sigma_d_off=False,
                     random_state=seed + yr * 100 + cp_r,
                 ).fit(train_r, target_col="race_position")
 
@@ -1671,7 +1711,7 @@ def _build_championship_payload(
 
             if has_post_testing:
                 if cp_r == 0:
-                    fc_pt = simulate_championship_r0_post_testing(
+                    fc_pt = simulate_championship_r0_post_testing_ddf(
                         m_seed,
                         sdf,
                         y_test=y_test,
@@ -1682,14 +1722,17 @@ def _build_championship_payload(
                         seed=mc_seed,
                     )
                 else:
-                    mod_pt, _, _ = _fit_laplace_with_r1_testing_prior(
+                    mod_pt = _fit_laplace_with_r1_testing_prior_spec(
                         train_r,
                         yr,
+                        exp_decay_spec,
                         sigma_rw=sigma_rw_yr,
+                        sigma_d_off_override=sigma_d_off_yr,
                         y_test=y_test,
                         tau_test=tau_test,
                         drv_diff_test=drv_diff_test,
                         drv_diff_tau=drv_diff_tau,
+                        prior_career_starts=pre_2022_starts,
                         random_state=seed + yr * 100 + cp_r,
                     )
                     fc_pt = mod_pt.simulate_championship_dynamic(
@@ -1715,7 +1758,7 @@ def _build_championship_payload(
             **({"postTestingCheckpoints": post_cp_list} if has_post_testing else {}),
         }
         logger.info(
-            "  [Dynamic Champ %d] %d pre-testing + %d post-testing (raw_lr_pct) checkpoints complete (eb_sigma_rw=%.2f)",
+            "  [Dynamic Champ %d] %d pre-testing + %d post-testing (experience_decay + raw_lr_pct) checkpoints complete (eb_sigma_rw=%.2f)",
             yr,
             len(cp_list),
             len(post_cp_list),

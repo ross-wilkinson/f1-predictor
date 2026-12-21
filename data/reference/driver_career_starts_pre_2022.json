@@ -1,0 +1,966 @@
+{
+  "meta": {
+    "description": "Exact F1 Grand Prix race starts and seasons entered strictly prior to 2022 (year < 2022).",
+    "source": "Jolpica/Ergast F1 API (https://api.jolpi.ca/ergast/f1/)",
+    "definition": "Race starts count Grand Prix entries with year < 2022 excluding DNS/DNQ/DNPQ/Withdrew.",
+    "n_total_drivers": 36,
+    "n_race_dataset_drivers": 34
+  },
+  "drivers": {
+    "ALB": {
+      "driver_code": "ALB",
+      "driver_id": "albon",
+      "full_name": "Alexander Albon",
+      "starts_pre_2022": 38,
+      "entries_pre_2022": 38,
+      "seasons_pre_2022": [
+        2019,
+        2020
+      ],
+      "n_seasons_pre_2022": 2,
+      "seasons_started_pre_2022": [
+        2019,
+        2020
+      ],
+      "debut_year": 2019,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "ALO": {
+      "driver_code": "ALO",
+      "driver_id": "alonso",
+      "full_name": "Fernando Alonso",
+      "starts_pre_2022": 334,
+      "entries_pre_2022": 336,
+      "seasons_pre_2022": [
+        2001,
+        2003,
+        2004,
+        2005,
+        2006,
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2021
+      ],
+      "n_seasons_pre_2022": 18,
+      "seasons_started_pre_2022": [
+        2001,
+        2003,
+        2004,
+        2005,
+        2006,
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2021
+      ],
+      "debut_year": 2001,
+      "non_start_entries_pre_2022": [
+        {
+          "season": 2005,
+          "round": 9,
+          "race_name": "United States Grand Prix",
+          "position_text": "W",
+          "status": "Withdrew",
+          "grid": "6",
+          "laps": 0
+        },
+        {
+          "season": 2017,
+          "round": 4,
+          "race_name": "Russian Grand Prix",
+          "position_text": "W",
+          "status": "Power Unit",
+          "grid": "15",
+          "laps": 0
+        }
+      ],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "ANT": {
+      "driver_code": "ANT",
+      "driver_id": "antonelli",
+      "full_name": "Kimi Antonelli",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2025,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "BEA": {
+      "driver_code": "BEA",
+      "driver_id": "bearman",
+      "full_name": "Oliver Bearman",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2024,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "BOR": {
+      "driver_code": "BOR",
+      "driver_id": "bortoleto",
+      "full_name": "Gabriel Bortoleto",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2025,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "BOT": {
+      "driver_code": "BOT",
+      "driver_id": "bottas",
+      "full_name": "Valtteri Bottas",
+      "starts_pre_2022": 178,
+      "entries_pre_2022": 179,
+      "seasons_pre_2022": [
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 9,
+      "seasons_started_pre_2022": [
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "debut_year": 2013,
+      "non_start_entries_pre_2022": [
+        {
+          "season": 2015,
+          "round": 1,
+          "race_name": "Australian Grand Prix",
+          "position_text": "W",
+          "status": "Withdrew",
+          "grid": "0",
+          "laps": 0
+        }
+      ],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "CAM": {
+      "driver_code": "CAM",
+      "driver_id": "rafael_camara",
+      "full_name": "Rafael Camara",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2026,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "COL": {
+      "driver_code": "COL",
+      "driver_id": "colapinto",
+      "full_name": "Franco Colapinto",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2024,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "DEV": {
+      "driver_code": "DEV",
+      "driver_id": "de_vries",
+      "full_name": "Nyck de Vries",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2022,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "DOO": {
+      "driver_code": "DOO",
+      "driver_id": "doohan",
+      "full_name": "Jack Doohan",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2024,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "DRU": {
+      "driver_code": "DRU",
+      "driver_id": "drugovich",
+      "full_name": "Felipe Drugovich",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": null,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": false,
+      "source": "jolpica_ergast_api"
+    },
+    "FIT": {
+      "driver_code": "FIT",
+      "driver_id": "pietro_fittipaldi",
+      "full_name": "Pietro Fittipaldi",
+      "starts_pre_2022": 2,
+      "entries_pre_2022": 2,
+      "seasons_pre_2022": [
+        2020
+      ],
+      "n_seasons_pre_2022": 1,
+      "seasons_started_pre_2022": [
+        2020
+      ],
+      "debut_year": 2020,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": false,
+      "source": "jolpica_ergast_api"
+    },
+    "GAS": {
+      "driver_code": "GAS",
+      "driver_id": "gasly",
+      "full_name": "Pierre Gasly",
+      "starts_pre_2022": 86,
+      "entries_pre_2022": 86,
+      "seasons_pre_2022": [
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 5,
+      "seasons_started_pre_2022": [
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "debut_year": 2017,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "HAD": {
+      "driver_code": "HAD",
+      "driver_id": "hadjar",
+      "full_name": "Isack Hadjar",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2025,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "HAM": {
+      "driver_code": "HAM",
+      "driver_id": "hamilton",
+      "full_name": "Lewis Hamilton",
+      "starts_pre_2022": 288,
+      "entries_pre_2022": 288,
+      "seasons_pre_2022": [
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 15,
+      "seasons_started_pre_2022": [
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "debut_year": 2007,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "HIR": {
+      "driver_code": "HIR",
+      "driver_id": "ryo_hirakawa",
+      "full_name": "Ryo Hirakawa",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2026,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "HUL": {
+      "driver_code": "HUL",
+      "driver_id": "hulkenberg",
+      "full_name": "Nico Hulkenberg",
+      "starts_pre_2022": 179,
+      "entries_pre_2022": 182,
+      "seasons_pre_2022": [
+        2010,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020
+      ],
+      "n_seasons_pre_2022": 10,
+      "seasons_started_pre_2022": [
+        2010,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020
+      ],
+      "debut_year": 2010,
+      "non_start_entries_pre_2022": [
+        {
+          "season": 2013,
+          "round": 1,
+          "race_name": "Australian Grand Prix",
+          "position_text": "W",
+          "status": "Fuel system",
+          "grid": "11",
+          "laps": 0
+        },
+        {
+          "season": 2015,
+          "round": 11,
+          "race_name": "Belgian Grand Prix",
+          "position_text": "W",
+          "status": "Power loss",
+          "grid": "11",
+          "laps": 0
+        },
+        {
+          "season": 2020,
+          "round": 4,
+          "race_name": "British Grand Prix",
+          "position_text": "W",
+          "status": "Power Unit",
+          "grid": "13",
+          "laps": 0
+        }
+      ],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "LAT": {
+      "driver_code": "LAT",
+      "driver_id": "latifi",
+      "full_name": "Nicholas Latifi",
+      "starts_pre_2022": 39,
+      "entries_pre_2022": 39,
+      "seasons_pre_2022": [
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 2,
+      "seasons_started_pre_2022": [
+        2020,
+        2021
+      ],
+      "debut_year": 2020,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "LAW": {
+      "driver_code": "LAW",
+      "driver_id": "lawson",
+      "full_name": "Liam Lawson",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2023,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "LEC": {
+      "driver_code": "LEC",
+      "driver_id": "leclerc",
+      "full_name": "Charles Leclerc",
+      "starts_pre_2022": 80,
+      "entries_pre_2022": 81,
+      "seasons_pre_2022": [
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 4,
+      "seasons_started_pre_2022": [
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "debut_year": 2018,
+      "non_start_entries_pre_2022": [
+        {
+          "season": 2021,
+          "round": 5,
+          "race_name": "Monaco Grand Prix",
+          "position_text": "W",
+          "status": "Driveshaft",
+          "grid": "1",
+          "laps": 0
+        }
+      ],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "LIN": {
+      "driver_code": "LIN",
+      "driver_id": "arvid_lindblad",
+      "full_name": "Arvid Lindblad",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2026,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "MAG": {
+      "driver_code": "MAG",
+      "driver_id": "kevin_magnussen",
+      "full_name": "Kevin Magnussen",
+      "starts_pre_2022": 119,
+      "entries_pre_2022": 120,
+      "seasons_pre_2022": [
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020
+      ],
+      "n_seasons_pre_2022": 7,
+      "seasons_started_pre_2022": [
+        2014,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020
+      ],
+      "debut_year": 2014,
+      "non_start_entries_pre_2022": [
+        {
+          "season": 2015,
+          "round": 1,
+          "race_name": "Australian Grand Prix",
+          "position_text": "W",
+          "status": "Withdrew",
+          "grid": "17",
+          "laps": 0
+        }
+      ],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "MSC": {
+      "driver_code": "MSC",
+      "driver_id": "mick_schumacher",
+      "full_name": "Mick Schumacher",
+      "starts_pre_2022": 22,
+      "entries_pre_2022": 22,
+      "seasons_pre_2022": [
+        2021
+      ],
+      "n_seasons_pre_2022": 1,
+      "seasons_started_pre_2022": [
+        2021
+      ],
+      "debut_year": 2021,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "NOR": {
+      "driver_code": "NOR",
+      "driver_id": "norris",
+      "full_name": "Lando Norris",
+      "starts_pre_2022": 60,
+      "entries_pre_2022": 60,
+      "seasons_pre_2022": [
+        2019,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 3,
+      "seasons_started_pre_2022": [
+        2019,
+        2020,
+        2021
+      ],
+      "debut_year": 2019,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "OCO": {
+      "driver_code": "OCO",
+      "driver_id": "ocon",
+      "full_name": "Esteban Ocon",
+      "starts_pre_2022": 89,
+      "entries_pre_2022": 89,
+      "seasons_pre_2022": [
+        2016,
+        2017,
+        2018,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 5,
+      "seasons_started_pre_2022": [
+        2016,
+        2017,
+        2018,
+        2020,
+        2021
+      ],
+      "debut_year": 2016,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "PER": {
+      "driver_code": "PER",
+      "driver_id": "perez",
+      "full_name": "Sergio Perez",
+      "starts_pre_2022": 213,
+      "entries_pre_2022": 215,
+      "seasons_pre_2022": [
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 11,
+      "seasons_started_pre_2022": [
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "debut_year": 2011,
+      "non_start_entries_pre_2022": [
+        {
+          "season": 2011,
+          "round": 6,
+          "race_name": "Monaco Grand Prix",
+          "position_text": "W",
+          "status": "Injury",
+          "grid": "0",
+          "laps": 0
+        },
+        {
+          "season": 2014,
+          "round": 2,
+          "race_name": "Malaysian Grand Prix",
+          "position_text": "W",
+          "status": "Withdrew",
+          "grid": "14",
+          "laps": 0
+        }
+      ],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "PIA": {
+      "driver_code": "PIA",
+      "driver_id": "piastri",
+      "full_name": "Oscar Piastri",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2023,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "RIC": {
+      "driver_code": "RIC",
+      "driver_id": "ricciardo",
+      "full_name": "Daniel Ricciardo",
+      "starts_pre_2022": 210,
+      "entries_pre_2022": 210,
+      "seasons_pre_2022": [
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 11,
+      "seasons_started_pre_2022": [
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "debut_year": 2011,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "RUS": {
+      "driver_code": "RUS",
+      "driver_id": "russell",
+      "full_name": "George Russell",
+      "starts_pre_2022": 60,
+      "entries_pre_2022": 60,
+      "seasons_pre_2022": [
+        2019,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 3,
+      "seasons_started_pre_2022": [
+        2019,
+        2020,
+        2021
+      ],
+      "debut_year": 2019,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "SAI": {
+      "driver_code": "SAI",
+      "driver_id": "sainz",
+      "full_name": "Carlos Sainz",
+      "starts_pre_2022": 140,
+      "entries_pre_2022": 141,
+      "seasons_pre_2022": [
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 7,
+      "seasons_started_pre_2022": [
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "debut_year": 2015,
+      "non_start_entries_pre_2022": [
+        {
+          "season": 2020,
+          "round": 7,
+          "race_name": "Belgian Grand Prix",
+          "position_text": "W",
+          "status": "Exhaust",
+          "grid": "7",
+          "laps": 0
+        }
+      ],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "SAR": {
+      "driver_code": "SAR",
+      "driver_id": "sargeant",
+      "full_name": "Logan Sargeant",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2023,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "STR": {
+      "driver_code": "STR",
+      "driver_id": "stroll",
+      "full_name": "Lance Stroll",
+      "starts_pre_2022": 100,
+      "entries_pre_2022": 100,
+      "seasons_pre_2022": [
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 5,
+      "seasons_started_pre_2022": [
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "debut_year": 2017,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "TSU": {
+      "driver_code": "TSU",
+      "driver_id": "tsunoda",
+      "full_name": "Yuki Tsunoda",
+      "starts_pre_2022": 21,
+      "entries_pre_2022": 22,
+      "seasons_pre_2022": [
+        2021
+      ],
+      "n_seasons_pre_2022": 1,
+      "seasons_started_pre_2022": [
+        2021
+      ],
+      "debut_year": 2021,
+      "non_start_entries_pre_2022": [
+        {
+          "season": 2021,
+          "round": 14,
+          "race_name": "Italian Grand Prix",
+          "position_text": "W",
+          "status": "Brakes",
+          "grid": "0",
+          "laps": 0
+        }
+      ],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "VER": {
+      "driver_code": "VER",
+      "driver_id": "max_verstappen",
+      "full_name": "Max Verstappen",
+      "starts_pre_2022": 141,
+      "entries_pre_2022": 141,
+      "seasons_pre_2022": [
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 7,
+      "seasons_started_pre_2022": [
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "debut_year": 2015,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "VET": {
+      "driver_code": "VET",
+      "driver_id": "vettel",
+      "full_name": "Sebastian Vettel",
+      "starts_pre_2022": 279,
+      "entries_pre_2022": 280,
+      "seasons_pre_2022": [
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "n_seasons_pre_2022": 15,
+      "seasons_started_pre_2022": [
+        2007,
+        2008,
+        2009,
+        2010,
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "debut_year": 2007,
+      "non_start_entries_pre_2022": [
+        {
+          "season": 2016,
+          "round": 2,
+          "race_name": "Bahrain Grand Prix",
+          "position_text": "W",
+          "status": "Engine",
+          "grid": "3",
+          "laps": 0
+        }
+      ],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    },
+    "ZHO": {
+      "driver_code": "ZHO",
+      "driver_id": "zhou",
+      "full_name": "Guanyu Zhou",
+      "starts_pre_2022": 0,
+      "entries_pre_2022": 0,
+      "seasons_pre_2022": [],
+      "n_seasons_pre_2022": 0,
+      "seasons_started_pre_2022": [],
+      "debut_year": 2022,
+      "non_start_entries_pre_2022": [],
+      "in_race_dataset": true,
+      "source": "jolpica_ergast_api"
+    }
+  }
+}

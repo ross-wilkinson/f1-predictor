@@ -158,8 +158,8 @@ function formatSigned(value: number, decimals: number, suffix = ''): string {
 
 function formatPostTestingModeLabel(row: PostTestingSummaryRow): string {
   if (row.mode === 'pre_testing_r0') return 'Pre-Testing R0';
-  if (row.mode === 'post_testing_lr_only_causal') return 'Post-Testing (Raw Long-Run %)';
-  if (row.mode === 'post_testing_ridge_causal') return 'Post-Testing (Ridge)';
+  if (row.mode === 'post_testing_lr_only_causal') return 'Post-Testing (Exp-Decay + Raw LR %)';
+  if (row.mode === 'post_testing_ridge_causal') return 'Post-Testing (Ridge, static)';
   return row.label;
 }
 
@@ -1572,7 +1572,7 @@ export function ChampionshipPage() {
           <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-[11px] font-bold text-accent">
             <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
             {isPostTestingActive
-              ? 'Dynamic Reverse-PL · Bahrain Testing Prior'
+              ? 'Dynamic Reverse-PL (Exp-Decay) · Bahrain Testing Prior'
               : 'Dynamic State-Space Reverse-PL'}
           </span>
         </div>
@@ -3353,15 +3353,28 @@ export function ChampionshipPage() {
                 </span>
               </div>
               <h2 className="text-[18px] font-bold tracking-tight text-ink-primary">
-                Causal Bahrain Testing Prior: Raw Long-Run Pace % &amp; R0+ Accuracy
+                Causal Bahrain Testing Prior: Experience-Decay + Raw Long-Run Pace %
               </h2>
               <p className="max-w-4xl text-[12.5px] leading-relaxed text-ink-secondary">
                 Adding unstandardized fuel-corrected Bahrain pre-season testing pace (fit strictly
-                on prior seasons) shifts pre-season{' '}
+                on prior seasons) onto uncensored{' '}
+                <span className="font-mono text-[11.5px] text-ink-primary">experience_decay</span>{' '}
+                driver form (pre-2022 Jolpica/Ergast career starts) shifts pre-season{' '}
                 <span className="font-semibold text-ink-primary">R0</span> rankings into{' '}
                 <span className="font-semibold text-ink-primary">R0+</span>. Under the 2026
-                regulation reset, Raw Long-Run Pace (%) cuts WCC Position Sum Error by 63% (32 → 12)
-                and WDC by 56% (140 → 62).
+                regulation reset,{' '}
+                <span className="font-mono text-[11.5px] text-ink-primary">
+                  experience_decay + raw_lr_pct
+                </span>{' '}
+                cuts WCC Position Sum Error by 67% (30 → 10; 7/11 exact, 3/3 Top-3) and full-field
+                WDC error by 55% (146 → 66; active 22-driver grid 132 → 54 re-normalized).{' '}
+                <strong className="text-ink-primary">Trade-off:</strong>{' '}
+                <span className="font-mono text-[11.5px]">static + raw_lr_pct</span> still slightly
+                edges <span className="font-mono text-[11.5px]">experience_decay</span> on
+                2023–2025 WDC (Pos MAE 2.494 vs. 2.524 at R0..R5; Pre-Testing BrCh 0.0042 vs.
+                0.0060), while <span className="font-mono text-[11.5px]">experience_decay</span>{' '}
+                ties/improves WCC everywhere (2023–2025 R0+: 12.67 vs. 13.33; 2026 R0+: 10 vs. 12)
+                and sharpens 2026 WDC calibration and sophomore/rookie responsiveness (ANT: P8 → P7).
               </p>
             </div>
 

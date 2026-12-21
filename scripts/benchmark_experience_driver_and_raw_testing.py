@@ -61,6 +61,7 @@ from f1_predictor.models.dynamic_pl import (  # noqa: E402
     DEFAULT_SIGMA_D_OFF_GRID,
     DynamicReversePLModel,
     _safe_cholesky,
+    load_pre_2022_driver_starts,
 )
 from scripts.benchmark_dynamic_driver_form import (  # noqa: E402
     _compute_r0_prior_and_post,
@@ -283,6 +284,7 @@ def _make_model(
     sigma_rw: float | None = None,
     sigma_d_off_override: float | None = None,
     eb_sigma_rw: bool = False,
+    prior_career_starts: dict[str, int] | None = None,
     random_state: int = 42,
 ) -> DynamicReversePLModel:
     use_eb_d_off = bool(spec.get("eb_sigma_d_off", False)) and sigma_d_off_override is None
@@ -290,6 +292,11 @@ def _make_model(
         sigma_d_off_override
         if sigma_d_off_override is not None
         else spec.get("sigma_d_off", 0.35)
+    )
+    use_prior_starts = (
+        prior_career_starts
+        if spec.get("driver_experience_mode", "uniform") == "experience_decay"
+        else None
     )
     return DynamicReversePLModel(
         likelihood="reverse_pl",
@@ -305,6 +312,7 @@ def _make_model(
         rho_d_rookie=float(spec.get("rho_d_rookie", 0.70)),
         sigma_d_off_rookie=float(spec.get("sigma_d_off_rookie", 0.35)),
         veteran_min_starts=int(spec.get("veteran_min_starts", 35)),
+        prior_career_starts=use_prior_starts,
         eb_sigma_d_off=use_eb_d_off,
         sigma_d_off_grid=DEFAULT_SIGMA_D_OFF_GRID,
         random_state=random_state,
@@ -322,6 +330,7 @@ def _fit_laplace_with_r1_testing_prior_spec(
     tau_test: dict[str, float],
     drv_diff_test: dict[tuple[str, str], float] | None = None,
     drv_diff_tau: dict[tuple[str, str], float] | None = None,
+    prior_career_starts: dict[str, int] | None = None,
     random_state: int = 42,
 ) -> DynamicReversePLModel:
     """Exact joint Laplace posterior combining history + realized rounds 1..r + R1 testing likelihoods."""
@@ -330,6 +339,7 @@ def _fit_laplace_with_r1_testing_prior_spec(
         sigma_rw=sigma_rw,
         sigma_d_off_override=sigma_d_off_override,
         eb_sigma_rw=False,
+        prior_career_starts=prior_career_starts,
         random_state=random_state,
     )
     # Lock eb_sigma_d_off off during online rounds since sigma_d_off was selected strictly pre-season
@@ -558,6 +568,7 @@ def run_benchmark(*, n_sims: int = 2000, max_rolling_round: int = 5, seed: int =
     tables_2026_r0_post: dict[str, Any] = {}
 
     spec_by_name = {sp["name"]: sp for sp in PRETEST_SPECS}
+    pre_2022_starts = load_pre_2022_driver_starts()
 
     for yr in list(EVAL_YEARS) + list(STRESS_YEARS):
         sdf = work[work["year"] == yr].copy()
@@ -616,15 +627,22 @@ def run_benchmark(*, n_sims: int = 2000, max_rolling_round: int = 5, seed: int =
             },
         }
 
-        # Audit causal experience tiers entering year `yr`
-        prior_starts_map: dict[str, int] = prior_df.groupby("Driver").size().to_dict()
-        dev_drivers = sorted(
-            f"{d}({int(prior_starts_map.get(d, 0))})"
+        # Audit causal experience tiers entering year `yr` (pre-2022 + causal 2022..yr-1)
+        in_ds_prior: dict[str, int] = prior_df.groupby("Driver").size().to_dict()
+        total_prior_starts = {
+            d: int(pre_2022_starts.get(d, 0)) + int(in_ds_prior.get(d, 0))
             for d in true_d_names
-            if 0 < int(prior_starts_map.get(d, 0)) < 35
+        }
+        dev_drivers = sorted(
+            f"{d}({total_prior_starts[d]})"
+            for d in true_d_names
+            if 0 < total_prior_starts[d] < 35
         )
-        rookie_drivers = sorted(d for d in true_d_names if int(prior_starts_map.get(d, 0)) == 0)
-        vet_drivers = sorted(d for d in true_d_names if int(prior_starts_map.get(d, 0)) >= 35)
+        rookie_drivers = sorted(
+            d for d in true_d_names
+            if int(in_ds_prior.get(d, 0)) == 0 and int(pre_2022_starts.get(d, 0)) == 0
+        )
+        vet_drivers = sorted(d for d in true_d_names if total_prior_starts[d] >= 35)
         experience_audit_by_year[str(yr)] = {
             "n_veterans_ge_35": len(vet_drivers),
             "n_developing_1_to_34": len(dev_drivers),
@@ -646,9 +664,12 @@ def run_benchmark(*, n_sims: int = 2000, max_rolling_round: int = 5, seed: int =
 
         for sp in PRETEST_SPECS:
             m_name = sp["name"]
-            m_seed = _make_model(sp, eb_sigma_rw=True, random_state=seed + yr).fit(
-                prior_df, target_col="race_position"
-            )
+            m_seed = _make_model(
+                sp,
+                eb_sigma_rw=True,
+                prior_career_starts=pre_2022_starts,
+                random_state=seed + yr,
+            ).fit(prior_df, target_col="race_position")
             seed_models[m_name] = m_seed
             seed_rw[m_name] = float(m_seed.effective_sigma_rw_)
             seed_d_off[m_name] = float(m_seed.effective_sigma_d_off_)
@@ -678,6 +699,7 @@ def run_benchmark(*, n_sims: int = 2000, max_rolling_round: int = 5, seed: int =
                         sigma_rw=seed_rw[m_name],
                         sigma_d_off_override=seed_d_off[m_name],
                         eb_sigma_rw=False,
+                        prior_career_starts=pre_2022_starts,
                         random_state=seed + yr * 100 + r,
                     ).fit(train_r, target_col="race_position")
 
@@ -717,6 +739,7 @@ def run_benchmark(*, n_sims: int = 2000, max_rolling_round: int = 5, seed: int =
                     sigma_rw=seed_rw[m_name],
                     sigma_d_off_override=seed_d_off[m_name],
                     eb_sigma_rw=False,
+                    prior_career_starts=pre_2022_starts,
                     random_state=seed + yr * 100 + R_total,
                 ).fit(train_23, target_col="race_position")
                 d_act_23 = [d for c in fin.constructors for d in fin.active_lineup.get(c, [])]
@@ -772,6 +795,7 @@ def run_benchmark(*, n_sims: int = 2000, max_rolling_round: int = 5, seed: int =
                         tau_test=tau_t,
                         drv_diff_test=drv_diff_test_yr,
                         drv_diff_tau=drv_diff_tau_yr,
+                        prior_career_starts=pre_2022_starts,
                         random_state=seed + yr * 100 + r,
                     )
                     fc_pt = mod_pt.simulate_championship_dynamic(sdf, upto_round=r, n_sims=n_sims, rng=mc_seed)

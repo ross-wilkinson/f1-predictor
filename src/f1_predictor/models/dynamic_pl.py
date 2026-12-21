@@ -45,9 +45,11 @@ Windows backend note:
 
 from __future__ import annotations
 
+import json
 import os
 import warnings
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Literal, Mapping, Sequence
 
 import numpy as np
@@ -56,6 +58,8 @@ from scipy.optimize import minimize
 from scipy.sparse import csc_matrix, coo_matrix
 from scipy.sparse.linalg import splu
 from scipy.special import logsumexp
+
+from f1_predictor.config import PATHS
 
 from f1_predictor.features.hierarchical import (
     apply_teammate_practice_imputation,
@@ -96,6 +100,18 @@ DriverExperienceMode = Literal["uniform", "experience_decay"]
 
 DEFAULT_SIGMA_RW_GRID: tuple[float, ...] = (0.04, 0.07, 0.10, 0.13, 0.16, 0.20, 0.25, 0.32)
 DEFAULT_SIGMA_D_OFF_GRID: tuple[float, ...] = (0.05, 0.10, 0.15, 0.20, 0.25, 0.35)
+
+
+def load_pre_2022_driver_starts(path: Path | str | None = None) -> dict[str, int]:
+    """Load exact pre-2022 F1 Grand Prix race starts per driver code from reference JSON."""
+    ref_path = (
+        Path(path)
+        if path is not None
+        else PATHS.root / "data" / "reference" / "driver_career_starts_pre_2022.json"
+    )
+    payload = json.loads(ref_path.read_text(encoding="utf-8"))
+    drivers = payload.get("drivers", {})
+    return {str(code): int(rec["starts_pre_2022"]) for code, rec in drivers.items()}
 
 
 def forward_pl_loglik_single(theta_ordered: np.ndarray) -> float:
@@ -717,6 +733,7 @@ class DynamicReversePLModel:
         sigma_d_off_rookie: float = 0.35,
         veteran_min_starts: int = 35,
         rookie_prior_sd_mult: float = 1.0,
+        prior_career_starts: Mapping[str, int] | None = None,
         eb_sigma_d_off: bool = False,
         sigma_d_off_grid: Sequence[float] = DEFAULT_SIGMA_D_OFF_GRID,
         eb_sigma_rw: bool = False,
@@ -758,6 +775,11 @@ class DynamicReversePLModel:
         self.sigma_d_off_rookie = float(sigma_d_off_rookie)
         self.veteran_min_starts = int(veteran_min_starts)
         self.rookie_prior_sd_mult = float(rookie_prior_sd_mult)
+        self.prior_career_starts: dict[str, int] = (
+            {str(k): int(v) for k, v in prior_career_starts.items()}
+            if prior_career_starts is not None
+            else {}
+        )
         self.eb_sigma_d_off = bool(eb_sigma_d_off)
         self.sigma_d_off_grid = tuple(float(v) for v in sigma_d_off_grid)
         self.eb_sigma_rw = bool(eb_sigma_rw)
@@ -905,7 +927,7 @@ class DynamicReversePLModel:
             return 0.0, self.effective_sigma_d_, False
         ty = int(target_year)
         if ty > y_prev:
-            n_prior_starts = sum(
+            n_prior_starts = int(self.prior_career_starts.get(driver, 0)) + sum(
                 cnt for (d_k, y_k), cnt in self.d_starts_by_year_.items() if d_k == driver and y_k < ty
             )
             rho_base, sig_base = self._driver_transition_hyperparams(
@@ -1013,7 +1035,7 @@ class DynamicReversePLModel:
         if self.dynamic_driver_form:
             active_dy = sorted({(int(y), str(d)) for d, y in zip(used_drvs, used_yrs)})
             for yr_d, drv in active_dy:
-                n_prior_starts = sum(
+                n_prior_starts = int(self.prior_career_starts.get(drv, 0)) + sum(
                     cnt for (d_k, y_k), cnt in d_starts_by_year.items() if d_k == drv and y_k < yr_d
                 )
                 n_prior_seasons = sum(

@@ -111,24 +111,24 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(screen.getByRole('columnheader', { name: /^Actual$/i })).toBeInTheDocument();
 
     // Verify streamlined 7-column layout and 2026 R0 WDC ordering by expectedFinalRank
-    // (SAI P7 / avg 11.32 directly above HAM P8 / avg 11.51 despite lower mean pts)
+    // (RUS P4 / avg 9.64 directly above PIA P5 / avg 9.85 despite lower mean pts)
     const standingsTable = screen.getAllByRole('table')[0];
     expect(within(standingsTable).getAllByRole('columnheader')).toHaveLength(7);
     const standingsRows = within(standingsTable).getAllByRole('row').slice(1);
-    const saiIdx = standingsRows.findIndex(
+    const rusR0Idx = standingsRows.findIndex(
       (r) =>
-        within(r).queryByText('SAI') &&
-        within(r).queryByText('P7') &&
-        within(r).queryByText('avg 11.32')
+        within(r).queryByText('RUS') &&
+        within(r).queryByText('P4') &&
+        within(r).queryByText('avg 9.64')
     );
-    const hamIdx = standingsRows.findIndex(
+    const piaR0Idx = standingsRows.findIndex(
       (r) =>
-        within(r).queryByText('HAM') &&
-        within(r).queryByText('P8') &&
-        within(r).queryByText('avg 11.51')
+        within(r).queryByText('PIA') &&
+        within(r).queryByText('P5') &&
+        within(r).queryByText('avg 9.85')
     );
-    expect(saiIdx).toBeGreaterThanOrEqual(0);
-    expect(hamIdx).toBe(saiIdx + 1);
+    expect(rusR0Idx).toBeGreaterThanOrEqual(0);
+    expect(piaR0Idx).toBe(rusR0Idx + 1);
 
     const seasonGroup = screen.getByRole('radiogroup', { name: /Championship season/i });
     // Defaults to latest season (2026) and R0 Pre-Season prediction
@@ -426,6 +426,10 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(
       within(impactSection).getByText(/Bahrain Pre-Season Testing Impact \(R0 vs\. R0\+\)/i)
     ).toBeInTheDocument();
+    expect(
+      within(impactSection).getByText(/experience_decay \+ raw_lr_pct/i)
+    ).toBeInTheDocument();
+    expect(within(impactSection).getByText(/static \+ raw_lr_pct/i)).toBeInTheDocument();
     expect(within(impactSection).getByText(/ρ = \+0\.909/i)).toBeInTheDocument();
     expect(within(impactSection).getByText(/2026 Bahrain Testing Ranking vs\. Actual WCC/i)).toBeInTheDocument();
     expect(within(impactSection).getAllByText(/319/).length).toBeGreaterThanOrEqual(1);
@@ -452,22 +456,26 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(within(astonRow!).getByTitle(/Projected P10/i)).toBeInTheDocument();
     expect(within(cadillacRow!).getByTitle(/Projected P11/i)).toBeInTheDocument();
 
-    // Compare Your Predictions model label & score updated to Post-Testing R0+ (WCC 2026: 30 -> 12)
-    expect(screen.getByTestId('compare-model-pos-sum-err')).toHaveTextContent('12');
+    // Compare Your Predictions model label & score updated to Post-Testing R0+ (WCC 2026: 30 -> 10)
+    expect(screen.getByTestId('compare-model-pos-sum-err')).toHaveTextContent('10');
     expect(screen.getByText(/Scorecard · You vs\. Dynamic Reverse-PL R0\+/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Copy Model R0\+ Order/i })).toBeInTheDocument();
 
-    // Switch back to WDC under Post-Testing R0+ -> verify VER P1, RUS P3, ANT P8, ALO P18
+    // Switch back to WDC under Post-Testing R0+ -> verify VER P1, LEC P2, RUS P3, HAM P6, ANT P7, ALO P19
     fireEvent.click(screen.getByRole('radio', { name: /Drivers \(WDC\)/i }));
     const wdcTable = screen.getAllByRole('table')[0];
     const wdcRows = within(wdcTable).getAllByRole('row').slice(1);
     const verRow = wdcRows.find((r) => within(r).queryByText('VER'));
+    const lecRow = wdcRows.find((r) => within(r).queryByText('LEC'));
     const rusRow = wdcRows.find((r) => within(r).queryByText('RUS'));
+    const hamRow = wdcRows.find((r) => within(r).queryByText('HAM'));
     const antRow = wdcRows.find((r) => within(r).queryByText('ANT'));
     const aloRow = wdcRows.find((r) => within(r).queryByText('ALO'));
     expect(verRow && within(verRow).getByTitle(/Projected P1/i)).toBeTruthy();
+    expect(lecRow && within(lecRow).getByTitle(/Projected P2/i)).toBeTruthy();
     expect(rusRow && within(rusRow).getByTitle(/Projected P3/i)).toBeTruthy();
-    expect(antRow && within(antRow).getByTitle(/Projected P8/i)).toBeTruthy();
-    expect(aloRow && within(aloRow).getByTitle(/Projected P18/i)).toBeTruthy();
+    expect(hamRow && within(hamRow).getByTitle(/Projected P6/i)).toBeTruthy();
+    expect(antRow && within(antRow).getByTitle(/Projected P7/i)).toBeTruthy();
+    expect(aloRow && within(aloRow).getByTitle(/Projected P19/i)).toBeTruthy();
   });
 });

@@ -21,6 +21,7 @@ from f1_predictor.models.dynamic_pl import (
     LinearFixedOnlyModel,
     forward_pl_loglik_single,
     generate_causal_stage1_scores,
+    load_pre_2022_driver_starts,
     score_dynamic_race_probabilities,
     standardize_within_weekend,
 )
@@ -713,3 +714,41 @@ def test_eb_sigma_d_off_selection_and_single_year_fallback() -> None:
     assert m_single.diagnostics_["has_driver_off_season"] is False
     assert abs(m_single.effective_sigma_d_off_ - 0.35) < 1e-12
     assert m_single.eb_d_off_history_ == []
+
+
+def test_experience_decay_prior_career_starts_uncensors_veterans() -> None:
+    """Verify pre-2022 starts uncensor veterans while keeping 2022+ rookies developing."""
+    starts = load_pre_2022_driver_starts()
+    assert starts["ALO"] == 334
+    assert starts["HAM"] == 288
+    assert starts["VER"] == 141
+    assert starts["HUL"] == 179
+    assert starts["PIA"] == 0
+    assert starts["ANT"] == 0
+    assert starts["LIN"] == 0
+
+    # Synthetic 2022-2023 grid: ALO (334 pre-2022), HUL (179 pre-2022, 2 starts in 2022),
+    # and ZHO (0 pre-2022, 10 starts in 2022). Entering 2023, ALO & HUL are veterans while ZHO is developing.
+    df = _make_synthetic_f1_season(years=(2022, 2023), rounds_per_year=10, seed=173)
+    df["Driver"] = df["Driver"].replace({"VER": "ALO", "HUL": "VET", "PER": "HUL", "MAG": "ZHO"})
+    # Give HUL only 2 starts in 2022 (mimicking 2022 sub appearances)
+    df = df[~((df["year"] == 2022) & (df["Driver"] == "HUL") & (df["round_num"] > 2))].copy()
+
+    model = DynamicReversePLModel(
+        backend="laplace",
+        dynamic_driver_form=True,
+        driver_experience_mode="experience_decay",
+        prior_career_starts=starts,
+        veteran_min_starts=35,
+        random_state=173,
+    ).fit(df, target_col="race_position")
+
+    assert model.d_prior_starts_before_year_[("ALO", 2023)] == 334 + 10
+    assert model.d_prior_starts_before_year_[("HUL", 2023)] == 179 + 2
+    assert model.d_prior_starts_before_year_[("ZHO", 2023)] == 0 + 10
+
+    # Entering 2024: ALO/HUL stay veterans, ZHO stays developing (20 < 35), unseen ANT is debutant
+    assert model._driver_step_params("ALO", 2024) == pytest.approx((0.96, 0.10, True))
+    assert model._driver_step_params("HUL", 2024) == pytest.approx((0.96, 0.10, True))
+    assert model._driver_step_params("ZHO", 2024) == pytest.approx((0.70, 0.35, True))
+    assert model._driver_step_params("ANT", 2024) == pytest.approx((0.0, 0.55, False))
