@@ -4,6 +4,8 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Gauge,
   RotateCcw,
   Sliders,
@@ -525,6 +527,8 @@ export function RacePredictorPage() {
   );
   const [compareDrivers, setCompareDrivers] = useState<[string, string]>(['', '']);
   const [evidenceTab, setEvidenceTab] = useState<'waterfall' | 'h2h'>('waterfall');
+  const [underHoodOpen, setUnderHoodOpen] = useState<boolean>(false);
+  const [inspectedDriver, setInspectedDriver] = useState<string | null>(null);
 
   const weekend = useMemo(
     () => sortedWeekends.find((w) => w.id === selectedWeekendId) ?? sortedWeekends[0],
@@ -804,31 +808,54 @@ export function RacePredictorPage() {
     weights,
   ]);
 
-  const handleRowClick = (driverCode: string) => {
+  const scrollToUnderHood = () => {
+    setUnderHoodOpen(true);
+    window.setTimeout(() => {
+      document.getElementById('under-the-hood')?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    }, 60);
+  };
+
+  const handleRowClick = (driverCode: string, revealDrawer = true) => {
+    setInspectedDriver(driverCode);
     if (evidenceTab === 'waterfall') {
       setCompareDrivers([driverCode, drvB === driverCode ? drvA : drvB]);
-    } else {
-      if (driverCode === drvA) return;
+    } else if (driverCode !== drvA) {
       setCompareDrivers([drvA, driverCode]);
+    }
+    if (revealDrawer && !underHoodOpen) {
+      scrollToUnderHood();
     }
   };
 
+  const weekendFormatLabel =
+    weekend.weekendFormat === 'sprint'
+      ? `Sprint · ${weekend.sessionsUsed.join(' + ')}`
+      : weekend.sessionsUsed.join(',') === 'FP1,FP2,FP3'
+        ? 'Standard · FP1–FP3'
+        : `Standard · ${weekend.sessionsUsed.join(' + ')}`;
+
+  const top3HitsCount =
+    metrics.top3HitRate !== null ? Math.round(metrics.top3HitRate * 3) : null;
+
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
       {/* Editorial Hero Header */}
       <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1.5">
             <p className="text-[11px] font-bold tracking-[0.14em] text-accent uppercase">
-              Within-Track Telemetry Engine · {f1Data.meta.totalWeekends} Real GPs (
-              {f1Data.meta.years[0]}–{f1Data.meta.years[f1Data.meta.years.length - 1]})
+              {f1Data.meta.years[0]}–{f1Data.meta.years[f1Data.meta.years.length - 1]} ·{' '}
+              {f1Data.meta.totalWeekends} Grands Prix
             </p>
             <h1 className="text-[28px] leading-[1.12] font-bold tracking-[-0.025em] text-ink-primary sm:text-[36px]">
-              Qualifying &amp; Race Outcome Predictor
+              Qualifying &amp; Race Predictor
             </h1>
             <p className="editorial-measure text-[15px] leading-relaxed text-ink-secondary">
-              Predict Saturday grid order and Sunday finish from Free Practice slow, medium, and
-              fast corner apex speeds, straight-line speed traps, and high-fuel long-run stints.
+              Predicts qualifying and race order from practice corner speeds, straight-line pace,
+              and long-run stints using a causal Bayesian model trained strictly on prior seasons.
             </p>
           </div>
 
@@ -865,63 +892,38 @@ export function RacePredictorPage() {
           </div>
         </div>
 
-        {/* Control Strip: Weekend selector + Model selector */}
-        <div className="flex flex-col gap-3 rounded-2xl border border-hairline bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <label className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
-              <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                Grand Prix Weekend
-              </span>
-              <select
-                aria-label="Grand Prix Weekend"
-                value={weekend.id}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setSelectedWeekendId(nextId);
-                  const nextW = sortedWeekends.find((w) => w.id === nextId);
-                  if (nextW && PRESET_PROFILES[nextW.circuitKey]) {
-                    setWeights(PRESET_PROFILES[nextW.circuitKey].weights);
-                  }
-                }}
-                className="w-full max-w-full min-w-0 rounded-xl border border-hairline bg-surface-subtle px-3 py-2 text-[14px] font-semibold text-ink-primary sm:w-auto"
-              >
-                {weekendsByYear.map(([yr, list]) => (
-                  <optgroup key={yr} label={`${yr} Season (${list.length} GPs)`}>
-                    {list.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.year} R{w.roundNum ?? w.calendarRound ?? ''} · {w.eventName}{' '}
-                        {w.weekendFormat === 'sprint' ? '(Sprint)' : ''}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-            </label>
-
-            <label className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
-              <span className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                <span>Prediction Model (Causal Forward-Chaining)</span>
-                {!sandboxEnabled && effectiveModelKey === recommendedModel && (
-                  <span className="rounded-full bg-regime-fast-bg px-2 py-0.5 text-[9.5px] font-bold tracking-normal text-regime-fast normal-case">
-                    Recommended
-                  </span>
-                )}
-              </span>
-              <select
-                aria-label="Prediction Model"
-                value={effectiveModelKey}
-                disabled={sandboxEnabled}
-                onChange={(e) => setModelKey(e.target.value as ModelKey)}
-                className="w-full max-w-full min-w-0 rounded-xl border border-hairline bg-surface-subtle px-3 py-2 text-[14px] font-semibold text-ink-primary disabled:opacity-50 sm:w-auto"
-              >
-                {availableModels.map((mk) => (
-                  <option key={mk} value={mk}>
-                    {MODEL_LABELS[mk]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+        {/* Clean Single-Row Control Strip */}
+        <div className="flex flex-col gap-3 rounded-2xl border border-hairline bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <label className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+            <span className="shrink-0 text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
+              Grand Prix Weekend
+            </span>
+            <select
+              aria-label="Grand Prix Weekend"
+              value={weekend.id}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedWeekendId(nextId);
+                setInspectedDriver(null);
+                const nextW = sortedWeekends.find((w) => w.id === nextId);
+                if (nextW && PRESET_PROFILES[nextW.circuitKey]) {
+                  setWeights(PRESET_PROFILES[nextW.circuitKey].weights);
+                }
+              }}
+              className="w-full max-w-full min-w-0 rounded-xl border border-hairline bg-surface-subtle px-3 py-1.5 text-[14px] font-semibold text-ink-primary sm:w-auto"
+            >
+              {weekendsByYear.map(([yr, list]) => (
+                <optgroup key={yr} label={`${yr} Season (${list.length} GPs)`}>
+                  {list.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.year} R{w.roundNum ?? w.calendarRound ?? ''} · {w.eventName}{' '}
+                      {w.weekendFormat === 'sprint' ? '(Sprint)' : ''}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
 
           <div className="flex flex-wrap items-center gap-2">
             {weekend.year === 2022 && (
@@ -930,40 +932,38 @@ export function RacePredictorPage() {
               </span>
             )}
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${
+              className={`inline-flex items-center rounded-full px-3 py-1 text-[12px] font-semibold whitespace-nowrap ${
                 weekend.weekendFormat === 'sprint'
                   ? 'bg-regime-medium-bg text-regime-medium'
                   : 'bg-surface-subtle text-ink-secondary'
               }`}
             >
-              {weekend.weekendFormat === 'sprint' ? 'Sprint Format' : 'Standard Format'} ·{' '}
-              {weekend.sessionsUsed.join(' + ')}
+              {weekendFormatLabel}
             </span>
-
             <button
               type="button"
-              onClick={() => setSandboxEnabled((v) => !v)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
-                sandboxEnabled
-                  ? 'border-accent bg-accent-fill text-white'
-                  : 'border-hairline bg-surface-subtle text-ink-primary hover:border-accent'
+              onClick={scrollToUnderHood}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12px] font-semibold whitespace-nowrap transition-colors ${
+                underHoodOpen || sandboxEnabled
+                  ? 'border-accent/40 bg-accent/10 text-accent'
+                  : 'border-hairline bg-surface-subtle text-ink-primary hover:border-accent hover:text-accent'
               }`}
             >
-              <Sliders size={14} aria-hidden="true" />
-              {sandboxEnabled ? 'What-If Sandbox Active' : 'Open What-If Sandbox'}
+              <Sliders size={13} aria-hidden="true" />
+              <span>{sandboxEnabled ? 'Under the Hood · What-If' : 'Under the Hood'}</span>
             </button>
           </div>
         </div>
       </section>
 
-      {/* KPI Summary Strip */}
+      {/* KPI Summary Strip: Predictions vs. Truth & Error */}
       <section aria-label="Weekend prediction metrics" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="rounded-2xl border border-hairline bg-surface p-4">
           <div className="flex items-center justify-between text-[12px] font-medium text-ink-secondary">
             <span>Projected {targetMode === 'quali' ? 'Pole' : 'Winner'}</span>
             <Award size={15} className="text-accent" aria-hidden="true" />
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
+          <div className="mt-2 flex flex-wrap items-baseline gap-2">
             <span className="text-[24px] font-bold tracking-tight text-ink-primary">
               {rankedRows[0]?.driver ?? '—'}
             </span>
@@ -973,9 +973,8 @@ export function RacePredictorPage() {
               </span>
             )}
           </div>
-          <p className="mt-1 text-[12px] text-ink-tertiary">
-            Actual P1: <strong className="text-ink-secondary">{actualWinner?.driver ?? '—'}</strong> (
-            {actualWinner?.team ?? ''})
+          <p className="mt-1 text-[12px] text-ink-tertiary" title={actualWinner?.team ?? ''}>
+            Actual P1: <strong className="text-ink-secondary">{actualWinner?.driver ?? '—'}</strong>
           </p>
         </div>
 
@@ -1005,9 +1004,7 @@ export function RacePredictorPage() {
                 </span>
               )}
           </div>
-          <p className="mt-1 text-[12px] text-ink-tertiary">
-            Full-grid rank order correlation
-          </p>
+          <p className="mt-1 text-[12px] text-ink-tertiary">Full-grid rank correlation</p>
         </div>
 
         <div className="rounded-2xl border border-hairline bg-surface p-4">
@@ -1036,344 +1033,506 @@ export function RacePredictorPage() {
                 </span>
               )}
           </div>
-          <p className="mt-1 text-[12px] text-ink-tertiary">
-            Avg |predicted − actual rank|
-          </p>
+          <p className="mt-1 text-[12px] text-ink-tertiary">Avg |pred − actual|</p>
         </div>
 
         <div className="rounded-2xl border border-hairline bg-surface p-4">
           <div className="flex items-center justify-between text-[12px] font-medium text-ink-secondary">
-            <span>{targetMode === 'quali' ? 'Top-3 Grid Hits' : 'Top-3 Podium Hits'}</span>
+            <span>Top-3 Hits</span>
             <Sparkles size={15} className="text-accent" aria-hidden="true" />
           </div>
-          <div className="mt-2 flex items-baseline gap-2 tabular-nums">
-            <span className="text-[24px] font-bold tracking-tight text-ink-primary">
-              {metrics.top3HitRate !== null ? `${Math.round(metrics.top3HitRate * 3)}/3` : '—'}
+          <div className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums">
+            <span
+              className={`text-[24px] font-bold tracking-tight ${
+                top3HitsCount === 3 ? 'text-regime-fast' : 'text-ink-primary'
+              }`}
+            >
+              {top3HitsCount !== null ? `${top3HitsCount}/3` : '—'}
             </span>
-            {metrics.top3HitRate !== null && Math.round(metrics.top3HitRate * 3) === 3 && (
+            {top3HitsCount === 3 && (
               <span className="inline-flex items-center gap-1 rounded-full bg-regime-fast-bg px-2 py-0.5 text-[11px] font-semibold text-regime-fast">
                 <CheckCircle2 size={11} /> Clean Sweep
               </span>
             )}
           </div>
           <p className="mt-1 text-[12px] text-ink-tertiary">
-            {targetMode === 'quali'
-              ? 'Projected top-3 qualifiers finishing in actual top 3'
-              : 'Projected top-3 drivers finishing in actual top 3'}
+            {targetMode === 'quali' ? 'Grid top-3 overlap' : 'Podium top-3 overlap'}
           </p>
         </div>
       </section>
 
-      {/* Main 2-Column Workbench */}
+      {/* Main 2-Column Workbench: Clean Predictions Table + Sticky Circuit Card */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left 8 Cols: Projected Grid Table + Head-to-Head Duel */}
-        <div className="min-w-0 space-y-6 lg:col-span-8">
-          <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
-              <div>
-                <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
-                  Projected vs. Actual{' '}
-                  {targetMode === 'quali'
-                    ? 'Qualifying Grid'
-                    : targetMode === 'race_post_quali'
-                      ? 'Race Finish (Post-Qualifying)'
-                      : 'Race Finish (Pre-Qualifying)'}
-                </h2>
-                <p className="text-[12px] text-ink-secondary">
-                  {evidenceTab === 'waterfall' ? (
-                    <>
-                      Click any driver row to inspect what drives their projection (currently{' '}
-                      <strong className="text-ink-primary">{drvA}</strong>).
-                    </>
-                  ) : (
-                    <>
-                      Click any driver row to compare head-to-head against{' '}
-                      <strong className="text-ink-primary">{drvA}</strong> below.
-                    </>
-                  )}
-                </p>
-                <p
-                  className="mt-0.5 text-[11px] text-ink-tertiary"
-                  title="Probabilities & 68% HDI rank intervals come from the causal Dynamic State-Space Reverse-PL engine (empirical 2023–2025 coverage: 72.8% Quali, 73.2% Pre-Q Race, 74.2% Post-Q Race; 100% 2026 Cadillac R1)."
+        {/* Left 8 Cols: Projected vs. Actual Table (7 spacious columns only) */}
+        <section className="min-w-0 overflow-hidden rounded-2xl border border-hairline bg-surface lg:col-span-8">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
+            <div className="min-w-0">
+              <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+                Projected vs. Actual{' '}
+                {targetMode === 'quali'
+                  ? 'Qualifying Grid'
+                  : targetMode === 'race_post_quali'
+                    ? 'Race Finish (Post-Qualifying)'
+                    : 'Race Finish (Pre-Qualifying)'}
+              </h2>
+              <p className="text-[12.5px] text-ink-secondary">
+                Click any row to inspect driver details under the hood.
+              </p>
+            </div>
+            {(sandboxEnabled || used2022SeedFallback) && (
+              <span className="inline-flex items-center rounded-full border border-hairline bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-ink-secondary">
+                {sandboxEnabled
+                  ? 'Live What-If Weights'
+                  : '2022 Seed Fallback · Pooled Hier EN'}
+              </span>
+            )}
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-[13px]">
+              <thead>
+                <tr className="border-b border-hairline bg-surface-subtle/60 text-[10.5px] font-semibold tracking-[0.04em] whitespace-nowrap text-ink-tertiary uppercase">
+                  <th className="py-2.5 pl-5 pr-3">Pred</th>
+                  <th className="px-3 py-2.5">Driver</th>
+                  <th className="px-3 py-2.5 text-right">Actual</th>
+                  <th
+                    className="px-3 py-2.5 text-right"
+                    title={
+                      targetMode === 'quali'
+                        ? 'Causal probability of taking Pole (P1)'
+                        : 'Causal probability of finishing P1'
+                    }
+                  >
+                    {targetMode === 'quali' ? 'Pole %' : 'Win %'}
+                  </th>
+                  <th
+                    className="px-3 py-2.5 text-right"
+                    title={
+                      targetMode === 'quali'
+                        ? 'Causal probability of reaching Q3 (Top 10)'
+                        : 'Causal probability of finishing Top 3'
+                    }
+                  >
+                    {targetMode === 'quali' ? 'Q3 %' : 'Top-3 %'}
+                  </th>
+                  <th
+                    className="px-3 py-2.5 text-right"
+                    title={
+                      targetMode === 'quali'
+                        ? 'Causal probability of reaching Q2 (Top 15)'
+                        : 'Causal probability of finishing Top 10'
+                    }
+                  >
+                    {targetMode === 'quali' ? 'Q2 %' : 'Pts %'}
+                  </th>
+                  <th
+                    className="py-2.5 pl-3 pr-5 text-right"
+                    title="68% Highest Density Interval (≈ ±1σ) · Hover cells for IQR & P50"
+                  >
+                    68% HDI
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-hairline/60 whitespace-nowrap tabular-nums">
+                {rankedRows.map((row) => {
+                  const isHighlighted =
+                    (underHoodOpen && (row.driver === drvA || row.driver === drvB)) ||
+                    inspectedDriver === row.driver;
+                  const diffAbs = row.posDiff !== null ? Math.abs(row.posDiff) : null;
+                  const isNonClassified = targetMode !== 'quali' && row.raceClassified === false;
+                  const statusBadge = isNonClassified
+                    ? row.raceStatus === 'DSQ'
+                      ? 'DSQ'
+                      : row.raceStatus === 'DNS'
+                        ? 'DNS'
+                        : row.raceStatus === 'Finished'
+                          ? 'NC'
+                          : 'DNF'
+                    : null;
+                  const probs =
+                    targetMode === 'quali'
+                      ? row.qualiProbs
+                      : targetMode === 'race_post_quali'
+                        ? row.racePostQualiProbs
+                        : row.raceProbs;
+                  const fmtFineProb = (p: number) =>
+                    p <= 0 ? '0%' : p < 0.001 ? '<0.1%' : `${(p * 100).toFixed(1)}%`;
+                  const fmtWholeProb = (p: number) =>
+                    p <= 0 ? '0%' : p < 0.01 ? '<1%' : `${Math.round(p * 100)}%`;
+
+                  return (
+                    <tr
+                      key={row.driver}
+                      onClick={() => handleRowClick(row.driver, true)}
+                      className={`cursor-pointer transition-colors hover:bg-surface-subtle/80 ${
+                        isHighlighted ? 'bg-accent/6' : ''
+                      }`}
+                    >
+                      <td className="py-2.5 pl-5 pr-3 font-bold text-ink-primary">
+                        P{row.predPos}
+                      </td>
+                      <td className="px-3 py-2.5" title={row.team}>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="h-4 w-1 shrink-0 rounded-full"
+                            style={{ backgroundColor: getTeamColor(row.team) }}
+                            aria-hidden="true"
+                          />
+                          <span className="font-bold text-ink-primary">{row.driver}</span>
+                          <span className="hidden text-[11.5px] text-ink-tertiary sm:inline">
+                            {row.team}
+                          </span>
+                          {(underHoodOpen || inspectedDriver !== null) && row.driver === drvA && (
+                            <span className="rounded bg-accent-fill px-1.5 py-0.2 text-[9.5px] font-bold text-white">
+                              A
+                            </span>
+                          )}
+                          {underHoodOpen && row.driver === drvB && (
+                            <span className="rounded bg-[#B45309] px-1.5 py-0.2 text-[9.5px] font-bold text-white">
+                              B
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-right">
+                        {row.actualPos !== null ? (
+                          <span className="inline-flex items-center justify-end gap-1.5">
+                            <span className="font-semibold text-ink-primary">P{row.actualPos}</span>
+                            {statusBadge && (
+                              <span
+                                title={row.raceStatus ?? 'Not Classified'}
+                                className="rounded border border-hairline/80 bg-surface-subtle px-1 py-0.2 text-[9.5px] font-bold text-ink-secondary"
+                              >
+                                {statusBadge}
+                              </span>
+                            )}
+                            {targetMode === 'quali' && row.qualiNoTimeFlag && (
+                              <span
+                                title="No Qualifying lap time set"
+                                className="rounded border border-hairline/80 bg-surface-subtle px-1 py-0.2 text-[9.5px] font-bold text-ink-secondary"
+                              >
+                                NT
+                              </span>
+                            )}
+                            <span
+                              className={`inline-flex min-w-[44px] items-center justify-center rounded-full px-2 py-0.5 text-[10.5px] font-bold ${
+                                diffAbs === 0
+                                  ? 'bg-regime-fast-bg text-regime-fast'
+                                  : diffAbs !== null && diffAbs <= 2
+                                    ? 'bg-surface-subtle text-ink-secondary'
+                                    : 'bg-regime-slow-bg text-regime-slow'
+                              }`}
+                            >
+                              {row.posDiff === 0
+                                ? 'Exact'
+                                : row.posDiff! > 0
+                                  ? `+${row.posDiff}`
+                                  : row.posDiff}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="text-ink-tertiary">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-right font-semibold text-ink-primary">
+                        {probs ? fmtFineProb(probs.pWin) : <span className="text-ink-tertiary">—</span>}
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-ink-secondary">
+                        {probs ? (
+                          targetMode === 'quali' ? (
+                            fmtWholeProb(probs.pTop10)
+                          ) : (
+                            fmtFineProb(probs.pTop3)
+                          )
+                        ) : (
+                          <span className="text-ink-tertiary">—</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5 text-right text-ink-secondary">
+                        {probs ? (
+                          fmtWholeProb(targetMode === 'quali' ? probs.pTop15 : probs.pTop10)
+                        ) : (
+                          <span className="text-ink-tertiary">—</span>
+                        )}
+                      </td>
+                      <td
+                        className="py-2.5 pl-3 pr-5 text-right text-[12px] text-ink-secondary"
+                        title={
+                          probs
+                            ? `68% HDI ≈ ±1σ: P${Math.round(probs.rankHdiLow)}–P${Math.round(probs.rankHdiHigh)} · IQR (P25–P75): P${Math.round(probs.rankP25)}–P${Math.round(probs.rankP75)} · P50: P${Math.round(probs.rankP50)}`
+                            : undefined
+                        }
+                      >
+                        {probs ? (
+                          `P${Math.round(probs.rankHdiLow)}–${Math.round(probs.rankHdiHigh)}`
+                        ) : (
+                          <span className="text-ink-tertiary">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* Right 4 Cols: Sticky Active Circuit Card Only */}
+        <aside className="min-w-0 lg:col-span-4">
+          {circuit && (
+            <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-5 lg:sticky lg:top-20">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+                    {circuit.name}
+                  </h2>
+                  <p className="text-[12.5px] text-ink-secondary">{circuit.location}</p>
+                </div>
+                <Link
+                  to="/circuits"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-subtle px-2.5 py-1 text-[12px] font-semibold text-accent transition-colors hover:underline"
                 >
-                  Probabilities &amp; 68% HDI: Dynamic State-Space Reverse-PL (72.8%–74.2% empirical
-                  68% HDI coverage)
-                </p>
+                  Inspect <ArrowRight size={12} />
+                </Link>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-subtle px-2.5 py-1 text-[11px] font-semibold text-ink-secondary">
-                <span>
-                  {sandboxEnabled
-                    ? 'Live What-If Weights'
-                    : used2022SeedFallback
-                      ? '2022 Seed Fallback · Pooled Hier EN'
-                      : MODEL_LABELS[effectiveModelKey]}
-                </span>
-                {!sandboxEnabled &&
-                  !used2022SeedFallback &&
-                  effectiveModelKey === recommendedModel && (
-                    <span className="rounded-full bg-regime-fast-bg px-1.5 py-0.5 text-[10px] font-bold text-regime-fast">
+
+              <TrackMapSvg circuit={circuit} compact />
+              <CircuitFingerprintBar fingerprint={circuit.fingerprint} />
+            </section>
+          )}
+        </aside>
+      </div>
+
+      {/* Collapsed-by-default "Under the Hood" Appendix Drawer */}
+      <section
+        id="under-the-hood"
+        className="scroll-mt-20 overflow-hidden rounded-2xl border border-hairline bg-surface"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-surface-subtle/40">
+          <button
+            type="button"
+            onClick={() => setUnderHoodOpen((v) => !v)}
+            aria-expanded={underHoodOpen}
+            className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
+          >
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-bold tracking-[0.12em] text-accent uppercase">
+                Appendix · Optional Deep Dive
+              </p>
+              <h2 className="text-[15px] font-bold tracking-tight text-ink-primary">
+                Under the Hood · Model, Telemetry Inputs &amp; Sandbox
+              </h2>
+              <p className="text-[12px] text-ink-secondary">
+                Switch models, inspect raw practice deltas, factor waterfall &amp; what-if sliders
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-surface-subtle px-3 py-1 text-[12px] font-semibold whitespace-nowrap text-ink-secondary">
+              {underHoodOpen ? (
+                <>
+                  Hide <ChevronDown size={14} aria-hidden="true" />
+                </>
+              ) : (
+                <>
+                  Expand <ChevronRight size={14} aria-hidden="true" />
+                </>
+              )}
+            </span>
+          </button>
+
+          <Link
+            to="/validation"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-subtle px-3 py-1 text-[12px] font-semibold whitespace-nowrap text-accent transition-colors hover:underline"
+          >
+            Full Validation <ArrowRight size={12} aria-hidden="true" />
+          </Link>
+        </div>
+
+        {underHoodOpen && (
+          <div className="space-y-6 border-t border-hairline p-5">
+            {/* 1. Causal Model Selector & Status */}
+            <div className="flex flex-col gap-3 rounded-xl border border-hairline bg-surface-subtle/50 p-4 sm:flex-row sm:items-end sm:justify-between">
+              <label className="flex w-full min-w-0 flex-col gap-1 sm:w-auto">
+                <span className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
+                  <span>Prediction Model (Causal Forward-Chaining)</span>
+                  {!sandboxEnabled && effectiveModelKey === recommendedModel && (
+                    <span className="rounded-full bg-regime-fast-bg px-2 py-0.5 text-[9.5px] font-bold tracking-normal text-regime-fast normal-case">
                       Recommended
                     </span>
                   )}
-              </span>
+                </span>
+                <select
+                  aria-label="Prediction Model"
+                  value={effectiveModelKey}
+                  disabled={sandboxEnabled}
+                  onChange={(e) => setModelKey(e.target.value as ModelKey)}
+                  className="w-full max-w-full min-w-0 rounded-xl border border-hairline bg-surface px-3 py-2 text-[13.5px] font-semibold text-ink-primary disabled:opacity-50 sm:w-auto"
+                >
+                  {availableModels.map((mk) => (
+                    <option key={mk} value={mk}>
+                      {MODEL_LABELS[mk]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-ink-secondary">
+                <span>
+                  Probabilities &amp; 68% HDI: Dynamic State-Space Reverse-PL (72.8%–74.2% empirical
+                  68% HDI coverage)
+                </span>
+                {sandboxEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const p = PRESET_PROFILES[weekend.circuitKey] ?? PRESET_PROFILES.balanced;
+                      setWeights(p.weights);
+                      setSandboxEnabled(false);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-accent bg-accent-fill px-3 py-1 text-[11.5px] font-semibold text-white"
+                  >
+                    <RotateCcw size={11} aria-hidden="true" />
+                    What-If Sandbox Active · Reset
+                  </button>
+                )}
+              </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[11.5px]">
-                <thead>
-                  <tr className="border-b border-hairline bg-surface-subtle/60 text-[10px] font-semibold tracking-[0.02em] whitespace-nowrap text-ink-tertiary uppercase">
-                    <th className="px-1.5 py-2.5">Pred</th>
-                    <th className="px-1 py-2.5">Driver</th>
-                    {targetMode === 'race_post_quali' && (
-                      <th className="px-1 py-2.5 text-right">Grid</th>
-                    )}
-                    <th className="px-1 py-2.5 text-right">Actual</th>
-                    <th
-                      className="px-1 py-2.5 text-right"
-                      title={
-                        targetMode === 'quali'
-                          ? 'Dynamic State-Space Reverse-PL probability of taking Pole (P1)'
-                          : 'Dynamic State-Space Reverse-PL probability of finishing P1'
-                      }
-                    >
-                      {targetMode === 'quali' ? 'Pole %' : 'Win %'}
-                    </th>
-                    <th
-                      className="px-1 py-2.5 text-right"
-                      title={
-                        targetMode === 'quali'
-                          ? 'Dynamic State-Space Reverse-PL probability of reaching Q3 (Top 10)'
-                          : 'Dynamic State-Space Reverse-PL probability of finishing Top 3'
-                      }
-                    >
-                      {targetMode === 'quali' ? 'Q3 %' : 'Podium %'}
-                    </th>
-                    <th
-                      className="px-1 py-2.5 text-right"
-                      title={
-                        targetMode === 'quali'
-                          ? 'Dynamic State-Space Reverse-PL probability of reaching Q2 (Top 15)'
-                          : 'Dynamic State-Space Reverse-PL probability of finishing Top 10'
-                      }
-                    >
-                      {targetMode === 'quali' ? 'Q2 %' : 'Pts %'}
-                    </th>
-                    <th
-                      className="px-1 py-2.5 text-right"
-                      title="Dynamic State-Space Reverse-PL 68% HDI (≈ ±1σ, 72.8%–74.2% empirical coverage) · Hover row cells for IQR (P25–P75)"
-                    >
-                      68% HDI
-                    </th>
-                    <th className="px-1 py-2.5 text-right">
-                      {targetMode === 'quali' ? 'FP Q Δ' : 'Long-Run Δ'}
-                    </th>
-                    <th className="px-1 py-2.5 text-right text-regime-slow">Slow Δ</th>
-                    <th className="px-1 py-2.5 text-right text-regime-medium">Med Δ</th>
-                    <th className="px-1 py-2.5 text-right text-regime-fast">Fast Δ</th>
-                    <th className="px-1.5 py-2.5 text-right">Top Spd Δ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline/60 whitespace-nowrap tabular-nums">
-                  {rankedRows.map((row) => {
-                    const isPinned = row.driver === drvA || row.driver === drvB;
-                    const diffAbs = row.posDiff !== null ? Math.abs(row.posDiff) : null;
-                    const officialGrid = row.gridPosition ?? row.actualQualiPos;
-                    const penDelta = row.gridPenaltyDelta ?? 0;
-                    const isPitLane = Boolean(row.pitLaneStartFlag);
-                    const isNonClassified = targetMode !== 'quali' && row.raceClassified === false;
-                    const statusBadge = isNonClassified
-                      ? row.raceStatus === 'DSQ'
-                        ? 'DSQ'
-                        : row.raceStatus === 'DNS'
-                          ? 'DNS'
-                          : row.raceStatus === 'Finished'
-                            ? 'NC'
-                            : 'DNF'
-                      : null;
-                    const probs =
-                      targetMode === 'quali'
-                        ? row.qualiProbs
-                        : targetMode === 'race_post_quali'
-                          ? row.racePostQualiProbs
-                          : row.raceProbs;
-                    const fmtFineProb = (p: number) =>
-                      p <= 0 ? '0%' : p < 0.001 ? '<0.1%' : `${(p * 100).toFixed(1)}%`;
-                    const fmtWholeProb = (p: number) =>
-                      p <= 0 ? '0%' : p < 0.01 ? '<1%' : `${Math.round(p * 100)}%`;
+            {/* 2. Raw Telemetry Feature Deltas Table */}
+            <section
+              aria-label="Raw telemetry feature deltas"
+              className="overflow-hidden rounded-xl border border-hairline bg-surface"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-subtle/50 px-4 py-2.5">
+                <div>
+                  <h3 className="text-[13.5px] font-bold text-ink-primary">
+                    Raw Telemetry Feature Deltas
+                  </h3>
+                  <p className="text-[11.5px] text-ink-secondary">
+                    Practice pace, corner speed regimes, straight-line trap
+                    {targetMode === 'race_post_quali' ? ', and official starting grid (penalties & pit-lane starts).' : '.'}
+                  </p>
+                </div>
+                <span className="text-[11px] font-medium text-ink-tertiary">
+                  Relative to weekend field median
+                </span>
+              </div>
 
-                    return (
-                      <tr
-                        key={row.driver}
-                        onClick={() => handleRowClick(row.driver)}
-                        className={`cursor-pointer transition-colors hover:bg-surface-subtle/80 ${
-                          isPinned ? 'bg-accent/6' : ''
-                        }`}
-                      >
-                        <td className="px-1.5 py-2 font-bold text-ink-primary">P{row.predPos}</td>
-                        <td className="px-1 py-2" title={row.team}>
-                          <div className="flex items-center gap-1.5">
-                            <span
-                              className="h-3.5 w-1 shrink-0 rounded-full"
-                              style={{ backgroundColor: getTeamColor(row.team) }}
-                              aria-hidden="true"
-                            />
-                            <span className="font-bold text-ink-primary">{row.driver}</span>
-                            {row.driver === drvA && (
-                              <span className="rounded bg-accent-fill px-1 py-0.2 text-[9.5px] font-bold text-white">
-                                A
-                              </span>
-                            )}
-                            {row.driver === drvB && (
-                              <span className="rounded bg-[#B45309] px-1 py-0.2 text-[9.5px] font-bold text-white">
-                                B
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        {targetMode === 'race_post_quali' && (
-                          <td className="px-1 py-2 text-right text-ink-secondary">
-                            {officialGrid !== null ? (
-                              <span className="inline-flex items-center gap-1">
-                                <span className="font-medium text-ink-primary">
-                                  P{Math.round(officialGrid)}
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-[12px]">
+                  <thead>
+                    <tr className="border-b border-hairline bg-surface-subtle/40 text-[10px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
+                      <th className="py-2 pl-4 pr-2">Pred</th>
+                      <th className="px-2 py-2">Driver</th>
+                      {targetMode === 'race_post_quali' && (
+                        <th className="px-2 py-2 text-right">Grid</th>
+                      )}
+                      <th className="px-2 py-2 text-right">
+                        {targetMode === 'quali' ? 'FP Q Δ' : 'Long-Run Δ'}
+                      </th>
+                      <th className="px-2 py-2 text-right text-regime-slow">Slow Δ</th>
+                      <th className="px-2 py-2 text-right text-regime-medium">Med Δ</th>
+                      <th className="px-2 py-2 text-right text-regime-fast">Fast Δ</th>
+                      <th className="py-2 pl-2 pr-4 text-right">Top Spd Δ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline/60 whitespace-nowrap tabular-nums">
+                    {rankedRows.map((row) => {
+                      const officialGrid = row.gridPosition ?? row.actualQualiPos;
+                      const penDelta = row.gridPenaltyDelta ?? 0;
+                      const isPitLane = Boolean(row.pitLaneStartFlag);
+                      const isPinned = row.driver === drvA || row.driver === drvB;
+
+                      return (
+                        <tr
+                          key={`raw-${row.driver}`}
+                          onClick={() => handleRowClick(row.driver, false)}
+                          className={`cursor-pointer transition-colors hover:bg-surface-subtle/80 ${
+                            isPinned ? 'bg-accent/6' : ''
+                          }`}
+                        >
+                          <td className="py-2 pl-4 pr-2 font-bold text-ink-primary">
+                            P{row.predPos}
+                          </td>
+                          <td className="px-2 py-2" title={row.team}>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span
+                                className="h-3.5 w-1 shrink-0 rounded-full"
+                                style={{ backgroundColor: getTeamColor(row.team) }}
+                                aria-hidden="true"
+                              />
+                              <span className="font-bold text-ink-primary">{row.driver}</span>
+                            </span>
+                          </td>
+                          {targetMode === 'race_post_quali' && (
+                            <td className="px-2 py-2 text-right text-ink-secondary">
+                              {officialGrid !== null ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <span className="font-medium text-ink-primary">
+                                    P{Math.round(officialGrid)}
+                                  </span>
+                                  {penDelta > 0 && (
+                                    <span
+                                      title={`Grid penalty: Qualified P${Math.round(row.actualQualiPos ?? officialGrid)} → Grid P${Math.round(officialGrid)}`}
+                                      className="rounded bg-regime-slow-bg px-1 py-0.2 text-[9.5px] font-bold text-regime-slow"
+                                    >
+                                      +{Math.round(penDelta)} pen
+                                    </span>
+                                  )}
+                                  {penDelta < 0 && (
+                                    <span
+                                      title={`Promoted ${Math.abs(Math.round(penDelta))} place(s) from Q P${Math.round(row.actualQualiPos ?? officialGrid)}`}
+                                      className="rounded bg-surface-subtle px-1 py-0.2 text-[9.5px] font-semibold text-ink-secondary"
+                                    >
+                                      ↑{Math.abs(Math.round(penDelta))}
+                                    </span>
+                                  )}
+                                  {isPitLane && (
+                                    <span
+                                      title="Pit-lane start"
+                                      className="rounded bg-regime-medium-bg px-1 py-0.2 text-[9.5px] font-bold text-regime-medium"
+                                    >
+                                      PL
+                                    </span>
+                                  )}
                                 </span>
-                                {penDelta > 0 && (
-                                  <span
-                                    title={`Grid penalty: Qualified P${Math.round(row.actualQualiPos ?? officialGrid)} → Grid P${Math.round(officialGrid)}`}
-                                    className="rounded bg-regime-slow-bg px-1 py-0.2 text-[9.5px] font-bold text-regime-slow"
-                                  >
-                                    +{Math.round(penDelta)} pen
-                                  </span>
-                                )}
-                                {penDelta < 0 && (
-                                  <span
-                                    title={`Promoted ${Math.abs(Math.round(penDelta))} place(s) from Q P${Math.round(row.actualQualiPos ?? officialGrid)}`}
-                                    className="rounded bg-surface-subtle px-1 py-0.2 text-[9.5px] font-semibold text-ink-secondary"
-                                  >
-                                    ↑{Math.abs(Math.round(penDelta))}
-                                  </span>
-                                )}
-                                {isPitLane && (
-                                  <span
-                                    title="Pit-lane start"
-                                    className="rounded bg-regime-medium-bg px-1 py-0.2 text-[9.5px] font-bold text-regime-medium"
-                                  >
-                                    PL
-                                  </span>
-                                )}
-                              </span>
-                            ) : (
-                              '—'
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                          )}
+                          <td className="px-2 py-2 text-right font-medium text-ink-primary">
+                            {fmtDeltaSeconds(
+                              targetMode === 'quali'
+                                ? row.qualiPaceDelta
+                                : (row.longRunPaceDelta ?? row.qualiPaceDelta)
                             )}
                           </td>
-                        )}
-                        <td className="px-1 py-2 text-right">
-                          {row.actualPos !== null ? (
-                            <span className="inline-flex items-center gap-1">
-                              <span className="font-semibold text-ink-primary">
-                                P{row.actualPos}
-                              </span>
-                              {statusBadge && (
-                                <span
-                                  title={row.raceStatus ?? 'Not Classified'}
-                                  className="rounded border border-hairline/80 bg-surface-subtle px-1 py-0.2 text-[9.5px] font-bold text-ink-secondary"
-                                >
-                                  {statusBadge}
-                                </span>
-                              )}
-                              {targetMode === 'quali' && row.qualiNoTimeFlag && (
-                                <span
-                                  title="No Qualifying lap time set"
-                                  className="rounded border border-hairline/80 bg-surface-subtle px-1 py-0.2 text-[9.5px] font-bold text-ink-secondary"
-                                >
-                                  NT
-                                </span>
-                              )}
-                              <span
-                                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                                  diffAbs === 0
-                                    ? 'bg-regime-fast-bg text-regime-fast'
-                                    : diffAbs !== null && diffAbs <= 2
-                                      ? 'bg-surface-subtle text-ink-secondary'
-                                      : 'bg-regime-slow-bg text-regime-slow'
-                                }`}
-                              >
-                                {row.posDiff === 0
-                                  ? '✓'
-                                  : row.posDiff! > 0
-                                    ? `+${row.posDiff}`
-                                    : row.posDiff}
-                              </span>
-                            </span>
-                          ) : (
-                            <span className="text-ink-tertiary">—</span>
-                          )}
-                        </td>
-                        <td className="px-1 py-2 text-right font-medium text-ink-primary">
-                          {probs ? fmtFineProb(probs.pWin) : <span className="text-ink-tertiary">—</span>}
-                        </td>
-                        <td className="px-1 py-2 text-right text-ink-secondary">
-                          {probs ? (
-                            targetMode === 'quali' ? (
-                              fmtWholeProb(probs.pTop10)
-                            ) : (
-                              fmtFineProb(probs.pTop3)
-                            )
-                          ) : (
-                            <span className="text-ink-tertiary">—</span>
-                          )}
-                        </td>
-                        <td className="px-1 py-2 text-right text-ink-secondary">
-                          {probs ? (
-                            fmtWholeProb(targetMode === 'quali' ? probs.pTop15 : probs.pTop10)
-                          ) : (
-                            <span className="text-ink-tertiary">—</span>
-                          )}
-                        </td>
-                        <td
-                          className="px-1 py-2 text-right text-[11px] text-ink-secondary"
-                          title={
-                            probs
-                              ? `68% HDI ≈ ±1σ: P${Math.round(probs.rankHdiLow)}–P${Math.round(probs.rankHdiHigh)} · IQR (P25–P75): P${Math.round(probs.rankP25)}–P${Math.round(probs.rankP75)} · P50: P${Math.round(probs.rankP50)}`
-                              : undefined
-                          }
-                        >
-                          {probs ? (
-                            `P${Math.round(probs.rankHdiLow)}–${Math.round(probs.rankHdiHigh)}`
-                          ) : (
-                            <span className="text-ink-tertiary">—</span>
-                          )}
-                        </td>
-                        <td className="px-1 py-2 text-right font-medium text-ink-primary">
-                          {fmtDeltaSeconds(
-                            targetMode === 'quali'
-                              ? row.qualiPaceDelta
-                              : (row.longRunPaceDelta ?? row.qualiPaceDelta)
-                          )}
-                        </td>
-                        <td className="px-1 py-2 text-right text-ink-secondary">
-                          {fmtDeltaSpeed(row.slowCornerDelta)}
-                        </td>
-                        <td className="px-1 py-2 text-right text-ink-secondary">
-                          {fmtDeltaSpeed(row.mediumCornerDelta)}
-                        </td>
-                        <td className="px-1 py-2 text-right text-ink-secondary">
-                          {fmtDeltaSpeed(row.fastCornerDelta)}
-                        </td>
-                        <td className="px-1.5 py-2 text-right text-ink-secondary">
-                          {fmtDeltaSpeed(row.topSpeedDelta ?? row.speedTrapDelta)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
+                          <td className="px-2 py-2 text-right text-ink-secondary">
+                            {fmtDeltaSpeed(row.slowCornerDelta)}
+                          </td>
+                          <td className="px-2 py-2 text-right text-ink-secondary">
+                            {fmtDeltaSpeed(row.mediumCornerDelta)}
+                          </td>
+                          <td className="px-2 py-2 text-right text-ink-secondary">
+                            {fmtDeltaSpeed(row.fastCornerDelta)}
+                          </td>
+                          <td className="py-2 pl-2 pr-4 text-right text-ink-secondary">
+                            {fmtDeltaSpeed(row.topSpeedDelta ?? row.speedTrapDelta)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
 
-          {/* Compact 2-Tab Evidence Panel: Contribution Waterfall vs Head-to-Head Speed Profile */}
-          {rowA && rowB && (
-            <section className="rounded-2xl border border-hairline bg-surface p-5">
+            {/* 3. Evidence Panel (Waterfall / H2H) + 4. Interactive What-If Sandbox */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="min-w-0 lg:col-span-8">
+                {/* Compact 2-Tab Evidence Panel: Contribution Waterfall vs Head-to-Head Speed Profile */}
+                {rowA && rowB && (
+                  <section className="rounded-xl border border-hairline bg-surface p-5">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="inline-flex rounded-full border border-hairline bg-surface-subtle p-0.5 text-[12px] font-semibold">
@@ -1686,140 +1845,119 @@ export function RacePredictorPage() {
                   })}
                 </div>
               )}
-            </section>
-          )}
-        </div>
-
-        {/* Right 4 Cols: Circuit Card + Live What-If Sandbox */}
-        <aside className="min-w-0 space-y-6 lg:col-span-4">
-          {circuit && (
-            <section className="space-y-3 rounded-2xl border border-hairline bg-surface p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-[11px] font-bold tracking-wider text-ink-tertiary uppercase">
-                    Active Circuit Context
-                  </p>
-                  <h2 className="text-[16px] font-bold text-ink-primary">{circuit.name}</h2>
-                  <p className="text-[12px] text-ink-secondary">{circuit.location}</p>
-                </div>
-                <Link
-                  to="/circuits"
-                  className="inline-flex items-center gap-1 rounded-full bg-surface-subtle px-2.5 py-1 text-[12px] font-semibold text-accent hover:underline"
-                >
-                  Inspect <ArrowRight size={12} />
-                </Link>
+                  </section>
+                )}
               </div>
 
-              <TrackMapSvg circuit={circuit} compact />
-              <CircuitFingerprintBar fingerprint={circuit.fingerprint} />
-            </section>
-          )}
-
-          {/* Live What-If Track Sensitivity Sandbox */}
-          <section className="space-y-4 rounded-2xl border border-hairline bg-surface p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-[11px] font-bold tracking-wider text-accent uppercase">
-                  Interactive Sensitivity Sandbox
-                </p>
-                <h2 className="text-[16px] font-bold text-ink-primary">
-                  Test Within-Track Hypotheses
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const p = PRESET_PROFILES[weekend.circuitKey] ?? PRESET_PROFILES.balanced;
-                  setWeights(p.weights);
-                  setSandboxEnabled(false);
-                }}
-                title="Reset to trained model"
-                className="inline-flex items-center gap-1 rounded-lg border border-hairline px-2 py-1 text-[11px] font-semibold text-ink-secondary hover:text-ink-primary"
-              >
-                <RotateCcw size={12} /> Reset
-              </button>
-            </div>
-
-            <p className="text-[12px] leading-relaxed text-ink-secondary">
-              Test aerodynamic bias hypotheses against this weekend&apos;s trained model (for
-              example, check whether biasing straight-line speed traps actually helps or hurts at
-              Monza).
-            </p>
-
-            {/* Quick circuit profile presets */}
-            <div className="grid grid-cols-2 gap-1.5">
-              {Object.entries(PRESET_PROFILES).map(([key, preset]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => {
-                    setSandboxEnabled(true);
-                    setWeights(preset.weights);
-                  }}
-                  className="rounded-xl border border-hairline bg-surface-subtle px-2.5 py-1.5 text-left text-[11px] font-semibold text-ink-primary transition-colors hover:border-accent"
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Live Sliders */}
-            <div className="space-y-3 pt-1">
-              {(
-                [
-                  ...(targetMode === 'race_post_quali'
-                    ? ([['grid', 'Starting Grid Weight (Q)', 'text-accent']] as const)
-                    : ([] as const)),
-                  ['pace', 'FP Pace Base Weight', 'text-ink-primary'],
-                  ['slow', 'Slow Corners (<130 km/h)', 'text-regime-slow'],
-                  ['medium', 'Medium Corners (130–210)', 'text-regime-medium'],
-                  ['fast', 'Fast Corners (>210 km/h)', 'text-regime-fast'],
-                  ['straight', 'Straight-Line Top Speed', 'text-accent'],
-                ] as const
-              ).map(([field, label, tone]) => {
-                const avail = sliderAvailability[field];
-                return (
-                  <label
-                    key={field}
-                    className={`block space-y-1 ${!avail ? 'opacity-65' : ''}`}
-                  >
-                    <div className="flex items-center justify-between text-[12px]">
-                      <span className={`font-semibold ${avail ? tone : 'text-ink-tertiary'}`}>
-                        {label}
-                      </span>
-                      {avail ? (
-                        <span className="font-mono text-[12px] font-semibold tabular-nums text-ink-primary">
-                          {weights[field].toFixed(2)}×
-                        </span>
-                      ) : (
-                        <span className="rounded bg-surface-subtle px-1.5 py-0.5 text-[10px] font-semibold text-ink-tertiary">
-                          No data
-                        </span>
-                      )}
+              {/* Right 4 Cols inside drawer: Live What-If Sensitivity Sandbox */}
+              <aside className="min-w-0 lg:col-span-4">
+                <section className="space-y-4 rounded-xl border border-hairline bg-surface p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-[11px] font-bold tracking-wider text-accent uppercase">
+                        Interactive Sensitivity Sandbox
+                      </p>
+                      <h3 className="text-[15px] font-bold text-ink-primary">
+                        Test Within-Track Hypotheses
+                      </h3>
                     </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={2}
-                      step={0.05}
-                      disabled={!avail}
-                      value={weights[field]}
-                      onChange={(e) => {
-                        setSandboxEnabled(true);
-                        setWeights((prev) => ({
-                          ...prev,
-                          [field]: parseFloat(e.target.value),
-                        }));
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const p = PRESET_PROFILES[weekend.circuitKey] ?? PRESET_PROFILES.balanced;
+                        setWeights(p.weights);
+                        setSandboxEnabled(false);
                       }}
-                      className="h-1.5 w-full cursor-pointer disabled:cursor-not-allowed"
-                    />
-                  </label>
-                );
-              })}
+                      title="Reset to trained model"
+                      className="inline-flex items-center gap-1 rounded-lg border border-hairline px-2 py-1 text-[11px] font-semibold text-ink-secondary hover:text-ink-primary"
+                    >
+                      <RotateCcw size={12} /> Reset
+                    </button>
+                  </div>
+
+                  <p className="text-[12px] leading-relaxed text-ink-secondary">
+                    Test aerodynamic bias hypotheses against this weekend&apos;s trained model (for
+                    example, check whether biasing straight-line speed traps actually helps or hurts
+                    at Monza).
+                  </p>
+
+                  {/* Quick circuit profile presets */}
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {Object.entries(PRESET_PROFILES).map(([key, preset]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => {
+                          setSandboxEnabled(true);
+                          setWeights(preset.weights);
+                        }}
+                        className="rounded-xl border border-hairline bg-surface-subtle px-2.5 py-1.5 text-left text-[11px] font-semibold text-ink-primary transition-colors hover:border-accent"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Live Sliders */}
+                  <div className="space-y-3 pt-1">
+                    {(
+                      [
+                        ...(targetMode === 'race_post_quali'
+                          ? ([['grid', 'Starting Grid Weight (Q)', 'text-accent']] as const)
+                          : ([] as const)),
+                        ['pace', 'FP Pace Base Weight', 'text-ink-primary'],
+                        ['slow', 'Slow Corners (<130 km/h)', 'text-regime-slow'],
+                        ['medium', 'Medium Corners (130–210)', 'text-regime-medium'],
+                        ['fast', 'Fast Corners (>210 km/h)', 'text-regime-fast'],
+                        ['straight', 'Straight-Line Top Speed', 'text-accent'],
+                      ] as const
+                    ).map(([field, label, tone]) => {
+                      const avail = sliderAvailability[field];
+                      return (
+                        <label
+                          key={field}
+                          className={`block space-y-1 ${!avail ? 'opacity-65' : ''}`}
+                        >
+                          <div className="flex items-center justify-between text-[12px]">
+                            <span className={`font-semibold ${avail ? tone : 'text-ink-tertiary'}`}>
+                              {label}
+                            </span>
+                            {avail ? (
+                              <span className="font-mono text-[12px] font-semibold tabular-nums text-ink-primary">
+                                {weights[field].toFixed(2)}×
+                              </span>
+                            ) : (
+                              <span className="rounded bg-surface-subtle px-1.5 py-0.5 text-[10px] font-semibold text-ink-tertiary">
+                                No data
+                              </span>
+                            )}
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={2}
+                            step={0.05}
+                            disabled={!avail}
+                            value={weights[field]}
+                            onChange={(e) => {
+                              setSandboxEnabled(true);
+                              setWeights((prev) => ({
+                                ...prev,
+                                [field]: parseFloat(e.target.value),
+                              }));
+                            }}
+                            className="h-1.5 w-full cursor-pointer disabled:cursor-not-allowed"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </section>
+              </aside>
             </div>
-          </section>
-        </aside>
-      </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -9,17 +9,42 @@ describe('Within-Track F1 Predictor Web App', () => {
     window.location.hash = '#/';
   });
 
-  it('defaults to latest 2026 GP, shows Pole/Q3/Q2 & 68% HDI in Quali, and Win/Podium/Pts in Race', () => {
+  it('defaults to latest 2026 GP, shows clean 7-col table by default, and reveals model/telemetry/sandbox Under the Hood', () => {
     render(<App />);
-    expect(screen.getByText(/Qualifying & Race Outcome Predictor/i)).toBeInTheDocument();
+    expect(screen.getByText(/Qualifying & Race Predictor/i)).toBeInTheDocument();
 
     // Latest race (2026 R23 Abu Dhabi) is selected by default
     const weekendSelect = screen.getByLabelText(/Grand Prix Weekend/i) as HTMLSelectElement;
     expect(weekendSelect.value).toBe('2026-yas_marina_circuit');
 
+    // Clean default state: Under the Hood drawer is collapsed (no model dropdown / sandbox / raw telemetry table on main page)
+    const underHoodToggle = screen.getByRole('button', {
+      name: /Under the Hood · Model, Telemetry Inputs & Sandbox/i,
+    });
+    expect(underHoodToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText(/Prediction Model/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Raw telemetry feature deltas/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Straight-Speed Bias/i })).not.toBeInTheDocument();
+
+    // Qualifying mode clean main table: 7 columns (Pred, Driver, Actual, Pole %, Q3 %, Q2 %, 68% HDI)
+    const table = screen.getByRole('table');
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(7);
+    expect(within(table).getByRole('columnheader', { name: /Pole %/i })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: /Q3 %/i })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: /Q2 %/i })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: /68% HDI/i })).toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: /Win %/i })).not.toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: /Top-3 %/i })).not.toBeInTheDocument();
+    expect(within(table).queryByRole('columnheader', { name: /Pts %/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/Top-3 Hits/i)).toBeInTheDocument();
+
+    // Expand Under the Hood drawer to verify model selector, raw telemetry, evidence waterfall, and sandbox
+    fireEvent.click(underHoodToggle);
+    expect(underHoodToggle).toHaveAttribute('aria-expanded', 'true');
+
     const modelSelect = screen.getByLabelText(/Prediction Model/i) as HTMLSelectElement;
     expect(modelSelect.value).toBe('dynamic_rpl_linear_s1');
-    expect(screen.getAllByText('Recommended').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Recommended')).toBeInTheDocument();
     expect(
       screen.getByText(/Probabilities & 68% HDI: Dynamic State-Space Reverse-PL/i)
     ).toBeInTheDocument();
@@ -45,48 +70,41 @@ describe('Within-Track F1 Predictor Web App', () => {
     // Auto-switch between recommended models across modes
     fireEvent.click(screen.getByRole('radio', { name: /Race \(Pre-Quali\)/i }));
     expect(modelSelect.value).toBe('pooled_hierarchical_elasticnet');
-    expect(screen.getAllByText('Recommended').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText('Recommended')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: /Qualifying Grid/i }));
     expect(modelSelect.value).toBe('dynamic_rpl_linear_s1');
-
-    // Qualifying mode: Pole %, Q3 %, Q2 %, 68% HDI — NEVER Win %, Podium %, Pts %
-    const table = screen.getByRole('table');
-    expect(within(table).getByRole('columnheader', { name: /Pole %/i })).toBeInTheDocument();
-    expect(within(table).getByRole('columnheader', { name: /Q3 %/i })).toBeInTheDocument();
-    expect(within(table).getByRole('columnheader', { name: /Q2 %/i })).toBeInTheDocument();
-    expect(within(table).getByRole('columnheader', { name: /68% HDI/i })).toBeInTheDocument();
-    expect(within(table).queryByRole('columnheader', { name: /Win %/i })).not.toBeInTheDocument();
-    expect(within(table).queryByRole('columnheader', { name: /Podium %/i })).not.toBeInTheDocument();
-    expect(within(table).queryByRole('columnheader', { name: /Pts %/i })).not.toBeInTheDocument();
-    expect(screen.getByText(/Top-3 Grid Hits/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Top-3 Podium Hits/i)).not.toBeInTheDocument();
 
     // Activate What-If Sandbox preset
     const monzaPreset = screen.getByRole('button', { name: /Straight-Speed Bias/i });
     fireEvent.click(monzaPreset);
     expect(screen.getByRole('button', { name: /What-If Sandbox Active/i })).toBeInTheDocument();
 
-    // Switch to Post-Qualifying Race mode -> auto-switches to dynamic_rpl_gpboost_s1 + Win %, Podium %, Pts %, 68% HDI, Grid column
+    // Switch to Post-Qualifying Race mode -> auto-switches to dynamic_rpl_gpboost_s1 + Win %, Top-3 %, Pts %, 68% HDI on main table; Grid column inside Raw Telemetry table
     fireEvent.click(screen.getByRole('radio', { name: /Race \(Post-Quali\)/i }));
     expect(modelSelect.value).toBe('dynamic_rpl_gpboost_s1');
     expect(
       screen.getByText(/Projected vs\. Actual Race Finish \(Post-Qualifying\)/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/Starting Grid Weight \(Q\)/i)).toBeInTheDocument();
-    expect(within(table).getByRole('columnheader', { name: /^Grid$/i })).toBeInTheDocument();
+    expect(within(table).getAllByRole('columnheader')).toHaveLength(7);
     expect(within(table).getByRole('columnheader', { name: /Win %/i })).toBeInTheDocument();
-    expect(within(table).getByRole('columnheader', { name: /Podium %/i })).toBeInTheDocument();
+    expect(within(table).getByRole('columnheader', { name: /Top-3 %/i })).toBeInTheDocument();
     expect(within(table).getByRole('columnheader', { name: /Pts %/i })).toBeInTheDocument();
     expect(within(table).getByRole('columnheader', { name: /68% HDI/i })).toBeInTheDocument();
 
-    // Verify 2023-monaco +3 pen (LEC) & DNF badges
+    const rawTelemetryTable = within(
+      screen.getByLabelText(/Raw telemetry feature deltas/i)
+    ).getByRole('table');
+    expect(within(rawTelemetryTable).getByRole('columnheader', { name: /^Grid$/i })).toBeInTheDocument();
+
+    // Verify 2023-monaco +3 pen (LEC) in raw telemetry table & DNF badges in main table
     fireEvent.change(weekendSelect, { target: { value: '2023-monaco' } });
-    expect(within(table).getByText(/\+3 pen/i)).toBeInTheDocument();
+    expect(within(rawTelemetryTable).getByText(/\+3 pen/i)).toBeInTheDocument();
     expect(within(table).getAllByText('DNF').length).toBeGreaterThanOrEqual(1);
 
-    // Switch to 2023-melbourne to verify PL pit-lane badge
+    // Switch to 2023-melbourne to verify PL pit-lane badge in raw telemetry table
     fireEvent.change(weekendSelect, { target: { value: '2023-melbourne' } });
-    expect(within(table).getAllByText('PL').length).toBeGreaterThanOrEqual(1);
+    expect(within(rawTelemetryTable).getAllByText('PL').length).toBeGreaterThanOrEqual(1);
 
     // Switch to 2022-bahrain -> causal probabilities are null and show '—'; fallback badge prevents empty ranks
     fireEvent.change(weekendSelect, { target: { value: '2022-bahrain' } });
@@ -97,12 +115,27 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(screen.getByText(/2022 Seed Fallback · Pooled Hier EN/i)).toBeInTheDocument();
   });
 
-  it('renders Championship every-round slider, 68% HDI, trajectory panel, Pos Sum Err, and Executive Summary', () => {
+  it('renders Championship every-round slider, clean Ranking Error KPI, collapsed drawers, and full Under the Hood details', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('link', { name: /Championship/i }));
 
-    expect(screen.getByText(/Championship Standings & Title Tracker/i)).toBeInTheDocument();
-    expect(screen.getByText(/Sprint rounds: 6 · No FL bonus/i)).toBeInTheDocument();
+    expect(screen.getByText(/Championship Tracker/i)).toBeInTheDocument();
+    expect(screen.getByText(/6 sprints · No FL/i)).toBeInTheDocument();
+    expect(screen.getByText(/Ranking Error/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Dynamic RPL Title Brier/i)).not.toBeInTheDocument();
+
+    // Both Friends' League and Under the Hood start collapsed
+    const friendsToggle = screen.getByRole('button', {
+      name: /Friends' League · Compare Your Predictions/i,
+    });
+    const underHoodToggle = screen.getByRole('button', {
+      name: /Under the Hood · Calibration, Testing Impact & Summary/i,
+    });
+    expect(friendsToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(underHoodToggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText(/Primary Evaluation \(2023–2025\)/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Bahrain Pre-Season Testing Impact/i)).not.toBeInTheDocument();
+
     const projPosHeader = screen.getByRole('columnheader', { name: /Proj\. Pos/i });
     expect(projPosHeader).toHaveAttribute('aria-sort', 'ascending');
     expect(screen.queryByRole('columnheader', { name: /Proj\. Rank/i })).not.toBeInTheDocument();
@@ -132,8 +165,7 @@ describe('Within-Track F1 Predictor Web App', () => {
 
     const seasonGroup = screen.getByRole('radiogroup', { name: /Championship season/i });
     // Defaults to latest season (2026) and R0 Pre-Season prediction
-    expect(within(seasonGroup).getByRole('radio', { name: /2026/i })).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getAllByText(/2026 Reg Break/i).length).toBeGreaterThanOrEqual(1);
+    expect(within(seasonGroup).getByRole('radio', { name: /^2026$/i })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText(/R0 Pre-Season · Pre-Season \(Round 0\)/i)).toBeInTheDocument();
 
     const initialSlider = screen.getByLabelText(/Round checkpoint scrubber/i) as HTMLInputElement;
@@ -142,13 +174,12 @@ describe('Within-Track F1 Predictor Web App', () => {
 
     // Switch to 2023 -> FL +1 active and resets cleanly to R0
     fireEvent.click(within(seasonGroup).getByRole('radio', { name: /^2023$/i }));
-    expect(screen.getByText(/Sprint rounds: 6 · FL \+1/i)).toBeInTheDocument();
+    expect(screen.getByText(/6 sprints · FL \+1/i)).toBeInTheDocument();
     expect(screen.getByText(/R0 Pre-Season · Pre-Season \(Round 0\)/i)).toBeInTheDocument();
 
-    // Switch back to 2026 -> 2026 Reg Break pill displayed
-    fireEvent.click(within(seasonGroup).getByRole('radio', { name: /2026/i }));
-    expect(screen.getByText(/Sprint rounds: 6 · No FL bonus/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/2026 Reg Break/i).length).toBeGreaterThanOrEqual(1);
+    // Switch back to 2026 -> No FL active
+    fireEvent.click(within(seasonGroup).getByRole('radio', { name: /^2026$/i }));
+    expect(screen.getByText(/6 sprints · No FL/i)).toBeInTheDocument();
 
     // Every-round slider + Prev/Next steppers + Quick-jump pills
     const slider = screen.getByLabelText(/Round checkpoint scrubber/i) as HTMLInputElement;
@@ -161,7 +192,7 @@ describe('Within-Track F1 Predictor Web App', () => {
     fireEvent.click(screen.getByRole('button', { name: /Previous round/i }));
     expect(screen.getByText(/R10 · Belgian Grand Prix/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'R0 Pre-Season' }));
+    fireEvent.click(screen.getByRole('button', { name: 'R0' }));
     expect(screen.getByText(/R0 Pre-Season · Pre-Season \(Round 0\)/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Mid' }));
     expect(screen.getByText(/R11 ·/i)).toBeInTheDocument();
@@ -204,6 +235,10 @@ describe('Within-Track F1 Predictor Web App', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('radiogroup', { name: /Whole-grid scope/i })).not.toBeInTheDocument();
     expect(screen.getByText(/constructors' projected final standing trajectories/i)).toBeInTheDocument();
+
+    // Expand Under the Hood drawer to inspect calibration curves, backtest summary, and executive summary
+    fireEvent.click(underHoodToggle);
+    expect(underHoodToggle).toHaveAttribute('aria-expanded', 'true');
 
     // Calibration curve toggle includes Pos Sum Err
     fireEvent.click(screen.getByRole('radio', { name: /Pos Sum Err/i }));
@@ -265,7 +300,7 @@ describe('Within-Track F1 Predictor Web App', () => {
   it('renders executive Validation KPIs and 3 progressive-disclosure tabs (Model Ladder, Diagnostics, Ablations)', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByRole('link', { name: /Validation/i }));
+    fireEvent.click(screen.getByRole('link', { name: /^Validation$/i }));
     expect(screen.getByText(/Model Validation & Complexity Ladder/i)).toBeInTheDocument();
     expect(screen.getByText(/Strict Causal Forward-Chaining \(train_year < test_year\)/i)).toBeInTheDocument();
 
@@ -372,9 +407,16 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(parsedWdc.duplicateLines).toHaveLength(1);
     expect(parsedWdc.unmatchedLines).toHaveLength(0);
 
-    // Interactive UI verification on #/championship (defaults to 2026 WDC)
+    // Interactive UI verification on #/championship (defaults to 2026 WDC with Friends' League collapsed)
     window.location.hash = '#/championship';
     render(<App />);
+
+    // Expand Friends' League accordion
+    const friendsToggle = screen.getByRole('button', {
+      name: /Friends' League · Compare Your Predictions/i,
+    });
+    expect(friendsToggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(friendsToggle);
 
     // WCC List B -> exact Pos Sum Err = 10, 7/11 exact hits, 3/3 Top-3 hits
     fireEvent.click(screen.getByRole('radio', { name: /Constructors \(WCC\)/i }));
@@ -419,7 +461,17 @@ describe('Within-Track F1 Predictor Web App', () => {
       'aria-checked',
       'true'
     );
-    expect(screen.queryByText(/^Bahrain Testing Prior$/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/2026 · Pre-Testing \(R0\)/i)).toBeInTheDocument();
+
+    // Expand Friends' League and Under the Hood accordions to verify R0 vs R0+ impact tables & head-to-head
+    fireEvent.click(
+      screen.getByRole('button', { name: /Friends' League · Compare Your Predictions/i })
+    );
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /Under the Hood · Calibration, Testing Impact & Summary/i,
+      })
+    );
 
     // Bahrain Pre-Season Testing Impact card & 2026 testing table rendered
     const impactSection = screen.getByLabelText(/Bahrain Pre-Season Testing Impact/i);
@@ -442,9 +494,9 @@ describe('Within-Track F1 Predictor Web App', () => {
     const preModelPosSum = screen.getByTestId('compare-model-pos-sum-err').textContent;
     expect(preModelPosSum).toBe('30');
 
-    // Toggle to Post-Testing R0+ -> subtitle/badge appears, Aston Martin -> P10, Cadillac -> P11 (both exact!)
+    // Toggle to Post-Testing R0+ -> subtitle updates, Aston Martin -> P10, Cadillac -> P11 (both exact!)
     fireEvent.click(within(priorGroup).getByRole('radio', { name: 'Post-Testing' }));
-    expect(screen.getAllByText(/Bahrain Testing Prior/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/2026 · Post-Testing \(R0\+\)/i)).toBeInTheDocument();
     expect(screen.getByText(/Head-to-Head vs\. Dynamic Reverse-PL R0\+$/i)).toBeInTheDocument();
 
     const standingsTable = screen.getAllByRole('table')[0];

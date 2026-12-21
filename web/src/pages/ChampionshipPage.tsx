@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
+  ArrowRight,
   Award,
-  Calendar,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -10,11 +10,11 @@ import {
   Gauge,
   Layers,
   RotateCcw,
-  ShieldAlert,
   TrendingUp,
   Trophy,
   Users,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import {
   Area,
   CartesianGrid,
@@ -725,7 +725,8 @@ export function ChampionshipPage() {
   const [execSplit, setExecSplit] = useState<ExecutiveSplitKey>(() =>
     latestYear === 2026 ? 'stress_2026' : 'primary_2023_2025'
   );
-  const [compareExpanded, setCompareExpanded] = useState<boolean>(true);
+  const [compareExpanded, setCompareExpanded] = useState<boolean>(false);
+  const [underHoodOpen, setUnderHoodOpen] = useState<boolean>(false);
   const [breakdownExpanded, setBreakdownExpanded] = useState<boolean>(true);
   const [compareDraftByKey, setCompareDraftByKey] = useState<Record<string, string>>({});
 
@@ -785,6 +786,19 @@ export function ChampionshipPage() {
     () => [...standingsRows].sort((a, b) => a.actualFinalRank - b.actualFinalRank)[0],
     [standingsRows]
   );
+
+  const standingsRankMetrics = useMemo(() => {
+    const n = standingsRows.length;
+    if (n === 0) return { posSumErr: 0, posMae: 0, exactHits: 0, n: 0 };
+    let posSumErr = 0;
+    let exactHits = 0;
+    standingsRows.forEach((row, idx) => {
+      const diff = Math.abs(idx + 1 - row.actualFinalRank);
+      posSumErr += diff;
+      if (diff === 0) exactHits += 1;
+    });
+    return { posSumErr, posMae: posSumErr / n, exactHits, n };
+  }, [standingsRows]);
 
   // Active traced entity defaults to P1 leader whenever season or WDC/WCC changes
   const activeEntityRow = useMemo(() => {
@@ -1195,30 +1209,20 @@ export function ChampionshipPage() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6">
-      {/* Header & Hero */}
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+      {/* Editorial Hero Header */}
       <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-[11px] font-bold tracking-[0.14em] text-accent uppercase">
-                Estimands 4 &amp; 5 · Sequential WDC &amp; WCC Monte Carlo
-              </p>
-              {selectedYear === 2026 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-regime-medium-bg px-2.5 py-0.5 text-[11px] font-bold text-regime-medium">
-                  <ShieldAlert size={12} aria-hidden="true" />
-                  2026 Reg Break
-                </span>
-              )}
-            </div>
+            <p className="text-[11px] font-bold tracking-[0.14em] text-accent uppercase">
+              {availableYears[0]}–{availableYears[availableYears.length - 1]} · Season Forecasts
+            </p>
             <h1 className="text-[28px] leading-[1.12] font-bold tracking-[-0.025em] text-ink-primary sm:text-[36px]">
-              Championship Standings &amp; Title Tracker
+              Championship Tracker
             </h1>
             <p className="editorial-measure text-[15px] leading-relaxed text-ink-secondary">
-              Causal round-by-round Monte Carlo season simulations powered by{' '}
-              <strong className="text-ink-primary">Dynamic State-Space Reverse-PL</strong> —
-              combining realized YTD points with learned random-walk team/driver trajectories and
-              exact historical FIA scoring rules.
+              Projected final standings from round-by-round Bayesian season simulations, compared
+              against actual results.
             </p>
           </div>
 
@@ -1256,18 +1260,18 @@ export function ChampionshipPage() {
           </div>
         </div>
 
-        {/* Control Bar: Season Selector, Prior Toggle, Era Rule Metadata & Every-Round Checkpoint Slider */}
-        <div className="space-y-4 rounded-2xl border border-hairline bg-surface p-4">
+        {/* Clean Control Bar: Season Pills, Prior Toggle & Checkpoint Scrubber */}
+        <div className="space-y-3 rounded-2xl border border-hairline bg-surface px-4 py-3.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex items-center gap-2">
                 <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
                   Season
                 </span>
                 <div
                   role="radiogroup"
                   aria-label="Championship season"
-                  className="inline-flex flex-wrap items-center gap-1 rounded-2xl border border-hairline bg-surface-subtle p-1 sm:rounded-full"
+                  className="inline-flex items-center gap-0.5 rounded-full border border-hairline bg-surface-subtle p-1"
                 >
                   {availableYears.map((yr) => {
                     const active = yr === selectedYear;
@@ -1284,24 +1288,13 @@ export function ChampionshipPage() {
                           setHoveredEvolutionKey(null);
                           setExecSplit(yr === 2026 ? 'stress_2026' : 'primary_2023_2025');
                         }}
-                        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-semibold tabular-nums transition-colors ${
+                        className={`rounded-full px-3 py-1 text-[12.5px] font-semibold tabular-nums transition-colors ${
                           active
                             ? 'bg-accent-fill text-white shadow-xs'
                             : 'text-ink-secondary hover:text-ink-primary'
                         }`}
                       >
-                        <span>{yr}</span>
-                        {yr === 2026 && (
-                          <span
-                            className={`rounded-full px-1.5 py-0.2 text-[9.5px] font-bold ${
-                              active
-                                ? 'bg-white/20 text-white'
-                                : 'bg-regime-medium-bg text-regime-medium'
-                            }`}
-                          >
-                            Reg Break
-                          </span>
-                        )}
+                        {yr}
                       </button>
                     );
                   })}
@@ -1309,7 +1302,7 @@ export function ChampionshipPage() {
               </div>
 
               {hasPostTestingCheckpoints && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2">
                   <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
                     Prior
                   </span>
@@ -1343,138 +1336,115 @@ export function ChampionshipPage() {
                       );
                     })}
                   </div>
-                  {isPostTestingActive && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-                      <Gauge size={12} aria-hidden="true" />
-                      Bahrain Testing Prior
-                    </span>
-                  )}
                 </div>
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-secondary tabular-nums">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface-subtle px-3 py-1 font-medium">
-                <Calendar size={13} aria-hidden="true" />
-                Sprint rounds: {season.sprintRounds.length} ·{' '}
-                {season.hasFastestLapPoint ? 'FL +1' : 'No FL bonus'}
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 tabular-nums">
+              <span className="text-[13.5px] font-bold text-ink-primary">
+                {formatCheckpointLabel(
+                  activeCheckpoint.round,
+                  season.totalRounds,
+                  isPostTestingActive
+                )}{' '}
+                · {activeCheckpoint.afterEvent}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-surface-subtle px-3 py-1 font-medium">
-                {season.totalRounds} GPs · {standingsRows.length}{' '}
-                {mode === 'wdc' ? 'Drivers' : 'Constructors'}
+              <span className="text-[11.5px] text-ink-tertiary">
+                {isFinal
+                  ? 'Season Complete · 0 rounds remaining'
+                  : `${remainingRounds} ${remainingRounds === 1 ? 'round' : 'rounds'} remaining`}{' '}
+                · {season.sprintRounds.length} sprints ·{' '}
+                {season.hasFastestLapPoint ? 'FL +1' : 'No FL'}
               </span>
             </div>
           </div>
 
           {/* Every-Round Checkpoint Slider (r = 0..totalRounds) + Steppers + Quick Jumps */}
-          <div className="space-y-2.5 border-t border-hairline/70 pt-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                  Checkpoint
-                </span>
-                <span className="text-[14px] font-bold text-ink-primary tabular-nums">
-                  {formatCheckpointLabel(
-                    activeCheckpoint.round,
-                    season.totalRounds,
-                    isPostTestingActive
-                  )}{' '}
-                  · {activeCheckpoint.afterEvent}
-                </span>
-              </div>
-              <span className="text-[12px] font-medium text-ink-secondary tabular-nums">
-                {isFinal
-                  ? 'Season Complete · 0 rounds remaining'
-                  : `${remainingRounds} ${remainingRounds === 1 ? 'round' : 'rounds'} remaining`}
-              </span>
+          <div className="flex flex-col gap-2.5 border-t border-hairline/70 pt-2.5 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Previous round"
+                disabled={activeCheckpoint.round <= 0}
+                onClick={() => setSelectedRound(Math.max(0, activeCheckpoint.round - 1))}
+                className="inline-flex items-center gap-1 rounded-full border border-hairline bg-surface-subtle px-2.5 py-1 text-[11.5px] font-semibold text-ink-primary transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft size={13} aria-hidden="true" />
+                Prev
+              </button>
+              <button
+                type="button"
+                aria-label="Next round"
+                disabled={activeCheckpoint.round >= season.totalRounds}
+                onClick={() =>
+                  setSelectedRound(Math.min(season.totalRounds, activeCheckpoint.round + 1))
+                }
+                className="inline-flex items-center gap-1 rounded-full border border-hairline bg-surface-subtle px-2.5 py-1 text-[11.5px] font-semibold text-ink-primary transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Next
+                <ChevronRight size={13} aria-hidden="true" />
+              </button>
             </div>
 
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-label="Previous round"
-                  disabled={activeCheckpoint.round <= 0}
-                  onClick={() => setSelectedRound(Math.max(0, activeCheckpoint.round - 1))}
-                  className="inline-flex items-center gap-1 rounded-full border border-hairline bg-surface-subtle px-2.5 py-1 text-[11.5px] font-semibold text-ink-primary transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <ChevronLeft size={13} aria-hidden="true" />
-                  Prev
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next round"
-                  disabled={activeCheckpoint.round >= season.totalRounds}
-                  onClick={() =>
-                    setSelectedRound(Math.min(season.totalRounds, activeCheckpoint.round + 1))
-                  }
-                  className="inline-flex items-center gap-1 rounded-full border border-hairline bg-surface-subtle px-2.5 py-1 text-[11.5px] font-semibold text-ink-primary transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Next
-                  <ChevronRight size={13} aria-hidden="true" />
-                </button>
-              </div>
+            <label className="flex min-w-0 flex-1 items-center gap-2.5">
+              <span className="sr-only">Round checkpoint scrubber</span>
+              <span className="text-[11px] font-semibold text-ink-tertiary tabular-nums">
+                {r0Badge}
+              </span>
+              <input
+                type="range"
+                aria-label="Round checkpoint scrubber"
+                min={0}
+                max={season.totalRounds}
+                step={1}
+                value={activeCheckpoint.round}
+                onChange={(e) => setSelectedRound(Number(e.target.value))}
+                className="h-1.5 w-full cursor-pointer"
+              />
+              <span className="text-[11px] font-semibold text-ink-tertiary tabular-nums">
+                R{season.totalRounds}
+              </span>
+            </label>
 
-              <label className="flex min-w-0 flex-1 items-center gap-2.5">
-                <span className="sr-only">Round checkpoint scrubber</span>
-                <span className="text-[11px] font-semibold text-ink-tertiary tabular-nums">
-                  R0
-                </span>
-                <input
-                  type="range"
-                  aria-label="Round checkpoint scrubber"
-                  min={0}
-                  max={season.totalRounds}
-                  step={1}
-                  value={activeCheckpoint.round}
-                  onChange={(e) => setSelectedRound(Number(e.target.value))}
-                  className="h-1.5 w-full cursor-pointer"
-                />
-                <span className="text-[11px] font-semibold text-ink-tertiary tabular-nums">
-                  R{season.totalRounds}
-                </span>
-              </label>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    [isPostTestingActive ? 'R0+ Post-Testing' : 'R0 Pre-Season', 0],
-                    ['Mid', midRound],
-                    ['Final', season.totalRounds],
-                  ] as const
-                ).map(([pillLabel, targetRound]) => {
-                  const isActive = activeCheckpoint.round === targetRound;
-                  return (
-                    <button
-                      key={pillLabel}
-                      type="button"
-                      onClick={() => setSelectedRound(targetRound)}
-                      aria-pressed={isActive}
-                      className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold tabular-nums transition-colors ${
-                        isActive
-                          ? 'border-accent bg-accent-fill text-white'
-                          : 'border-hairline bg-surface-subtle text-ink-secondary hover:text-ink-primary'
-                      }`}
-                    >
-                      {pillLabel}
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="flex items-center gap-1.5">
+              {(
+                [
+                  [isPostTestingActive ? 'R0+' : 'R0', 0],
+                  ['Mid', midRound],
+                  ['Final', season.totalRounds],
+                ] as const
+              ).map(([pillLabel, targetRound]) => {
+                const isActive = activeCheckpoint.round === targetRound;
+                return (
+                  <button
+                    key={pillLabel}
+                    type="button"
+                    onClick={() => setSelectedRound(targetRound)}
+                    aria-pressed={isActive}
+                    className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold tabular-nums transition-colors ${
+                      isActive
+                        ? 'border-accent bg-accent-fill text-white'
+                        : 'border-hairline bg-surface-subtle text-ink-secondary hover:text-ink-primary'
+                    }`}
+                  >
+                    {pillLabel}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
       </section>
 
-      {/* KPI Strip */}
+      {/* KPI Strip: Predictions vs. Truth & Error */}
       <section aria-label="Championship checkpoint summary" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-hairline bg-surface p-4">
           <div className="flex items-center justify-between text-[12px] font-medium text-ink-secondary">
-            <span>Projected {mode === 'wdc' ? 'WDC' : 'WCC'} Favorite</span>
+            <span>Projected Favorite</span>
             <Trophy size={15} className="text-accent" aria-hidden="true" />
           </div>
           <div className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums">
-            <span className="text-[22px] font-bold tracking-tight text-ink-primary">
+            <span className="text-[24px] font-bold tracking-tight text-ink-primary">
               {contenderName(topContender)}
             </span>
             {topContender && (
@@ -1484,7 +1454,7 @@ export function ChampionshipPage() {
             )}
           </div>
           <p className="mt-1 text-[12px] text-ink-tertiary tabular-nums">
-            Proj {topContender?.expectedFinalPoints.toFixed(1) ?? '—'} pts · 68% HDI (±1σ):{' '}
+            Proj {topContender?.expectedFinalPoints.toFixed(1) ?? '—'} pts · 68% HDI{' '}
             {topContender
               ? `${Math.round(topContender.pointsHdiLow)}–${Math.round(topContender.pointsHdiHigh)}`
               : '—'}
@@ -1493,11 +1463,11 @@ export function ChampionshipPage() {
 
         <div className="rounded-2xl border border-hairline bg-surface p-4">
           <div className="flex items-center justify-between text-[12px] font-medium text-ink-secondary">
-            <span>Actual Season Champion</span>
+            <span>Actual Champion</span>
             <Award size={15} className="text-regime-fast" aria-hidden="true" />
           </div>
           <div className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums">
-            <span className="text-[22px] font-bold tracking-tight text-ink-primary">
+            <span className="text-[24px] font-bold tracking-tight text-ink-primary">
               {contenderName(actualChampion)}
             </span>
             {actualChampion &&
@@ -1505,76 +1475,52 @@ export function ChampionshipPage() {
               actualChampion.lineageId === topContender.lineageId &&
               (mode === 'wcc' || actualChampion.driver === topContender.driver) && (
                 <span className="rounded-full bg-regime-fast-bg px-2 py-0.5 text-[11px] font-semibold text-regime-fast">
-                  Matches Proj #1
+                  Exact Hit
                 </span>
               )}
           </div>
           <p className="mt-1 text-[12px] text-ink-tertiary tabular-nums">
             Realized {actualChampion ? `${Math.round(actualChampion.actualFinalPoints)} pts` : '—'} ·{' '}
-            {actualChampion
-              ? `Title odds at checkpoint: ${formatPct(actualChampion.pChampion)}`
-              : ''}
+            {actualChampion ? `${formatPct(actualChampion.pChampion)} odds at checkpoint` : ''}
           </p>
         </div>
 
         <div className="rounded-2xl border border-hairline bg-surface p-4">
           <div className="flex items-center justify-between text-[12px] font-medium text-ink-secondary">
-            <span>
-              Checkpoint Calibration (r={activeRoundCurveSnapshot.targetRound}
-              {isPostTestingActive ? ' · R0 base' : ''})
-            </span>
+            <span>Ranking Error</span>
             <TrendingUp size={15} className="text-ink-secondary" aria-hidden="true" />
           </div>
           <div className="mt-2 flex flex-wrap items-baseline gap-2 tabular-nums">
-            <span className="text-[22px] font-bold tracking-tight text-ink-primary">
-              {activeRoundCurveSnapshot.primary
-                ? activeRoundCurveSnapshot.primary.brierChampion.toFixed(4)
-                : '—'}
+            <span className="text-[24px] font-bold tracking-tight text-ink-primary">
+              {standingsRankMetrics.posSumErr}
             </span>
-            <span className="text-[11.5px] font-medium text-ink-secondary">
-              Dynamic RPL Title Brier
-            </span>
+            <span className="text-[12px] font-medium text-ink-secondary">Pos Sum Err</span>
           </div>
           <p className="mt-1 text-[12px] text-ink-tertiary tabular-nums">
-            {activeRoundCurveSnapshot.primary && activeRoundCurveSnapshot.naive ? (
-              <>
-                vs Naive YTD {activeRoundCurveSnapshot.naive.brierChampion.toFixed(4)}
-                {activeRoundCurveSnapshot.hier
-                  ? ` · Hier. ${activeRoundCurveSnapshot.hier.brierChampion.toFixed(4)}`
-                  : ''}{' '}
-                · Pos Sum {activeRoundCurveSnapshot.primary.posErrorSum.toFixed(0)} vs{' '}
-                {activeRoundCurveSnapshot.naive.posErrorSum.toFixed(0)}
-              </>
-            ) : (
-              'Sequential round-by-round Brier & Pos Error'
-            )}
+            MAE {standingsRankMetrics.posMae.toFixed(2)} · {standingsRankMetrics.exactHits}/
+            {standingsRankMetrics.n} exact
+            {!isFinal && activeRoundCurveSnapshot.naive
+              ? ` · vs Naive ${activeRoundCurveSnapshot.naive.posErrorSum.toFixed(0)}`
+              : ''}
           </p>
         </div>
       </section>
 
-      {/* Projected Final Standings Table — centered on Projected Position (ordered by mean rank) */}
+      {/* Projected Final Standings Table */}
       <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
-        <div className="flex flex-col gap-2.5 border-b border-hairline px-5 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
-          <div className="min-w-0 sm:flex-1">
-            <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
-              Projected Final {mode === 'wdc' ? 'Drivers’ (WDC)' : 'Constructors’ (WCC)'}{' '}
-              Standings
-            </h2>
-            <p className="mt-0.5 text-[12px] text-ink-secondary">
-              {selectedYear} · {activeCheckpoint.afterEvent} · Ordered by{' '}
-              <span className="font-semibold text-ink-primary">projected position</span> using
-              simulated mean rank (shown muted as{' '}
-              <span className="font-mono text-[11px] text-ink-tertiary">avg</span> below).
-              Projected pts &amp; 68% HDI (±1σ, P50 dot) shown as secondary context. Click any row
-              to trace progression.
-            </p>
-          </div>
-          <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-[11px] font-bold text-accent">
-            <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
-            {isPostTestingActive
-              ? 'Dynamic Reverse-PL (Exp-Decay) · Bahrain Testing Prior'
-              : 'Dynamic State-Space Reverse-PL'}
-          </span>
+        <div className="border-b border-hairline px-5 py-3.5">
+          <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
+            Projected Final {mode === 'wdc' ? 'Drivers’ (WDC)' : 'Constructors’ (WCC)'} Standings
+          </h2>
+          <p className="mt-0.5 text-[12.5px] text-ink-secondary">
+            {selectedYear} ·{' '}
+            {activeCheckpoint.round === 0
+              ? isPostTestingActive
+                ? 'Post-Testing (R0+)'
+                : 'Pre-Testing (R0)'
+              : `${formatCheckpointLabel(activeCheckpoint.round, season.totalRounds, isPostTestingActive)} (${activeCheckpoint.afterEvent})`}{' '}
+            · Click any row to trace season progression.
+          </p>
         </div>
 
         <div className="overflow-x-auto">
@@ -2346,185 +2292,51 @@ export function ChampionshipPage() {
         </section>
       )}
 
-      {/* Round-by-Round Calibration Curves + Backtest Summary Strip */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="min-w-0 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-5">
-          <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
-              <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
-                Round-by-Round Calibration ({selectedYear} {mode.toUpperCase()})
-              </h2>
-              <p className="text-[12px] text-ink-secondary">
-                {metricMeta.yLabel} across rounds r = 0…{season.totalRounds - 1}.
-              </p>
-            </div>
-
-            <div
-              role="radiogroup"
-              aria-label="Calibration curve metric"
-              className="inline-flex flex-wrap rounded-2xl border border-hairline bg-surface-subtle p-0.5 text-[11px] font-semibold sm:rounded-full"
-            >
-              {(
-                Object.entries(CURVE_METRIC_META) as Array<
-                  [CurveMetricKey, (typeof CURVE_METRIC_META)[CurveMetricKey]]
-                >
-              ).map(([key, info]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="radio"
-                  aria-checked={curveMetric === key}
-                  onClick={() => setCurveMetric(key)}
-                  className={`rounded-full px-2.5 py-1 transition-colors ${
-                    curveMetric === key
-                      ? 'bg-accent-fill text-white'
-                      : 'text-ink-secondary hover:text-ink-primary'
-                  }`}
-                >
-                  {info.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={curveRows} margin={{ top: 8, right: 16, left: -6, bottom: 4 }}>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="var(--color-hairline)"
-                  opacity={0.45}
-                />
-                <XAxis
-                  dataKey="round"
-                  ticks={calibrationTicks}
-                  tickFormatter={(v) => `R${v}`}
-                  tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
-                />
-                <YAxis
-                  tickFormatter={(v) => Number(v).toFixed(metricMeta.yAxisDecimals)}
-                  tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
-                />
-                {!isFinal && (
-                  <ReferenceLine
-                    x={activeCheckpoint.round}
-                    stroke="var(--color-accent)"
-                    strokeDasharray="3 3"
-                    strokeOpacity={0.7}
-                  />
-                )}
-                <Tooltip content={<CalibrationTooltip metricMeta={metricMeta} />} />
-                <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} iconType="line" />
-                {CURVE_MODELS.map((mk) => {
-                  const meta = CURVE_MODEL_META[mk];
-                  return (
-                    <Line
-                      key={mk}
-                      type="monotone"
-                      dataKey={mk}
-                      name={meta.label}
-                      stroke={meta.color}
-                      strokeWidth={meta.width}
-                      strokeDasharray={meta.dash}
-                      dot={false}
-                      activeDot={{ r: 4 }}
-                      isAnimationActive={false}
-                    />
-                  );
-                })}
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-
-        {/* Backtest Summary Strip (Primary 2023–2025 vs 2026 Stress Test) */}
-        <section className="min-w-0 space-y-4 rounded-2xl border border-hairline bg-surface p-5 lg:col-span-7">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-accent uppercase">
-                <Layers size={13} aria-hidden="true" />
-                Aggregate Causal Backtest ({mode.toUpperCase()})
-              </div>
-              <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
-                Primary 2023–2025 vs. 2026 Stress Test
-              </h2>
-              <p className="text-[12px] text-ink-secondary">
-                Mean calibration across rounds r = 0…R−1; lower Brier, LogLoss, Pos Sum Err (Σ|Δrank|),
-                and Pts MAE are better.
-              </p>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <SummaryMetricTable
-              title="Primary Evaluation (2023–2025)"
-              badge="3 Seasons · All Checkpoints"
-              rows={summaryData.primary_2023_2025[mode]}
-            />
-            <SummaryMetricTable
-              title="2026 Reg-Break Stress Test"
-              badge="11 Teams · 22 Cars"
-              rows={summaryData.stress_2026[mode]}
-            />
-          </div>
-        </section>
-      </div>
-
-      {/* Friends' League: Interactive Compare Your Predictions (R0 Head-to-Head) */}
+      {/* Collapsed-by-default "Friends' League · Compare Your Predictions" Accordion */}
       <section
         aria-label="Friends' League prediction comparison"
-        className="min-w-0 scroll-mt-20 rounded-2xl border border-hairline bg-surface p-5"
+        className="min-w-0 scroll-mt-20 overflow-hidden rounded-2xl border border-hairline bg-surface"
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
+        <button
+          type="button"
+          onClick={() => setCompareExpanded((v) => !v)}
+          aria-expanded={compareExpanded}
+          className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-surface-subtle/40"
+        >
+          <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.14em] text-accent uppercase">
-                <Users size={13} className="shrink-0" aria-hidden="true" />
+              <p className="inline-flex items-center gap-1.5 text-[10.5px] font-bold tracking-[0.12em] text-accent uppercase">
+                <Users size={12} className="shrink-0" aria-hidden="true" />
                 Friends&apos; League · Compare Your Predictions
               </p>
               <span className="rounded-full border border-hairline bg-surface-subtle px-2 py-0.5 text-[10.5px] font-semibold text-ink-secondary tabular-nums">
                 {selectedYear} · {mode.toUpperCase()} · {r0Badge}
               </span>
-              {isPostTestingActive && (
-                <span className="rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10.5px] font-semibold text-accent">
-                  Bahrain Testing Prior
-                </span>
-              )}
             </div>
-            <h2 className="text-[18px] font-bold tracking-tight text-ink-primary">
+            <h2 className="text-[15px] font-bold tracking-tight text-ink-primary">
               Head-to-Head vs. Dynamic Reverse-PL {r0Badge}
             </h2>
-            <p className="max-w-3xl text-[12.5px] leading-relaxed text-ink-secondary">
-              Paste your pre-season {mode === 'wdc' ? 'drivers’' : 'constructors’'} order (one per
-              line) to score apples-to-apples against the model&apos;s{' '}
-              <span className="font-semibold text-ink-primary">{r0Badge}</span> checkpoint and
-              realized final standings. Mid-season substitutes not on the {r0Badge} grid are
-              excluded and ranks re-normalized <span className="font-mono text-[11.5px]">1..N</span>.
+            <p className="text-[12px] text-ink-secondary">
+              Paste or load a pre-season order to score head-to-head against the model and actual
+              results
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setCompareExpanded((v) => !v)}
-            aria-expanded={compareExpanded}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-surface-subtle px-3 py-1.5 text-[12px] font-semibold text-ink-secondary whitespace-nowrap transition-colors hover:border-accent hover:text-ink-primary"
-          >
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-surface-subtle px-3 py-1 text-[12px] font-semibold whitespace-nowrap text-ink-secondary">
             {compareExpanded ? (
               <>
-                <ChevronUp size={14} aria-hidden="true" />
-                Hide
+                Hide <ChevronDown size={14} aria-hidden="true" />
               </>
             ) : (
               <>
-                <ChevronDown size={14} aria-hidden="true" />
-                Expand
+                Expand <ChevronRight size={14} aria-hidden="true" />
               </>
             )}
-          </button>
-        </div>
+          </span>
+        </button>
 
         {compareExpanded && (
-          <div className="mt-4 grid grid-cols-1 gap-5 border-t border-hairline/70 pt-4 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-5 border-t border-hairline px-5 py-4 lg:grid-cols-12">
             {/* Left Column: Presets + Paste Box + Live Matcher Status */}
             <div className="min-w-0 space-y-3 lg:col-span-5">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -3018,8 +2830,178 @@ export function ChampionshipPage() {
         )}
       </section>
 
-      {/* Executive Summary & Key Takeaways Card */}
-      <section className="space-y-5 rounded-2xl border border-hairline bg-surface p-5">
+      {/* Collapsed-by-default "Under the Hood" Accordion */}
+      <section
+        id="under-the-hood"
+        className="scroll-mt-20 overflow-hidden rounded-2xl border border-hairline bg-surface"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-surface-subtle/40">
+          <button
+            type="button"
+            onClick={() => setUnderHoodOpen((v) => !v)}
+            aria-expanded={underHoodOpen}
+            className="flex min-w-0 flex-1 items-center justify-between gap-3 text-left"
+          >
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-bold tracking-[0.12em] text-accent uppercase">
+                Appendix · Optional Deep Dive
+              </p>
+              <h2 className="text-[15px] font-bold tracking-tight text-ink-primary">
+                Under the Hood · Calibration, Testing Impact &amp; Summary
+              </h2>
+              <p className="text-[12px] text-ink-secondary">
+                Round-by-round curves, aggregate backtests, phase tables &amp; Bahrain pre-season
+                testing impact
+              </p>
+            </div>
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-surface-subtle px-3 py-1 text-[12px] font-semibold whitespace-nowrap text-ink-secondary">
+              {underHoodOpen ? (
+                <>
+                  Hide <ChevronDown size={14} aria-hidden="true" />
+                </>
+              ) : (
+                <>
+                  Expand <ChevronRight size={14} aria-hidden="true" />
+                </>
+              )}
+            </span>
+          </button>
+
+          <Link
+            to="/validation"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface-subtle px-3 py-1 text-[12px] font-semibold whitespace-nowrap text-accent transition-colors hover:underline"
+          >
+            Full Validation <ArrowRight size={12} aria-hidden="true" />
+          </Link>
+        </div>
+
+        {underHoodOpen && (
+          <div className="space-y-6 border-t border-hairline p-5">
+            {/* 1. Round-by-Round Calibration Curves + Aggregate Causal Backtest */}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <section className="min-w-0 rounded-xl border border-hairline bg-surface-subtle/20 p-5 lg:col-span-5">
+                <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                  <div className="space-y-1">
+                    <h3 className="text-[15px] font-bold tracking-tight text-ink-primary">
+                      Round-by-Round Calibration ({selectedYear} {mode.toUpperCase()})
+                    </h3>
+                    <p className="text-[12px] text-ink-secondary">
+                      {metricMeta.yLabel} across rounds r = 0…{season.totalRounds - 1}.
+                    </p>
+                  </div>
+
+                  <div
+                    role="radiogroup"
+                    aria-label="Calibration curve metric"
+                    className="inline-flex flex-wrap rounded-2xl border border-hairline bg-surface-subtle p-0.5 text-[11px] font-semibold sm:rounded-full"
+                  >
+                    {(
+                      Object.entries(CURVE_METRIC_META) as Array<
+                        [CurveMetricKey, (typeof CURVE_METRIC_META)[CurveMetricKey]]
+                      >
+                    ).map(([key, info]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        role="radio"
+                        aria-checked={curveMetric === key}
+                        onClick={() => setCurveMetric(key)}
+                        className={`rounded-full px-2.5 py-1 transition-colors ${
+                          curveMetric === key
+                            ? 'bg-accent-fill text-white'
+                            : 'text-ink-secondary hover:text-ink-primary'
+                        }`}
+                      >
+                        {info.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={curveRows} margin={{ top: 8, right: 16, left: -6, bottom: 4 }}>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="var(--color-hairline)"
+                        opacity={0.45}
+                      />
+                      <XAxis
+                        dataKey="round"
+                        ticks={calibrationTicks}
+                        tickFormatter={(v) => `R${v}`}
+                        tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                      />
+                      <YAxis
+                        tickFormatter={(v) => Number(v).toFixed(metricMeta.yAxisDecimals)}
+                        tick={{ fontSize: 11, fill: 'var(--color-ink-secondary)' }}
+                      />
+                      {!isFinal && (
+                        <ReferenceLine
+                          x={activeCheckpoint.round}
+                          stroke="var(--color-accent)"
+                          strokeDasharray="3 3"
+                          strokeOpacity={0.7}
+                        />
+                      )}
+                      <Tooltip content={<CalibrationTooltip metricMeta={metricMeta} />} />
+                      <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} iconType="line" />
+                      {CURVE_MODELS.map((mk) => {
+                        const meta = CURVE_MODEL_META[mk];
+                        return (
+                          <Line
+                            key={mk}
+                            type="monotone"
+                            dataKey={mk}
+                            name={meta.label}
+                            stroke={meta.color}
+                            strokeWidth={meta.width}
+                            strokeDasharray={meta.dash}
+                            dot={false}
+                            activeDot={{ r: 4 }}
+                            isAnimationActive={false}
+                          />
+                        );
+                      })}
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </section>
+
+              <section className="min-w-0 space-y-4 rounded-xl border border-hairline bg-surface-subtle/20 p-5 lg:col-span-7">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wider text-accent uppercase">
+                      <Layers size={13} aria-hidden="true" />
+                      Aggregate Causal Backtest ({mode.toUpperCase()})
+                    </div>
+                    <h3 className="text-[15px] font-bold tracking-tight text-ink-primary">
+                      Primary 2023–2025 vs. 2026 Stress Test
+                    </h3>
+                    <p className="text-[12px] text-ink-secondary">
+                      Mean calibration across rounds r = 0…R−1; lower Brier, LogLoss, Pos Sum Err
+                      (Σ|Δrank|), and Pts MAE are better.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <SummaryMetricTable
+                    title="Primary Evaluation (2023–2025)"
+                    badge="3 Seasons · All Checkpoints"
+                    rows={summaryData.primary_2023_2025[mode]}
+                  />
+                  <SummaryMetricTable
+                    title="2026 Reg-Break Stress Test"
+                    badge="11 Teams · 22 Cars"
+                    rows={summaryData.stress_2026[mode]}
+                  />
+                </div>
+              </section>
+            </div>
+
+            {/* 2. Executive Summary & Key Takeaways Card */}
+            <section className="space-y-5 rounded-xl border border-hairline bg-surface-subtle/20 p-5">
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
@@ -3335,12 +3317,12 @@ export function ChampionshipPage() {
         </div>
       </section>
 
-      {/* Bahrain Pre-Season Testing Impact (R0 vs. R0+) */}
-      {postTesting && (
-        <section
-          aria-label="Bahrain Pre-Season Testing Impact"
-          className="min-w-0 scroll-mt-20 space-y-5 rounded-2xl border border-hairline bg-surface p-5"
-        >
+            {/* 3. Bahrain Pre-Season Testing Impact (R0 vs. R0+) */}
+            {postTesting && (
+              <section
+                aria-label="Bahrain Pre-Season Testing Impact"
+                className="min-w-0 scroll-mt-20 space-y-5 rounded-xl border border-hairline bg-surface-subtle/20 p-5"
+              >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -3616,8 +3598,11 @@ export function ChampionshipPage() {
               </div>
             </div>
           )}
-        </section>
-      )}
+              </section>
+            )}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
