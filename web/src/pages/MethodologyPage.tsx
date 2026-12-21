@@ -80,14 +80,14 @@ export function MethodologyPage() {
         <div className="flex items-center gap-2.5 text-accent">
           <Cpu size={18} aria-hidden="true" />
           <h2 className="text-[18px] font-bold text-ink-primary">
-            3. Regularized Within-Track vs. Pooled Interaction Models
+            3. Regularized Circuit-Specific vs. Pooled Interaction Models
           </h2>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="rounded-xl border border-hairline bg-surface-subtle p-4">
             <p className="text-[11px] font-bold tracking-wider text-accent uppercase">Approach A</p>
             <h3 className="mt-1 text-[15px] font-bold text-ink-primary">
-              Regularized Within-Track Models
+              Regularized Circuit-Specific Models
             </h3>
             <p className="mt-1.5 text-[13px] leading-relaxed text-ink-secondary">
               Fits independent <code className="font-mono text-[12px]">RidgeCV</code> and{' '}

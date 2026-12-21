@@ -413,12 +413,12 @@ export function CircuitLabPage() {
         </section>
       </div>
 
-      {/* All-Circuits Fingerprint Matrix + Within-Track Learned Weights Heatmap */}
+      {/* All-Circuits Fingerprint Matrix + Learned Feature Weights Heatmap */}
       <section className="min-w-0 rounded-2xl border border-hairline bg-surface p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <h2 className="text-[18px] font-bold tracking-tight text-ink-primary">
-              Learned Within-Track Feature Weights Across Circuits
+              Learned Feature Weights Across Circuits
             </h2>
             <p className="text-[13px] text-ink-secondary">
               Standardized coefficients learned independently per circuit ({weightColumns.length}{' '}

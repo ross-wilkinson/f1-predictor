@@ -2337,8 +2337,46 @@ export function ChampionshipPage() {
 
         {compareExpanded && (
           <div className="grid grid-cols-1 gap-5 border-t border-hairline px-5 py-4 lg:grid-cols-12">
-            {/* Left Column: Presets + Paste Box + Live Matcher Status */}
+            {/* Left Column: Comparison Target + Presets + Paste Box + Live Matcher Status */}
             <div className="min-w-0 space-y-3 lg:col-span-5">
+              {hasPostTestingCheckpoints && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-surface-subtle/50 px-3 py-2">
+                  <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
+                    Compare vs.
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label="Friends' League comparison target"
+                    className="inline-flex items-center gap-0.5 rounded-full border border-hairline bg-surface p-0.5"
+                  >
+                    {(
+                      [
+                        ['pre', 'Pre-Testing (R0)'],
+                        ['post', 'Post-Testing (R0+)'],
+                      ] as const
+                    ).map(([tKey, label]) => {
+                      const active = testingMode === tKey;
+                      return (
+                        <button
+                          key={tKey}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setTestingMode(tKey)}
+                          className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold whitespace-nowrap transition-colors ${
+                            active
+                              ? 'bg-accent-fill text-white shadow-xs'
+                              : 'text-ink-secondary hover:text-ink-primary'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center gap-1.5">
                 {selectedYear === 2026 &&
                   ROSS_2026_PRESETS.map((preset) => (
@@ -2346,9 +2384,10 @@ export function ChampionshipPage() {
                       key={preset.id}
                       type="button"
                       title={preset.shortNote}
-                      onClick={() =>
-                        setCompareDraft((mode === 'wdc' ? preset.wdc : preset.wcc).join('\n'))
-                      }
+                      onClick={() => {
+                        setTestingMode(preset.testingMode);
+                        setCompareDraft((mode === 'wdc' ? preset.wdc : preset.wcc).join('\n'));
+                      }}
                       className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
                         preset.id === 'list_b'
                           ? 'border-accent/40 bg-accent/10 text-accent hover:bg-accent/15'
@@ -2494,7 +2533,7 @@ export function ChampionshipPage() {
                   </p>
                   <p className="mt-1 max-w-md text-[12px] text-ink-secondary">
                     {selectedYear === 2026
-                      ? 'Pick one of Ross’s 2026 presets, seed the model’s R0 order to tweak, or paste your own picks on the left.'
+                      ? `Pick one of Ross’s 2026 presets, seed the model’s ${r0Badge} order to tweak, or paste your own picks on the left.`
                       : `Paste your ${selectedYear} pre-season order or click "Copy Model ${r0Badge} Order" to tweak and compare against ${modelR0Champion?.label ?? `Dynamic Reverse-PL ${r0Badge}`}.`}
                   </p>
                 </div>

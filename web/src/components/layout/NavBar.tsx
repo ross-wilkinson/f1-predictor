@@ -24,7 +24,7 @@ export function NavBar() {
             className="inline-flex h-2.5 w-2.5 rounded-full bg-regime-slow"
             aria-hidden="true"
           />
-          <span>Within-Track F1 Predictor</span>
+          <span>F1 Predictor</span>
         </Link>
 
         <div className="order-3 flex w-full min-w-0 flex-nowrap items-center gap-1 overflow-x-auto pr-4 whitespace-nowrap [mask-image:linear-gradient(to_right,black_88%,transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:order-2 lg:ml-auto lg:w-auto lg:gap-1.5 lg:overflow-visible lg:pr-0 lg:[mask-image:none]">

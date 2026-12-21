@@ -564,6 +564,7 @@ export interface SeasonPreset {
   id: 'list_a' | 'list_b';
   label: string;
   shortNote: string;
+  testingMode: 'pre' | 'post';
   wcc: string[];
   wdc: string[];
 }
@@ -571,8 +572,9 @@ export interface SeasonPreset {
 export const ROSS_2026_PRESETS: SeasonPreset[] = [
   {
     id: 'list_a',
-    label: 'Load Ross (Pre-Testing · List A)',
+    label: 'Ross (Pre-Testing)',
     shortNote: 'McLaren P1 / PIA P1',
+    testingMode: 'pre',
     wcc: [
       'McLaren',
       'Mercedes',
@@ -613,8 +615,9 @@ export const ROSS_2026_PRESETS: SeasonPreset[] = [
   },
   {
     id: 'list_b',
-    label: 'Load Ross (List B · mercedes P1)',
+    label: 'Ross (Post-Testing)',
     shortNote: 'Mercedes P1 / RUS P1',
+    testingMode: 'post',
     wcc: [
       'Mercedes',
       'Ferrari',

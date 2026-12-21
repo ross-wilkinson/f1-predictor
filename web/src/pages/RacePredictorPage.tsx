@@ -1858,7 +1858,7 @@ export function RacePredictorPage() {
                         Interactive Sensitivity Sandbox
                       </p>
                       <h3 className="text-[15px] font-bold text-ink-primary">
-                        Test Within-Track Hypotheses
+                        Test Circuit Hypotheses
                       </h3>
                     </div>
                     <button
