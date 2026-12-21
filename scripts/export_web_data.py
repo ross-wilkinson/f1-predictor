@@ -29,14 +29,16 @@ from ab_test_corner_regimes import (
     load_practice_telemetry_bundles,
     run_corner_regime_ab_test,
 )
+from benchmark_experience_driver_and_raw_testing import (
+    _resolve_testing_obs_generic,
+    build_raw_lr_testing_matrix,
+    fit_causal_raw_lr_testing_prior_map,
+)
 from benchmark_preseason_testing import (
     _fit_laplace_with_r1_testing_prior,
     _resolve_r1_driver_testing_observations,
-    _resolve_r1_testing_observations,
-    build_constructor_testing_matrix,
     build_driver_testing_matrix,
     fit_causal_driver_testing_map,
-    fit_causal_testing_prior_map,
     simulate_championship_r0_post_testing,
 )
 from f1_predictor.config import CORNER_CONFIG, PATHS, CornerConfig
@@ -1371,23 +1373,46 @@ def _build_post_testing_payload(testing_by_year: dict[str, list[dict[str, Any]]]
     """Build championship.postTesting summary, testingByYear, and rawCorrelations payload."""
     bench_path = PATHS.root / "artifacts" / "preseason_testing_benchmark.json"
     bench = _load_optional_json(bench_path) or {}
+    exp_bench_path = PATHS.root / "artifacts" / "exp_driver_raw_test_benchmark.json"
+    exp_bench = _load_optional_json(exp_bench_path) or {}
 
     mode_specs = (
-        ("w_0.00", "pre_testing_r0", "Pre-Testing (R0)"),
-        ("lr_only_causal", "post_testing_lr_only_causal", "Post-Testing R0+ (Long-Run Pace)"),
-        ("ridge_causal", "post_testing_ridge_causal", "Post-Testing R0+ (Causal Ridge)"),
+        ("pre_testing_r0", "Pre-Testing (R0)", "preseason", "w_0.00"),
+        (
+            "post_testing_lr_only_causal",
+            "Post-Testing R0+ (Raw Long-Run Pace %)",
+            "exp_post",
+            "static + raw_lr_pct",
+        ),
+        ("post_testing_ridge_causal", "Post-Testing R0+ (Causal Ridge)", "preseason", "ridge_causal"),
     )
 
     summary: dict[str, dict[str, list[dict[str, Any]]]] = {}
-    for out_split, src_key in (("primary_2023_2025", "r0_eval_2023_2025"), ("stress_2026", "r0_2026")):
+    for out_split, src_key, exp_post_key, exp_pre_key in (
+        ("primary_2023_2025", "r0_eval_2023_2025", "posttest_r0_eval_2023_2025", "pretest_r0_eval_2023_2025"),
+        ("stress_2026", "r0_2026", "posttest_r0_2026", "pretest_r0_2026"),
+    ):
         src_rows = bench.get(src_key) or []
         by_est_mode: dict[tuple[str, str], dict[str, Any]] = {
             (str(r.get("estimand")), str(r.get("mode"))): r for r in src_rows
         }
+        exp_post_rows = exp_bench.get(exp_post_key) or []
+        exp_post_by_est_model: dict[tuple[str, str], dict[str, Any]] = {
+            (str(r.get("estimand")), str(r.get("model"))): r for r in exp_post_rows
+        }
+        exp_pre_rows = exp_bench.get(exp_pre_key) or []
+        exp_pre_by_est_model: dict[tuple[str, str], dict[str, Any]] = {
+            (str(r.get("estimand")), str(r.get("model"))): r for r in exp_pre_rows
+        }
         split_out: dict[str, list[dict[str, Any]]] = {"wdc": [], "wcc": []}
         for est in ("wdc", "wcc"):
-            for raw_mode, out_mode, label in mode_specs:
-                rec = by_est_mode.get((est, raw_mode))
+            for out_mode, label, source, raw_key in mode_specs:
+                if source == "exp_post":
+                    rec = exp_post_by_est_model.get((est, raw_key))
+                else:
+                    rec = by_est_mode.get((est, raw_key))
+                    if rec is None and raw_key == "w_0.00":
+                        rec = exp_pre_by_est_model.get((est, "static"))
                 if rec is None:
                     continue
                 split_out[est].append(
@@ -1430,8 +1455,8 @@ def _build_post_testing_payload(testing_by_year: dict[str, list[dict[str, Any]]]
         }
 
     return {
-        "method": "lr_only_causal",
-        "label": "Dynamic Reverse-PL + Bahrain Testing (Long-Run Pace)",
+        "method": "raw_lr_pct_causal",
+        "label": "Dynamic Reverse-PL + Bahrain Testing (Raw Long-Run Pace %)",
         "summary": summary,
         "testingByYear": testing_by_year,
         "rawCorrelations": {
@@ -1537,10 +1562,10 @@ def _build_championship_payload(
         drv_diff_tau: dict[tuple[str, str], float] = {}
         has_post_testing = len(con_test) > 0 and len(con_test[con_test["year"].astype(int) == yr]) > 0
         if has_post_testing:
-            prior_map = fit_causal_testing_prior_map(work, con_test, yr, seed=seed)
-            tmat_yr = build_constructor_testing_matrix(con_test, yr)
-            y_test, tau_test = _resolve_r1_testing_observations(
-                m_seed, true_c_names, yr, tmat_yr, prior_map, "lr_only_causal"
+            prior_map = fit_causal_raw_lr_testing_prior_map(work, con_test, yr, seed=seed)
+            tmat_yr = build_raw_lr_testing_matrix(con_test, yr)
+            y_test, tau_test = _resolve_testing_obs_generic(
+                true_c_names, tmat_yr, prior_map, "raw_lr_pct"
             )
             if len(drv_test) > 0 and len(drv_test[drv_test["year"].astype(int) == yr]) > 0:
                 r0_ledger = build_ytd_ledger(sdf, upto_round=0)
@@ -1690,7 +1715,7 @@ def _build_championship_payload(
             **({"postTestingCheckpoints": post_cp_list} if has_post_testing else {}),
         }
         logger.info(
-            "  [Dynamic Champ %d] %d pre-testing + %d post-testing checkpoints complete (eb_sigma_rw=%.2f)",
+            "  [Dynamic Champ %d] %d pre-testing + %d post-testing (raw_lr_pct) checkpoints complete (eb_sigma_rw=%.2f)",
             yr,
             len(cp_list),
             len(post_cp_list),

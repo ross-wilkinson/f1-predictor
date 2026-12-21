@@ -452,9 +452,22 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(within(astonRow!).getByTitle(/Projected P10/i)).toBeInTheDocument();
     expect(within(cadillacRow!).getByTitle(/Projected P11/i)).toBeInTheDocument();
 
-    // Compare Your Predictions model label & score updated to Post-Testing R0+ (WCC 2026: 30 -> 16)
-    expect(screen.getByTestId('compare-model-pos-sum-err')).toHaveTextContent('16');
+    // Compare Your Predictions model label & score updated to Post-Testing R0+ (WCC 2026: 30 -> 12)
+    expect(screen.getByTestId('compare-model-pos-sum-err')).toHaveTextContent('12');
     expect(screen.getByText(/Scorecard · You vs\. Dynamic Reverse-PL R0\+/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Copy Model R0\+ Order/i })).toBeInTheDocument();
+
+    // Switch back to WDC under Post-Testing R0+ -> verify VER P1, RUS P3, ANT P8, ALO P18
+    fireEvent.click(screen.getByRole('radio', { name: /Drivers \(WDC\)/i }));
+    const wdcTable = screen.getAllByRole('table')[0];
+    const wdcRows = within(wdcTable).getAllByRole('row').slice(1);
+    const verRow = wdcRows.find((r) => within(r).queryByText('VER'));
+    const rusRow = wdcRows.find((r) => within(r).queryByText('RUS'));
+    const antRow = wdcRows.find((r) => within(r).queryByText('ANT'));
+    const aloRow = wdcRows.find((r) => within(r).queryByText('ALO'));
+    expect(verRow && within(verRow).getByTitle(/Projected P1/i)).toBeTruthy();
+    expect(rusRow && within(rusRow).getByTitle(/Projected P3/i)).toBeTruthy();
+    expect(antRow && within(antRow).getByTitle(/Projected P8/i)).toBeTruthy();
+    expect(aloRow && within(aloRow).getByTitle(/Projected P18/i)).toBeTruthy();
   });
 });

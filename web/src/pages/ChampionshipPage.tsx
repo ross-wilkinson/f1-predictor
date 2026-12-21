@@ -158,7 +158,7 @@ function formatSigned(value: number, decimals: number, suffix = ''): string {
 
 function formatPostTestingModeLabel(row: PostTestingSummaryRow): string {
   if (row.mode === 'pre_testing_r0') return 'Pre-Testing R0';
-  if (row.mode === 'post_testing_lr_only_causal') return 'Post-Testing (Long-Run Pace)';
+  if (row.mode === 'post_testing_lr_only_causal') return 'Post-Testing (Raw Long-Run %)';
   if (row.mode === 'post_testing_ridge_causal') return 'Post-Testing (Ridge)';
   return row.label;
 }
@@ -3353,14 +3353,15 @@ export function ChampionshipPage() {
                 </span>
               </div>
               <h2 className="text-[18px] font-bold tracking-tight text-ink-primary">
-                Causal Bahrain Testing Prior: Long-Run Pace Signal &amp; R0+ Accuracy
+                Causal Bahrain Testing Prior: Raw Long-Run Pace % &amp; R0+ Accuracy
               </h2>
               <p className="max-w-4xl text-[12.5px] leading-relaxed text-ink-secondary">
-                Adding causal Bahrain pre-season testing pace (fit strictly on prior seasons) shifts
-                pre-season <span className="font-semibold text-ink-primary">R0</span> rankings into{' '}
+                Adding unstandardized fuel-corrected Bahrain pre-season testing pace (fit strictly
+                on prior seasons) shifts pre-season{' '}
+                <span className="font-semibold text-ink-primary">R0</span> rankings into{' '}
                 <span className="font-semibold text-ink-primary">R0+</span>. Under the 2026
-                regulation reset, Long-Run Pace alone cuts WCC Position Sum Error in half (32 → 16)
-                and WDC by 46% (140 → 76).
+                regulation reset, Raw Long-Run Pace (%) cuts WCC Position Sum Error by 63% (32 → 12)
+                and WDC by 56% (140 → 62).
               </p>
             </div>
 
