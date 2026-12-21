@@ -390,3 +390,185 @@ def test_nutpie_matches_laplace_on_synthetic() -> None:
     fc_champ = nuts.simulate_championship_dynamic(season_25, upto_round=3, n_sims=500, rng=9)
     assert abs(float(fc_champ.wdc_table["p_champion"].sum()) - 1.0) < 1e-6
     assert abs(float(fc_champ.wcc_table["p_champion"].sum()) - 1.0) < 1e-6
+
+
+@pytest.mark.parametrize("likelihood", ["reverse_pl", "forward_pl"])
+@pytest.mark.parametrize("use_s1", [False, True])
+def test_dynamic_driver_form_gradient_hessian_and_gap(likelihood: str, use_s1: bool) -> None:
+    df = _make_synthetic_f1_season(
+        years=(2023, 2024, 2025),
+        rounds_per_year=4,
+        seed=71,
+    )
+    # Drop PER across all of 2024 to test multi-year sit-out gap (gap=2 AR(1) transition)
+    df = df[~((df["year"] == 2024) & (df["Driver"] == "PER"))].copy()
+    df["s1_score"] = standardize_within_weekend(df, -df["quali_time_delta"].to_numpy())
+
+    model = DynamicReversePLModel(
+        likelihood=likelihood,  # type: ignore[arg-type]
+        backend="laplace",
+        stage1_col="s1_score" if use_s1 else None,
+        dynamic_driver_form=True,
+        rho_d_off=0.80,
+        sigma_d_off=0.35,
+        random_state=71,
+    ).fit(df, target_col="race_position")
+
+    assert model.opt_success_
+    assert model._last_problem_ is not None
+    # PER appears in 2023 and 2025 (gap=2), so n_d_ > len(d_vocab_)
+    assert model.n_d_ == 3 * len(model.d_vocab_) - 1
+    gap_edges = [e for e in model.d_edges_ if e.gap == 2]
+    assert len(gap_edges) == 1
+    rho_g, sig_g = model._driver_edge_params(gap_edges[0])
+    assert abs(rho_g - 0.80**2) < 1e-12
+    expected_sig = 0.35 * np.sqrt((1.0 - 0.80**4) / (1.0 - 0.80**2))
+    assert abs(sig_g - expected_sig) < 1e-12
+
+    obj_and_grad = model._last_problem_["obj_and_grad"]
+    H_csc = model._last_problem_["H_csc"]
+
+    rng = np.random.default_rng(77)
+    for pt in (model.psi_hat_, model.psi_hat_ + rng.normal(0.0, 0.20, size=model.n_params_)):
+        g_ana = obj_and_grad(pt)[1]
+        eps_g = 1e-6
+        g_cfd = np.empty_like(g_ana)
+        for j in range(model.n_params_):
+            pp = pt.copy()
+            pm_ = pt.copy()
+            pp[j] += eps_g
+            pm_[j] -= eps_g
+            g_cfd[j] = (obj_and_grad(pp)[0] - obj_and_grad(pm_)[0]) / (2.0 * eps_g)
+        max_cfd_err = float(np.max(np.abs(g_ana - g_cfd)))
+        assert max_cfd_err < 1e-6, f"centered FD max entry err={max_cfd_err}"
+        scipy_err = float(check_grad(lambda x: obj_and_grad(x)[0], lambda x: obj_and_grad(x)[1], pt))
+        assert scipy_err < 1e-4, f"scipy check_grad err={scipy_err}"
+
+    # Verify exact log|Q_prior| identity
+    prob = model._build_problem(df, target_col="race_position")
+    Q_check, half_logdet_Q = model._build_prior_precision(prob, model.effective_sigma_rw_)
+    _, slogdet_Q = np.linalg.slogdet(Q_check.toarray())
+    assert abs(half_logdet_Q - 0.5 * slogdet_Q) < 1e-9
+
+    # Verify sparse CSC Hessian & splu covariance match dense inverse AND centered FD of gradient
+    H_dense = H_csc.toarray()
+    cov_dense = np.linalg.inv(H_dense)[np.ix_(model.suff_indices_, model.suff_indices_)]
+    np.testing.assert_allclose(model.suff_cov_, cov_dense, atol=1e-8, rtol=1e-6)
+
+    eps_h = 1e-5
+    # Check both constructor and seasonal driver Hessian columns
+    check_cols = list(model.suff_indices_[:3]) + list(model.suff_indices_[len(model.c_vocab_) : len(model.c_vocab_) + 4])
+    for j in check_cols:
+        p_plus = model.psi_hat_.copy()
+        p_minus = model.psi_hat_.copy()
+        p_plus[j] += eps_h
+        p_minus[j] -= eps_h
+        fd_col = (obj_and_grad(p_plus)[1] - obj_and_grad(p_minus)[1]) / (2.0 * eps_h)
+        np.testing.assert_allclose(H_dense[:, j], fd_col, atol=1e-5, rtol=1e-4)
+
+    # Confirm nutpie raises clearly instead of silently ignoring flag
+    with pytest.raises(NotImplementedError, match="dynamic_driver_form"):
+        DynamicReversePLModel(backend="nutpie", dynamic_driver_form=True).fit(df, target_col="race_position")
+
+
+def test_dynamic_driver_form_adapts_faster_to_rookie_sophomore_jump() -> None:
+    """Driver PIA jumps from rookie (-0.7) in Season 1 to star (+1.3) in Season 2 while car is unchanged."""
+    rng = np.random.default_rng(101)
+    teams = ["red_bull", "ferrari", "mercedes", "mclaren", "alpine_enstone", "haas"]
+    team_drivers = {
+        "red_bull": ["VER", "PER"],
+        "ferrari": ["LEC", "SAI"],
+        "mercedes": ["HAM", "RUS"],
+        "mclaren": ["NOR", "PIA"],
+        "alpine_enstone": ["GAS", "OCO"],
+        "haas": ["MAG", "HUL"],
+    }
+    alpha = {"red_bull": 1.2, "ferrari": 0.7, "mercedes": 0.4, "mclaren": 0.5, "alpine_enstone": -0.8, "haas": -1.3}
+    drv_s1 = {
+        "VER": 0.4, "PER": -0.1, "LEC": 0.25, "SAI": 0.1, "HAM": 0.25, "RUS": 0.15,
+        "NOR": 0.3, "PIA": -0.7, "GAS": 0.0, "OCO": -0.05, "MAG": -0.15, "HUL": 0.0,
+    }
+    drv_s2 = dict(drv_s1)
+    drv_s2["PIA"] = 1.3  # Massive sophomore step-up (+2.0 latent units)
+
+    rows = []
+    for yr, drv_map in ((2024, drv_s1), (2025, drv_s2)):
+        for rn in range(1, 13):
+            entries = [(t, d, alpha[t] + drv_map[d]) for t in teams for d in team_drivers[t]]
+            thetas = np.array([e[2] for e in entries], dtype=np.float64)
+            u = rng.uniform(1e-12, 1.0 - 1e-12, size=len(entries))
+            surv = thetas + np.log(-np.log(u))
+            order = np.argsort(-surv)
+            ranks = np.empty(len(entries), dtype=int)
+            ranks[order] = np.arange(1, len(entries) + 1)
+            for i, (t, d, _th) in enumerate(entries):
+                rows.append(
+                    {
+                        "year": yr,
+                        "round_num": rn,
+                        "Driver": d,
+                        "Team": t,
+                        "constructor_lineage_id": t,
+                        "race_position": float(ranks[i]),
+                    }
+                )
+    df = pd.DataFrame(rows)
+    # Train on all of 2024 + first 8 rounds of 2025; evaluate PIA vs NOR latent gap
+    train = df[(df["year"] == 2024) | ((df["year"] == 2025) & (df["round_num"] <= 8))].copy()
+    m_stat = DynamicReversePLModel(backend="laplace", dynamic_driver_form=False, sigma_rw=0.10).fit(
+        train, target_col="race_position"
+    )
+    m_dyn = DynamicReversePLModel(
+        backend="laplace",
+        dynamic_driver_form=True,
+        rho_d_off=0.80,
+        sigma_d_off=0.35,
+        sigma_rw=0.10,
+    ).fit(train, target_col="race_position")
+
+    pia_stat = m_stat.delta_hat_["PIA"]
+    pia_dyn = m_dyn.delta_hat_["PIA"]
+    gap_stat = pia_stat - m_stat.delta_hat_["NOR"]
+    gap_dyn = pia_dyn - m_dyn.delta_hat_["NOR"]
+    assert pia_dyn > pia_stat + 0.25, f"Expected dynamic PIA ({pia_dyn:.3f}) > static PIA ({pia_stat:.3f}) + 0.25"
+    assert gap_dyn > gap_stat + 0.25, f"Expected dynamic PIA-NOR gap ({gap_dyn:.3f}) > static ({gap_stat:.3f}) + 0.25"
+    # Verify Season-1 PIA remained negative while Season-2 PIA jumped positive
+    assert m_dyn.delta_season_hat_[("PIA", 2024)] < 0.0 < m_dyn.delta_season_hat_[("PIA", 2025)]
+
+
+def test_dynamic_driver_form_r0_propagation_widens_se_by_sigma_d_off() -> None:
+    df = _make_synthetic_f1_season(years=(2024, 2025), rounds_per_year=6, seed=89)
+    m_dyn = DynamicReversePLModel(
+        backend="laplace",
+        dynamic_driver_form=True,
+        rho_d_off=0.80,
+        sigma_d_off=0.35,
+        random_state=89,
+    ).fit(df, target_col="race_position")
+
+    entry = pd.DataFrame(
+        [
+            {"Driver": "VER", "Team": "red_bull", "constructor_lineage_id": "red_bull"},
+            {"Driver": "PER", "Team": "red_bull", "constructor_lineage_id": "red_bull"},
+            {"Driver": "LEC", "Team": "ferrari", "constructor_lineage_id": "ferrari"},
+            {"Driver": "SAI", "Team": "ferrari", "constructor_lineage_id": "ferrari"},
+        ]
+    )
+    # Exact analytical predictive variance of driver difference (VER - PER) cancels constructor alpha completely!
+    # In-season (2025 R7): Var(d_VER - d_PER)
+    # Next-season R0 (2026 R1): rho_d_off^2 * Var(d_VER - d_PER) + 2 * sigma_d_off^2
+    fc_in = m_dyn.simulate_next_race(entry, target_year=2025, target_round=7, n_sims=60000, rng=1)
+    fc_next = m_dyn.simulate_next_race(entry, target_year=2026, target_round=1, n_sims=60000, rng=1)
+
+    diff_in = fc_in.theta_draws[:, 0] - fc_in.theta_draws[:, 1]
+    diff_next = fc_next.theta_draws[:, 0] - fc_next.theta_draws[:, 1]
+    var_in = float(np.var(diff_in))
+    var_next = float(np.var(diff_next))
+    expected_var_next = (0.80**2) * var_in + 2.0 * (0.35**2)
+    assert abs(var_next - expected_var_next) < 0.015, (
+        f"Expected R0 driver-diff var ~ {expected_var_next:.4f}, got {var_next:.4f} (in-season={var_in:.4f})"
+    )
+    # Mean of (VER - PER) shrinks by exact factor rho_d_off = 0.80 at R0
+    mu_in = float(fc_in.driver_probs.loc[0, "theta_hat"] - fc_in.driver_probs.loc[1, "theta_hat"])
+    mu_next = float(fc_next.driver_probs.loc[0, "theta_hat"] - fc_next.driver_probs.loc[1, "theta_hat"])
+    assert abs(mu_next - 0.80 * mu_in) < 1e-12

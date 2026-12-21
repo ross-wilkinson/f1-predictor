@@ -703,6 +703,9 @@ class DynamicReversePLModel:
         sigma_reg: float = 1.15,
         sigma_d: float = 0.55,
         sigma_beta: float = 2.00,
+        dynamic_driver_form: bool = False,
+        rho_d_off: float = 0.80,
+        sigma_d_off: float = 0.35,
         eb_sigma_rw: bool = False,
         sigma_rw_grid: Sequence[float] = DEFAULT_SIGMA_RW_GRID,
         stage1_col: str | None = None,
@@ -730,6 +733,9 @@ class DynamicReversePLModel:
         self.sigma_reg = float(sigma_reg)
         self.sigma_d = float(sigma_d)
         self.sigma_beta = float(sigma_beta)
+        self.dynamic_driver_form = bool(dynamic_driver_form)
+        self.rho_d_off = float(rho_d_off)
+        self.sigma_d_off = float(sigma_d_off)
         self.eb_sigma_rw = bool(eb_sigma_rw)
         self.sigma_rw_grid = tuple(float(v) for v in sigma_rw_grid)
         self.stage1_col = stage1_col
@@ -759,6 +765,13 @@ class DynamicReversePLModel:
         self.c_last_year_: dict[str, int] = {}
         self.c_last_round_: dict[str, int] = {}
         self.c_last_time_idx_: dict[str, int] = {}
+
+        # Per-driver seasonal state metadata (used when dynamic_driver_form=True)
+        self.d_last_node_: dict[str, int] = {}
+        self.d_last_year_: dict[str, int] = {}
+        self.d_node_meta_: list[tuple[str, int]] = []  # (driver, year)
+        self.d_edges_: list[_StateEdge] = []
+        self.delta_season_hat_: dict[tuple[str, int], float] = {}
 
         self.n_alpha_: int = 0
         self.n_d_: int = 0
@@ -812,6 +825,45 @@ class DynamicReversePLModel:
         else:
             var = (sigma_rw**2) * (1.0 - self.rho_in ** (2 * g)) / (1.0 - self.rho_in**2)
         return rho, float(np.sqrt(max(var, 1e-12)))
+
+    def _driver_edge_params(self, edge: _StateEdge) -> tuple[float, float]:
+        if edge.kind == "debut":
+            return 0.0, self.sigma_d
+        g = max(1, int(edge.gap))
+        rho = self.rho_d_off**g
+        if g == 1:
+            return rho, self.sigma_d_off
+        if abs(self.rho_d_off - 1.0) < 1e-12:
+            var = (self.sigma_d_off**2) * float(g)
+        else:
+            var = (self.sigma_d_off**2) * (1.0 - self.rho_d_off ** (2 * g)) / (1.0 - self.rho_d_off**2)
+        return rho, float(np.sqrt(max(var, 1e-12)))
+
+    def _driver_step_params(
+        self,
+        driver: str,
+        target_year: int,
+    ) -> tuple[float, float, bool]:
+        """Return ``(rho, sigma, is_known_driver)`` for predicting ``target_year``."""
+        if driver not in self.d_to_idx_:
+            return 0.0, self.effective_sigma_d_, False
+        if not self.dynamic_driver_form:
+            return 1.0, 0.0, True
+        y_prev = self.d_last_year_.get(driver)
+        if y_prev is None:
+            return 0.0, self.effective_sigma_d_, False
+        ty = int(target_year)
+        if ty > y_prev:
+            gap = ty - y_prev
+            rho = self.rho_d_off**gap
+            if gap == 1:
+                return rho, self.sigma_d_off, True
+            if abs(self.rho_d_off - 1.0) < 1e-12:
+                var = (self.sigma_d_off**2) * float(gap)
+            else:
+                var = (self.sigma_d_off**2) * (1.0 - self.rho_d_off ** (2 * gap)) / (1.0 - self.rho_d_off**2)
+            return rho, float(np.sqrt(max(var, 1e-12))), True
+        return 1.0, 0.0, True
 
     def _step_params(
         self,
@@ -885,6 +937,38 @@ class DynamicReversePLModel:
         c_to_idx = {c: i for i, c in enumerate(c_vocab)}
         d_to_idx = {d: i for i, d in enumerate(d_vocab)}
 
+        # Construct driver state nodes: 1 static node per driver (default) OR 1 AR(1) node per active (driver, year)
+        d_node_meta: list[tuple[str, int]] = []
+        d_edges: list[_StateEdge] = []
+        d_last_node: dict[str, int] = {}
+        d_last_year: dict[str, int] = {}
+        d_year_to_node: dict[tuple[str, int], int] = {}
+        if self.dynamic_driver_form:
+            used_drvs = work["_driver"].iloc[used_idx].tolist()
+            used_yrs = work["_year"].iloc[used_idx].tolist()
+            active_dy = sorted({(int(y), str(d)) for d, y in zip(used_drvs, used_yrs)})
+            for yr_d, drv in active_dy:
+                dnid = len(d_node_meta)
+                d_node_meta.append((drv, yr_d))
+                d_year_to_node[(drv, yr_d)] = dnid
+                if drv not in d_last_node:
+                    d_edges.append(_StateEdge(u=-1, v=dnid, kind="debut", gap=1))
+                else:
+                    gap_y = max(1, yr_d - d_last_year[drv])
+                    d_edges.append(_StateEdge(u=d_last_node[drv], v=dnid, kind="off_season", gap=gap_y))
+                d_last_node[drv] = dnid
+                d_last_year[drv] = yr_d
+            n_d = len(d_node_meta)
+        else:
+            used_drvs = work["_driver"].iloc[used_idx].tolist()
+            used_yrs = work["_year"].iloc[used_idx].tolist()
+            for d, y in zip(used_drvs, used_yrs):
+                yi = int(y)
+                if d not in d_last_year or yi > d_last_year[d]:
+                    d_last_year[d] = yi
+            d_last_node = dict(d_to_idx)
+            n_d = len(d_vocab)
+
         # Construct sparse active constructor-round state nodes & edges in chronological order
         node_meta: list[tuple[str, int, int, int]] = []
         edges: list[_StateEdge] = []
@@ -932,7 +1016,10 @@ class DynamicReversePLModel:
 
             for lin, drv, sv in zip(race_lins, race_drvs, race_s1):
                 alpha_flat_list.append(local_lin_node[lin])
-                driver_flat_list.append(d_to_idx[drv])
+                if self.dynamic_driver_form:
+                    driver_flat_list.append(d_year_to_node[(drv, yr)])
+                else:
+                    driver_flat_list.append(d_to_idx[drv])
                 s1_flat_list.append(float(sv))
             race_obs_slices.append((cursor, cursor + len(idx_arr)))
             race_t_idx_list.append(t_idx)
@@ -954,7 +1041,6 @@ class DynamicReversePLModel:
             rev_pos_idx_flat[st:en] = (ln - 1) - pos_arr
 
         n_alpha = len(node_meta)
-        n_d = len(d_vocab)
         use_s1 = self.stage1_col is not None
         n_beta = 1 if use_s1 else 0
         P = n_alpha + n_d + n_beta
@@ -972,6 +1058,10 @@ class DynamicReversePLModel:
             "c_last_year": c_last_year,
             "c_last_round": c_last_round,
             "c_last_time_idx": c_last_time_idx,
+            "d_node_meta": d_node_meta,
+            "d_edges": d_edges,
+            "d_last_node": d_last_node,
+            "d_last_year": d_last_year,
             "alpha_flat": np.asarray(alpha_flat_list, dtype=np.int64),
             "driver_flat": np.asarray(driver_flat_list, dtype=np.int64),
             "s1_flat": np.asarray(s1_flat_list, dtype=np.float64),
@@ -1020,14 +1110,31 @@ class DynamicReversePLModel:
                 cols.extend([u, v, v, u])
                 vals.extend([rho * rho * inv_var, inv_var, -rho * inv_var, -rho * inv_var])
 
-        inv_vd = 1.0 / (self.sigma_d * self.sigma_d)
-        log_sd = float(np.log(self.sigma_d))
-        for j in range(n_d):
-            idx = n_alpha + j
-            rows.append(idx)
-            cols.append(idx)
-            vals.append(inv_vd)
-            half_logdet -= log_sd
+        d_edges = prob.get("d_edges", [])
+        if self.dynamic_driver_form and d_edges:
+            for edge in d_edges:
+                rho, sig = self._driver_edge_params(edge)
+                inv_var = 1.0 / (sig * sig)
+                half_logdet -= float(np.log(sig))
+                v = n_alpha + edge.v
+                if edge.u < 0:
+                    rows.append(v)
+                    cols.append(v)
+                    vals.append(inv_var)
+                else:
+                    u = n_alpha + edge.u
+                    rows.extend([u, v, u, v])
+                    cols.extend([u, v, v, u])
+                    vals.extend([rho * rho * inv_var, inv_var, -rho * inv_var, -rho * inv_var])
+        else:
+            inv_vd = 1.0 / (self.sigma_d * self.sigma_d)
+            log_sd = float(np.log(self.sigma_d))
+            for j in range(n_d):
+                idx = n_alpha + j
+                rows.append(idx)
+                cols.append(idx)
+                vals.append(inv_vd)
+                half_logdet -= log_sd
 
         if n_beta > 0:
             inv_vb = 1.0 / (self.sigma_beta * self.sigma_beta)
@@ -1260,6 +1367,8 @@ class DynamicReversePLModel:
         }
 
     def _fit_nutpie(self, prob: dict[str, Any]) -> None:
+        if self.dynamic_driver_form:
+            raise NotImplementedError("dynamic_driver_form=True is currently implemented for backend='laplace'.")
         os.environ["PYTENSOR_FLAGS"] = "cxx="
         import arviz as az
         import pymc as pm
@@ -1526,6 +1635,10 @@ class DynamicReversePLModel:
         self.c_last_year_ = prob["c_last_year"]
         self.c_last_round_ = prob["c_last_round"]
         self.c_last_time_idx_ = prob["c_last_time_idx"]
+        self.d_last_node_ = prob["d_last_node"]
+        self.d_last_year_ = prob["d_last_year"]
+        self.d_node_meta_ = prob["d_node_meta"]
+        self.d_edges_ = prob["d_edges"]
         self.node_meta_ = prob["node_meta"]
         self.edges_ = prob["edges"]
         self.race_keys_ = prob["race_keys"]
@@ -1538,7 +1651,7 @@ class DynamicReversePLModel:
         self.reference_year_, self.reference_round_ = self.race_keys_[-1]
 
         suff_idx_list = [self.c_last_node_[c] for c in self.c_vocab_]
-        suff_idx_list.extend(self.n_alpha_ + j for j in range(self.n_d_))
+        suff_idx_list.extend(self.n_alpha_ + self.d_last_node_[d] for d in self.d_vocab_)
         if self.n_beta_ > 0:
             suff_idx_list.append(self.n_alpha_ + self.n_d_)
         self.suff_indices_ = np.asarray(suff_idx_list, dtype=np.int64)
@@ -1552,6 +1665,13 @@ class DynamicReversePLModel:
         n_d = len(self.d_vocab_)
         self.alpha_last_hat_ = {c: float(self.suff_mean_[i]) for i, c in enumerate(self.c_vocab_)}
         self.delta_hat_ = {d: float(self.suff_mean_[n_c + j]) for j, d in enumerate(self.d_vocab_)}
+        if self.dynamic_driver_form and self.d_node_meta_:
+            self.delta_season_hat_ = {
+                (drv, yr): float(self.psi_hat_[self.n_alpha_ + idx])
+                for idx, (drv, yr) in enumerate(self.d_node_meta_)
+            }
+        else:
+            self.delta_season_hat_ = {}
         self.beta_s1_hat_ = float(self.suff_mean_[n_c + n_d]) if self.n_beta_ > 0 else 0.0
         self.fitted_ = True
         return self
@@ -1565,6 +1685,11 @@ class DynamicReversePLModel:
         self.c_last_year_ = {}
         self.c_last_round_ = {}
         self.c_last_time_idx_ = {}
+        self.d_last_node_ = {}
+        self.d_last_year_ = {}
+        self.d_node_meta_ = []
+        self.d_edges_ = []
+        self.delta_season_hat_ = {}
         self.node_meta_ = []
         self.edges_ = []
         self.race_keys_ = []
@@ -1714,15 +1839,20 @@ class DynamicReversePLModel:
                 alpha_next = self.sigma_c0 * gen.standard_normal(M)
             theta_draws[:, cols] += alpha_next[:, None]
 
-        # Driver skill draws (shared across identical driver entries if any)
+        # Driver skill draws (shared across identical driver entries if any; exact AR(1) step across seasons)
         drv_to_cols: dict[str, list[int]] = {}
         for i, drv in enumerate(drivers):
             drv_to_cols.setdefault(drv, []).append(i)
         for drv, cols in drv_to_cols.items():
-            if drv in self.d_to_idx_:
+            rho_d, sig_d, known_d = self._driver_step_params(drv, target_year)
+            if known_d:
                 d_idx = n_c + self.d_to_idx_[drv]
-                theta_draws[:, cols] += suff_draws[:, d_idx][:, None]
-                theta_hat[cols] += float(self.suff_mean_[d_idx])
+                if sig_d > 0.0:
+                    d_draw = rho_d * suff_draws[:, d_idx] + sig_d * gen.standard_normal(M)
+                else:
+                    d_draw = rho_d * suff_draws[:, d_idx]
+                theta_draws[:, cols] += d_draw[:, None]
+                theta_hat[cols] += rho_d * float(self.suff_mean_[d_idx])
             else:
                 theta_draws[:, cols] += (sd_vec * gen.standard_normal(M))[:, None]
 
@@ -1859,11 +1989,16 @@ class DynamicReversePLModel:
                     c_prev_round[c_i] = self.c_last_round_[lin]
                     c_known[c_i] = True
 
-            # Driver skill draws (time-invariant within season)
+            # Driver skill draws (time-invariant within season; exact AR(1) step across seasons)
             delta_sim = np.zeros((M, N_sim), dtype=np.float64)
             for d_i, drv in enumerate(sim_drivers):
-                if drv in self.d_to_idx_:
-                    delta_sim[:, d_i] = suff_draws[:, n_c_fit + self.d_to_idx_[drv]]
+                rho_d, sig_d, known_d = self._driver_step_params(drv, target_year)
+                if known_d:
+                    d_base = suff_draws[:, n_c_fit + self.d_to_idx_[drv]]
+                    if sig_d > 0.0:
+                        delta_sim[:, d_i] = rho_d * d_base + sig_d * gen.standard_normal(M)
+                    else:
+                        delta_sim[:, d_i] = rho_d * d_base
                 else:
                     delta_sim[:, d_i] = sd_vec * gen.standard_normal(M)
 
