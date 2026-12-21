@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { f1Data } from '../data/loadData';
+import { buildRosterFromR0, parsePredictionLines } from '../lib/comparePredictions';
 import { App } from './App';
 
 describe('Within-Track F1 Predictor Web App', () => {
@@ -348,6 +350,51 @@ describe('Within-Track F1 Predictor Web App', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Under the Hood/i }));
     expect(screen.getByText(/Open Telemetry Pipeline/i)).toBeInTheDocument();
+  });
+
+  it('parses driver/constructor aliases and scores Friends’ League 2026 presets accurately', () => {
+    const r0 = f1Data.championship.seasons['2026'].checkpoints[0];
+    const wccRoster = buildRosterFromR0(r0.wcc, 'wcc');
+    const wdcRoster = buildRosterFromR0(r0.wdc, 'wdc');
+
+    const parsedWcc = parsePredictionLines('1. rb\nAUDI\naston\ncadillac\nunknown_team', wccRoster, 'wcc');
+    expect(parsedWcc.matchedEntries.map((e) => e.lineageId)).toEqual([
+      'rb_faenza',
+      'sauber_hinwil',
+      'aston_silverstone',
+      'cadillac_2026',
+    ]);
+    expect(parsedWcc.unmatchedLines).toHaveLength(1);
+    expect(parsedWcc.unmatchedLines[0].raw).toBe('unknown_team');
+
+    const parsedWdc = parsePredictionLines('verstappen\nVER\nP3 norris', wdcRoster, 'wdc');
+    expect(parsedWdc.matchedEntries.map((e) => e.key)).toEqual(['VER', 'NOR']);
+    expect(parsedWdc.duplicateLines).toHaveLength(1);
+    expect(parsedWdc.unmatchedLines).toHaveLength(0);
+
+    // Interactive UI verification on #/championship (defaults to 2026 WDC)
+    window.location.hash = '#/championship';
+    render(<App />);
+
+    // WCC List B -> exact Pos Sum Err = 10, 7/11 exact hits, 3/3 Top-3 hits
+    fireEvent.click(screen.getByRole('radio', { name: /Constructors \(WCC\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Load Ross \(List B · mercedes P1\)/i }));
+    expect(screen.getByText('11/11 matched')).toBeInTheDocument();
+    expect(screen.getByTestId('compare-you-pos-sum-err')).toHaveTextContent('10');
+    expect(screen.getByTestId('compare-you-exact-hits')).toHaveTextContent('7/11');
+    expect(screen.getByTestId('compare-you-top3-hits')).toHaveTextContent('3/3');
+    expect(screen.getByTestId('compare-verdict-badge')).toHaveTextContent(/You beat the model by/i);
+
+    // Switching to WDC preserves separate draft; click List B -> Pos Sum Err = 54, 7/22 exact hits
+    fireEvent.click(screen.getByRole('radio', { name: /Drivers \(WDC\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Load Ross \(List B · mercedes P1\)/i }));
+    expect(screen.getByText('22/22 matched')).toBeInTheDocument();
+    expect(screen.getByTestId('compare-you-pos-sum-err')).toHaveTextContent('54');
+    expect(screen.getByTestId('compare-you-exact-hits')).toHaveTextContent('7/22');
+
+    // Copy Model R0 Order seeds a dead-heat tie against the model
+    fireEvent.click(screen.getByRole('button', { name: /Copy Model R0 Order/i }));
+    expect(screen.getByTestId('compare-verdict-badge')).toHaveTextContent(/Dead heat/i);
   });
 
   it('persists Light / Dark / System theme choices on documentElement', () => {
