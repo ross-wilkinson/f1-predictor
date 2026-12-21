@@ -572,3 +572,144 @@ def test_dynamic_driver_form_r0_propagation_widens_se_by_sigma_d_off() -> None:
     mu_in = float(fc_in.driver_probs.loc[0, "theta_hat"] - fc_in.driver_probs.loc[1, "theta_hat"])
     mu_next = float(fc_next.driver_probs.loc[0, "theta_hat"] - fc_next.driver_probs.loc[1, "theta_hat"])
     assert abs(mu_next - 0.80 * mu_in) < 1e-12
+
+
+@pytest.mark.parametrize("likelihood", ["reverse_pl", "forward_pl"])
+@pytest.mark.parametrize("use_s1", [False, True])
+def test_experience_decay_variance_and_analytical_gradient(likelihood: str, use_s1: bool) -> None:
+    """Verify experience_decay assigns larger variance to a 1-season rookie than a 3-season veteran."""
+    df = _make_synthetic_f1_season(
+        years=(2022, 2023, 2024, 2025),
+        rounds_per_year=12,
+        seed=131,
+    )
+    # Make PIA a 1-season developing driver entering 2025 (debuts in 2024, only 12 starts < 35)
+    # while VER has 3 full seasons (36 starts >= 35 -> veteran entering 2025).
+    df = df[~((df["year"].isin([2022, 2023])) & (df["Driver"] == "PIA"))].copy()
+    df["s1_score"] = standardize_within_weekend(df, -df["quali_time_delta"].to_numpy())
+
+    model = DynamicReversePLModel(
+        likelihood=likelihood,  # type: ignore[arg-type]
+        backend="laplace",
+        stage1_col="s1_score" if use_s1 else None,
+        dynamic_driver_form=True,
+        driver_experience_mode="experience_decay",
+        rho_d_vet=0.96,
+        sigma_d_off_vet=0.10,
+        rho_d_rookie=0.70,
+        sigma_d_off_rookie=0.35,
+        veteran_min_starts=35,
+        random_state=131,
+    ).fit(df, target_col="race_position")
+
+    assert model.opt_success_
+    assert model._last_problem_ is not None
+
+    # Check causal transition hyperparameters for VER (36 prior starts) vs PIA (12 prior starts) entering 2025
+    assert model.d_prior_starts_before_year_[("VER", 2025)] == 36
+    assert model.d_prior_starts_before_year_[("PIA", 2025)] == 12
+    ver_edges_25 = [e for e in model.d_edges_ if model.d_node_meta_[e.v] == ("VER", 2025)]
+    pia_edges_25 = [e for e in model.d_edges_ if model.d_node_meta_[e.v] == ("PIA", 2025)]
+    assert len(ver_edges_25) == 1 and len(pia_edges_25) == 1
+    rho_ver_e, sig_ver_e = model._driver_edge_params(ver_edges_25[0])
+    rho_pia_e, sig_pia_e = model._driver_edge_params(pia_edges_25[0])
+    assert sig_pia_e > sig_ver_e
+    assert abs(sig_pia_e - 0.35) < 1e-12 and abs(rho_pia_e - 0.70) < 1e-12
+    assert abs(sig_ver_e - 0.10) < 1e-12 and abs(rho_ver_e - 0.96) < 1e-12
+
+    # Check forward prediction step entering 2026: VER (48 starts >= 35) vs PIA (24 starts < 35)
+    rho_ver_26, sig_ver_26, k_ver = model._driver_step_params("VER", 2026)
+    rho_pia_26, sig_pia_26, k_pia = model._driver_step_params("PIA", 2026)
+    assert k_ver and k_pia
+    assert sig_pia_26 > sig_ver_26
+    assert abs(rho_ver_26 - 0.96) < 1e-12 and abs(sig_ver_26 - 0.10) < 1e-12
+    assert abs(rho_pia_26 - 0.70) < 1e-12 and abs(sig_pia_26 - 0.35) < 1e-12
+
+    # Exact analytical gradient check:
+    # (1) centered FD across all 334 params (< 1e-6 max entry, < 1e-5 L2 norm)
+    # (2) scipy 1-sided check_grad (< 1e-4) on a compact 4-season experience_decay problem
+    obj_and_grad = model._last_problem_["obj_and_grad"]
+    rng = np.random.default_rng(137)
+    for pt in (model.psi_hat_, model.psi_hat_ + rng.normal(0.0, 0.15, size=model.n_params_)):
+        g_ana = obj_and_grad(pt)[1]
+        eps_g = 1e-6
+        g_cfd = np.empty_like(g_ana)
+        for j in range(model.n_params_):
+            pp = pt.copy()
+            pm_ = pt.copy()
+            pp[j] += eps_g
+            pm_[j] -= eps_g
+            g_cfd[j] = (obj_and_grad(pp)[0] - obj_and_grad(pm_)[0]) / (2.0 * eps_g)
+        assert float(np.max(np.abs(g_ana - g_cfd))) < 1e-6
+        assert float(np.linalg.norm(g_ana - g_cfd)) < 1e-5
+
+    df_small = _make_synthetic_f1_season(years=(2022, 2023, 2024, 2025), rounds_per_year=3, seed=139)
+    df_small = df_small[~((df_small["year"].isin([2022, 2023])) & (df_small["Driver"] == "PIA"))].copy()
+    df_small["s1_score"] = standardize_within_weekend(df_small, -df_small["quali_time_delta"].to_numpy())
+    m_small = DynamicReversePLModel(
+        likelihood=likelihood,  # type: ignore[arg-type]
+        backend="laplace",
+        stage1_col="s1_score" if use_s1 else None,
+        dynamic_driver_form=True,
+        driver_experience_mode="experience_decay",
+        veteran_min_starts=9,
+        random_state=139,
+    ).fit(df_small, target_col="race_position")
+    assert m_small._last_problem_ is not None
+    og_s = m_small._last_problem_["obj_and_grad"]
+    for pt_s in (m_small.psi_hat_, m_small.psi_hat_ + rng.normal(0.0, 0.15, size=m_small.n_params_)):
+        scipy_err = float(check_grad(lambda x: og_s(x)[0], lambda x: og_s(x)[1], pt_s))
+        assert scipy_err < 1e-4, f"scipy check_grad err={scipy_err}"
+
+    # Verify exact log|Q_prior| identity
+    prob = model._build_problem(df, target_col="race_position")
+    Q_check, half_logdet_Q = model._build_prior_precision(prob, model.effective_sigma_rw_)
+    _, slogdet_Q = np.linalg.slogdet(Q_check.toarray())
+    assert abs(half_logdet_Q - 0.5 * slogdet_Q) < 1e-9
+
+    # Verify rookie_prior_sd_mult scales rookie transition variance only
+    m_mult = DynamicReversePLModel(
+        likelihood=likelihood,  # type: ignore[arg-type]
+        backend="laplace",
+        dynamic_driver_form=True,
+        driver_experience_mode="experience_decay",
+        rookie_prior_sd_mult=1.2,
+        veteran_min_starts=35,
+        random_state=131,
+    ).fit(df, target_col="race_position")
+    assert abs(m_mult._driver_step_params("PIA", 2026)[1] - 0.35 * 1.2) < 1e-12
+    assert abs(m_mult._driver_step_params("VER", 2026)[1] - 0.10) < 1e-12
+
+
+def test_eb_sigma_d_off_selection_and_single_year_fallback() -> None:
+    df_multi = _make_synthetic_f1_season(years=(2023, 2024, 2025), rounds_per_year=6, seed=149)
+    grid = (0.05, 0.10, 0.15, 0.20, 0.25, 0.35)
+    m_eb = DynamicReversePLModel(
+        backend="laplace",
+        dynamic_driver_form=True,
+        eb_sigma_rw=False,
+        eb_sigma_d_off=True,
+        sigma_d_off_grid=grid,
+        sigma_rw=0.12,
+        random_state=149,
+    ).fit(df_multi, target_col="race_position")
+    assert m_eb.opt_success_
+    assert m_eb.diagnostics_["has_driver_off_season"] is True
+    assert m_eb.effective_sigma_d_off_ in grid
+    assert len(m_eb.eb_d_off_history_) == len(grid)
+    best_row = max(m_eb.eb_d_off_history_, key=lambda r: r["lml"])
+    assert abs(m_eb.effective_sigma_d_off_ - best_row["sigma_d_off"]) < 1e-12
+
+    # Single-year fit has no off-season driver transitions -> falls back cleanly to self.sigma_d_off
+    df_single = df_multi[df_multi["year"] == 2023].copy()
+    m_single = DynamicReversePLModel(
+        backend="laplace",
+        dynamic_driver_form=True,
+        eb_sigma_d_off=True,
+        sigma_d_off=0.35,
+        sigma_d_off_grid=grid,
+        random_state=149,
+    ).fit(df_single, target_col="race_position")
+    assert m_single.diagnostics_["has_driver_off_season"] is False
+    assert abs(m_single.effective_sigma_d_off_ - 0.35) < 1e-12
+    assert m_single.eb_d_off_history_ == []

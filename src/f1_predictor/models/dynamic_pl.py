@@ -92,8 +92,10 @@ from f1_predictor.models.within_track import TargetKind, compute_rankit_targets
 EncoderKind = Literal["gpboost_fixed_only", "linear_fixed_only"]
 LikelihoodKind = Literal["reverse_pl", "forward_pl"]
 BackendKind = Literal["laplace", "nutpie"]
+DriverExperienceMode = Literal["uniform", "experience_decay"]
 
 DEFAULT_SIGMA_RW_GRID: tuple[float, ...] = (0.04, 0.07, 0.10, 0.13, 0.16, 0.20, 0.25, 0.32)
+DEFAULT_SIGMA_D_OFF_GRID: tuple[float, ...] = (0.05, 0.10, 0.15, 0.20, 0.25, 0.35)
 
 
 def forward_pl_loglik_single(theta_ordered: np.ndarray) -> float:
@@ -678,12 +680,14 @@ def score_dynamic_race_probabilities(
 
 @dataclass
 class _StateEdge:
-    """Directed Gaussian AR(1) prior edge between consecutive observations of one constructor."""
+    """Directed Gaussian AR(1) prior edge between consecutive observations of one constructor or driver."""
 
-    u: int  # parent alpha node index (-1 for debut node)
-    v: int  # child alpha node index
+    u: int  # parent node index (-1 for debut node)
+    v: int  # child node index
     kind: Literal["debut", "in_season", "off_season", "reg_break"]
     gap: int = 1
+    n_prior_starts: int = 0
+    n_prior_seasons: int = 0
 
 
 class DynamicReversePLModel:
@@ -706,6 +710,15 @@ class DynamicReversePLModel:
         dynamic_driver_form: bool = False,
         rho_d_off: float = 0.80,
         sigma_d_off: float = 0.35,
+        driver_experience_mode: DriverExperienceMode = "uniform",
+        rho_d_vet: float = 0.96,
+        sigma_d_off_vet: float = 0.10,
+        rho_d_rookie: float = 0.70,
+        sigma_d_off_rookie: float = 0.35,
+        veteran_min_starts: int = 35,
+        rookie_prior_sd_mult: float = 1.0,
+        eb_sigma_d_off: bool = False,
+        sigma_d_off_grid: Sequence[float] = DEFAULT_SIGMA_D_OFF_GRID,
         eb_sigma_rw: bool = False,
         sigma_rw_grid: Sequence[float] = DEFAULT_SIGMA_RW_GRID,
         stage1_col: str | None = None,
@@ -722,6 +735,8 @@ class DynamicReversePLModel:
             raise ValueError(f"Unknown likelihood '{likelihood}'.")
         if backend not in ("laplace", "nutpie"):
             raise ValueError(f"Unknown backend '{backend}'.")
+        if driver_experience_mode not in ("uniform", "experience_decay"):
+            raise ValueError(f"Unknown driver_experience_mode '{driver_experience_mode}'.")
         self.likelihood: LikelihoodKind = likelihood
         self.backend: BackendKind = backend
         self.rho_in = float(rho_in)
@@ -736,6 +751,15 @@ class DynamicReversePLModel:
         self.dynamic_driver_form = bool(dynamic_driver_form)
         self.rho_d_off = float(rho_d_off)
         self.sigma_d_off = float(sigma_d_off)
+        self.driver_experience_mode: DriverExperienceMode = driver_experience_mode
+        self.rho_d_vet = float(rho_d_vet)
+        self.sigma_d_off_vet = float(sigma_d_off_vet)
+        self.rho_d_rookie = float(rho_d_rookie)
+        self.sigma_d_off_rookie = float(sigma_d_off_rookie)
+        self.veteran_min_starts = int(veteran_min_starts)
+        self.rookie_prior_sd_mult = float(rookie_prior_sd_mult)
+        self.eb_sigma_d_off = bool(eb_sigma_d_off)
+        self.sigma_d_off_grid = tuple(float(v) for v in sigma_d_off_grid)
         self.eb_sigma_rw = bool(eb_sigma_rw)
         self.sigma_rw_grid = tuple(float(v) for v in sigma_rw_grid)
         self.stage1_col = stage1_col
@@ -753,6 +777,7 @@ class DynamicReversePLModel:
         self.effective_sigma_rw_: float = self.sigma_rw
         self.effective_sigma_off_: float = self.sigma_off
         self.effective_sigma_d_: float = self.sigma_d
+        self.effective_sigma_d_off_: float = self.sigma_d_off
         self.use_stage1_: bool = False
 
         self.c_vocab_: list[str] = []
@@ -771,6 +796,8 @@ class DynamicReversePLModel:
         self.d_last_year_: dict[str, int] = {}
         self.d_node_meta_: list[tuple[str, int]] = []  # (driver, year)
         self.d_edges_: list[_StateEdge] = []
+        self.d_starts_by_year_: dict[tuple[str, int], int] = {}
+        self.d_prior_starts_before_year_: dict[tuple[str, int], int] = {}
         self.delta_season_hat_: dict[tuple[str, int], float] = {}
 
         self.n_alpha_: int = 0
@@ -800,6 +827,7 @@ class DynamicReversePLModel:
         self.opt_success_: bool = True
         self.opt_nit_: int = 0
         self.eb_history_: list[dict[str, float]] = []
+        self.eb_d_off_history_: list[dict[str, float]] = []
         self.diagnostics_: dict[str, Any] = {}
         self.reference_year_: int = 2022
         self.reference_round_: int = 0
@@ -826,17 +854,40 @@ class DynamicReversePLModel:
             var = (sigma_rw**2) * (1.0 - self.rho_in ** (2 * g)) / (1.0 - self.rho_in**2)
         return rho, float(np.sqrt(max(var, 1e-12)))
 
-    def _driver_edge_params(self, edge: _StateEdge) -> tuple[float, float]:
+    def _driver_transition_hyperparams(
+        self,
+        n_prior_starts: int,
+        *,
+        sigma_d_off: float | None = None,
+    ) -> tuple[float, float]:
+        """Return base 1-season AR(1) ``(rho_d, sigma_d_off)`` for a driver entering a new season."""
+        if self.driver_experience_mode == "experience_decay":
+            if int(n_prior_starts) >= self.veteran_min_starts:
+                return self.rho_d_vet, self.sigma_d_off_vet
+            return self.rho_d_rookie, self.sigma_d_off_rookie * self.rookie_prior_sd_mult
+        sig = self.sigma_d_off if sigma_d_off is None else float(sigma_d_off)
+        return self.rho_d_off, sig
+
+    def _driver_edge_params(
+        self,
+        edge: _StateEdge,
+        *,
+        sigma_d_off: float | None = None,
+    ) -> tuple[float, float]:
         if edge.kind == "debut":
             return 0.0, self.sigma_d
+        rho_base, sig_base = self._driver_transition_hyperparams(
+            edge.n_prior_starts,
+            sigma_d_off=sigma_d_off,
+        )
         g = max(1, int(edge.gap))
-        rho = self.rho_d_off**g
+        rho = rho_base**g
         if g == 1:
-            return rho, self.sigma_d_off
-        if abs(self.rho_d_off - 1.0) < 1e-12:
-            var = (self.sigma_d_off**2) * float(g)
+            return rho, sig_base
+        if abs(rho_base - 1.0) < 1e-12:
+            var = (sig_base**2) * float(g)
         else:
-            var = (self.sigma_d_off**2) * (1.0 - self.rho_d_off ** (2 * g)) / (1.0 - self.rho_d_off**2)
+            var = (sig_base**2) * (1.0 - rho_base ** (2 * g)) / (1.0 - rho_base**2)
         return rho, float(np.sqrt(max(var, 1e-12)))
 
     def _driver_step_params(
@@ -854,14 +905,21 @@ class DynamicReversePLModel:
             return 0.0, self.effective_sigma_d_, False
         ty = int(target_year)
         if ty > y_prev:
+            n_prior_starts = sum(
+                cnt for (d_k, y_k), cnt in self.d_starts_by_year_.items() if d_k == driver and y_k < ty
+            )
+            rho_base, sig_base = self._driver_transition_hyperparams(
+                n_prior_starts,
+                sigma_d_off=self.effective_sigma_d_off_,
+            )
             gap = ty - y_prev
-            rho = self.rho_d_off**gap
+            rho = rho_base**gap
             if gap == 1:
-                return rho, self.sigma_d_off, True
-            if abs(self.rho_d_off - 1.0) < 1e-12:
-                var = (self.sigma_d_off**2) * float(gap)
+                return rho, sig_base, True
+            if abs(rho_base - 1.0) < 1e-12:
+                var = (sig_base**2) * float(gap)
             else:
-                var = (self.sigma_d_off**2) * (1.0 - self.rho_d_off ** (2 * gap)) / (1.0 - self.rho_d_off**2)
+                var = (sig_base**2) * (1.0 - rho_base ** (2 * gap)) / (1.0 - rho_base**2)
             return rho, float(np.sqrt(max(var, 1e-12))), True
         return 1.0, 0.0, True
 
@@ -937,31 +995,61 @@ class DynamicReversePLModel:
         c_to_idx = {c: i for i, c in enumerate(c_vocab)}
         d_to_idx = {d: i for i, d in enumerate(d_vocab)}
 
+        # Count causal completed starts per (driver, year) strictly within train_df
+        used_drvs = work["_driver"].iloc[used_idx].tolist()
+        used_yrs = work["_year"].iloc[used_idx].tolist()
+        d_starts_by_year: dict[tuple[str, int], int] = {}
+        for d, y in zip(used_drvs, used_yrs):
+            key = (str(d), int(y))
+            d_starts_by_year[key] = d_starts_by_year.get(key, 0) + 1
+
         # Construct driver state nodes: 1 static node per driver (default) OR 1 AR(1) node per active (driver, year)
         d_node_meta: list[tuple[str, int]] = []
         d_edges: list[_StateEdge] = []
         d_last_node: dict[str, int] = {}
         d_last_year: dict[str, int] = {}
         d_year_to_node: dict[tuple[str, int], int] = {}
+        d_prior_starts_before_year: dict[tuple[str, int], int] = {}
         if self.dynamic_driver_form:
-            used_drvs = work["_driver"].iloc[used_idx].tolist()
-            used_yrs = work["_year"].iloc[used_idx].tolist()
             active_dy = sorted({(int(y), str(d)) for d, y in zip(used_drvs, used_yrs)})
             for yr_d, drv in active_dy:
+                n_prior_starts = sum(
+                    cnt for (d_k, y_k), cnt in d_starts_by_year.items() if d_k == drv and y_k < yr_d
+                )
+                n_prior_seasons = sum(
+                    1 for (d_k, y_k), cnt in d_starts_by_year.items() if d_k == drv and y_k < yr_d and cnt > 0
+                )
+                d_prior_starts_before_year[(drv, yr_d)] = n_prior_starts
                 dnid = len(d_node_meta)
                 d_node_meta.append((drv, yr_d))
                 d_year_to_node[(drv, yr_d)] = dnid
                 if drv not in d_last_node:
-                    d_edges.append(_StateEdge(u=-1, v=dnid, kind="debut", gap=1))
+                    d_edges.append(
+                        _StateEdge(
+                            u=-1,
+                            v=dnid,
+                            kind="debut",
+                            gap=1,
+                            n_prior_starts=n_prior_starts,
+                            n_prior_seasons=n_prior_seasons,
+                        )
+                    )
                 else:
                     gap_y = max(1, yr_d - d_last_year[drv])
-                    d_edges.append(_StateEdge(u=d_last_node[drv], v=dnid, kind="off_season", gap=gap_y))
+                    d_edges.append(
+                        _StateEdge(
+                            u=d_last_node[drv],
+                            v=dnid,
+                            kind="off_season",
+                            gap=gap_y,
+                            n_prior_starts=n_prior_starts,
+                            n_prior_seasons=n_prior_seasons,
+                        )
+                    )
                 d_last_node[drv] = dnid
                 d_last_year[drv] = yr_d
             n_d = len(d_node_meta)
         else:
-            used_drvs = work["_driver"].iloc[used_idx].tolist()
-            used_yrs = work["_year"].iloc[used_idx].tolist()
             for d, y in zip(used_drvs, used_yrs):
                 yi = int(y)
                 if d not in d_last_year or yi > d_last_year[d]:
@@ -1060,6 +1148,8 @@ class DynamicReversePLModel:
             "c_last_time_idx": c_last_time_idx,
             "d_node_meta": d_node_meta,
             "d_edges": d_edges,
+            "d_starts_by_year": d_starts_by_year,
+            "d_prior_starts_before_year": d_prior_starts_before_year,
             "d_last_node": d_last_node,
             "d_last_year": d_last_year,
             "alpha_flat": np.asarray(alpha_flat_list, dtype=np.int64),
@@ -1083,6 +1173,8 @@ class DynamicReversePLModel:
         self,
         prob: dict[str, Any],
         sigma_rw: float,
+        *,
+        sigma_d_off: float | None = None,
     ) -> tuple[csc_matrix, float]:
         """Construct exact sparse tridiagonal+diagonal prior precision ``Q_prior`` and ``0.5 * log|Q_prior|``."""
         P = prob["P"]
@@ -1113,7 +1205,7 @@ class DynamicReversePLModel:
         d_edges = prob.get("d_edges", [])
         if self.dynamic_driver_form and d_edges:
             for edge in d_edges:
-                rho, sig = self._driver_edge_params(edge)
+                rho, sig = self._driver_edge_params(edge, sigma_d_off=sigma_d_off)
                 inv_var = 1.0 / (sig * sig)
                 half_logdet -= float(np.log(sig))
                 v = n_alpha + edge.v
@@ -1258,8 +1350,10 @@ class DynamicReversePLModel:
         prob: dict[str, Any],
         sigma_rw: float,
         psi_init: np.ndarray,
+        *,
+        sigma_d_off: float | None = None,
     ) -> dict[str, Any]:
-        Q_prior, half_logdet_Q = self._build_prior_precision(prob, sigma_rw)
+        Q_prior, half_logdet_Q = self._build_prior_precision(prob, sigma_rw, sigma_d_off=sigma_d_off)
         obj_and_grad = self._make_obj_and_grad(prob, Q_prior)
         res = minimize(
             obj_and_grad,
@@ -1290,6 +1384,7 @@ class DynamicReversePLModel:
         lml = -nll_hat + half_logdet_Q - half_logdet_H
         return {
             "sigma_rw": float(sigma_rw),
+            "sigma_d_off": float(self.sigma_d_off if sigma_d_off is None else sigma_d_off),
             "psi_hat": psi_hat,
             "nll_hat": nll_hat,
             "lml": lml,
@@ -1305,29 +1400,61 @@ class DynamicReversePLModel:
         P = prob["P"]
         psi_warm = np.zeros(P, dtype=np.float64)
         self.eb_history_ = []
+        self.eb_d_off_history_ = []
 
-        if self.eb_sigma_rw and len(prob["race_keys"]) >= 4:
+        has_driver_off_season = any(e.kind == "off_season" for e in prob.get("d_edges", []))
+        use_eb_d_off = (
+            self.eb_sigma_d_off
+            and self.dynamic_driver_form
+            and self.driver_experience_mode == "uniform"
+            and has_driver_off_season
+        )
+        use_eb_rw = self.eb_sigma_rw and len(prob["race_keys"]) >= 4
+
+        rw_cands = self.sigma_rw_grid if use_eb_rw else (self.sigma_rw,)
+        d_off_cands = self.sigma_d_off_grid if use_eb_d_off else (self.sigma_d_off,)
+
+        if use_eb_rw or use_eb_d_off:
             best_sol: dict[str, Any] | None = None
-            for sig in self.sigma_rw_grid:
-                sol = self._solve_laplace_for_sigma_rw(prob, float(sig), psi_warm)
-                psi_warm = sol["psi_hat"]
-                # Weak HalfNormal(0.25) log-prior stabilizing tiny-sample EB
-                log_hp = -0.5 * (float(sig) / 0.25) ** 2
-                score = sol["lml"] + log_hp
-                self.eb_history_.append(
-                    {"sigma_rw": float(sig), "lml": float(sol["lml"]), "lml_penalized": float(score)}
-                )
-                if best_sol is None or score > best_sol["_eb_score"]:
-                    sol["_eb_score"] = score
-                    best_sol = sol
+            for sig_d_off in d_off_cands:
+                for sig_rw in rw_cands:
+                    sol = self._solve_laplace_for_sigma_rw(
+                        prob,
+                        float(sig_rw),
+                        psi_warm,
+                        sigma_d_off=float(sig_d_off),
+                    )
+                    psi_warm = sol["psi_hat"]
+                    # Weak HalfNormal(0.25) prior only on sigma_rw when EB-selecting sigma_rw;
+                    # pure flat Laplace LML on sigma_d_off.
+                    log_hp = (-0.5 * (float(sig_rw) / 0.25) ** 2) if use_eb_rw else 0.0
+                    score = sol["lml"] + log_hp
+                    entry = {
+                        "sigma_rw": float(sig_rw),
+                        "sigma_d_off": float(sig_d_off),
+                        "lml": float(sol["lml"]),
+                        "lml_penalized": float(score),
+                    }
+                    self.eb_history_.append(entry)
+                    if use_eb_d_off:
+                        self.eb_d_off_history_.append(entry)
+                    if best_sol is None or score > best_sol["_eb_score"]:
+                        sol["_eb_score"] = score
+                        best_sol = sol
             assert best_sol is not None
             sol = best_sol
         else:
-            sol = self._solve_laplace_for_sigma_rw(prob, self.sigma_rw, psi_warm)
+            sol = self._solve_laplace_for_sigma_rw(
+                prob,
+                self.sigma_rw,
+                psi_warm,
+                sigma_d_off=self.sigma_d_off,
+            )
 
         self.effective_sigma_rw_ = float(sol["sigma_rw"])
         self.effective_sigma_off_ = float(self.sigma_off)
         self.effective_sigma_d_ = float(self.sigma_d)
+        self.effective_sigma_d_off_ = float(sol["sigma_d_off"])
         self.psi_hat_ = sol["psi_hat"]
         self.lml_ = float(sol["lml"])
         self.opt_success_ = bool(sol["opt_success"])
@@ -1362,6 +1489,9 @@ class DynamicReversePLModel:
             "sigma_rw": self.effective_sigma_rw_,
             "sigma_off": self.effective_sigma_off_,
             "sigma_d": self.effective_sigma_d_,
+            "sigma_d_off": self.effective_sigma_d_off_,
+            "driver_experience_mode": self.driver_experience_mode,
+            "has_driver_off_season": bool(has_driver_off_season),
             "n_params": int(P),
             "n_suff": int(k_s),
         }
@@ -1639,6 +1769,8 @@ class DynamicReversePLModel:
         self.d_last_year_ = prob["d_last_year"]
         self.d_node_meta_ = prob["d_node_meta"]
         self.d_edges_ = prob["d_edges"]
+        self.d_starts_by_year_ = prob["d_starts_by_year"]
+        self.d_prior_starts_before_year_ = prob["d_prior_starts_before_year"]
         self.node_meta_ = prob["node_meta"]
         self.edges_ = prob["edges"]
         self.race_keys_ = prob["race_keys"]
@@ -1689,6 +1821,8 @@ class DynamicReversePLModel:
         self.d_last_year_ = {}
         self.d_node_meta_ = []
         self.d_edges_ = []
+        self.d_starts_by_year_ = {}
+        self.d_prior_starts_before_year_ = {}
         self.delta_season_hat_ = {}
         self.node_meta_ = []
         self.edges_ = []
@@ -1702,6 +1836,7 @@ class DynamicReversePLModel:
         self.effective_sigma_rw_ = self.sigma_rw
         self.effective_sigma_off_ = self.sigma_off
         self.effective_sigma_d_ = self.sigma_d
+        self.effective_sigma_d_off_ = self.sigma_d_off
         self.psi_hat_ = np.empty(0, dtype=np.float64)
         self.suff_indices_ = np.empty(0, dtype=np.int64)
         self.suff_mean_ = np.empty(0, dtype=np.float64)
