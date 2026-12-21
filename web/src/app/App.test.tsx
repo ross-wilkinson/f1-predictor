@@ -101,15 +101,30 @@ describe('Within-Track F1 Predictor Web App', () => {
 
     expect(screen.getByText(/Championship Standings & Title Tracker/i)).toBeInTheDocument();
     expect(screen.getByText(/Sprint rounds: 6 · No FL bonus/i)).toBeInTheDocument();
-    const projRankHeader = screen.getByRole('columnheader', { name: /Proj\. Rank/i });
-    expect(projRankHeader).toHaveAttribute('aria-sort', 'ascending');
-    expect(screen.getByRole('columnheader', { name: /Projected Pts \(68% HDI\)/i })).toBeInTheDocument();
+    const projPosHeader = screen.getByRole('columnheader', { name: /Proj\. Pos/i });
+    expect(projPosHeader).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.queryByRole('columnheader', { name: /Proj\. Rank/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Proj\. Pts · 68% HDI/i })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /^YTD$/i })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /^Actual$/i })).toBeInTheDocument();
 
-    // Verify 2026 R0 WDC stays ordered by expectedFinalRank (SAI 11.45 above PER 11.65 despite lower mean pts)
+    // Verify streamlined 7-column layout and 2026 R0 WDC ordering by expectedFinalRank
+    // (SAI P7 / avg 11.45 directly above PER P8 / avg 11.65 despite lower mean pts)
     const standingsTable = screen.getAllByRole('table')[0];
+    expect(within(standingsTable).getAllByRole('columnheader')).toHaveLength(7);
     const standingsRows = within(standingsTable).getAllByRole('row').slice(1);
-    const saiIdx = standingsRows.findIndex((r) => within(r).queryByText('SAI') && within(r).queryByText('11.45'));
-    const perIdx = standingsRows.findIndex((r) => within(r).queryByText('PER') && within(r).queryByText('11.65'));
+    const saiIdx = standingsRows.findIndex(
+      (r) =>
+        within(r).queryByText('SAI') &&
+        within(r).queryByText('P7') &&
+        within(r).queryByText('avg 11.45')
+    );
+    const perIdx = standingsRows.findIndex(
+      (r) =>
+        within(r).queryByText('PER') &&
+        within(r).queryByText('P8') &&
+        within(r).queryByText('avg 11.65')
+    );
     expect(saiIdx).toBeGreaterThanOrEqual(0);
     expect(perIdx).toBe(saiIdx + 1);
 
