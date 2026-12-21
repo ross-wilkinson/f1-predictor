@@ -18,7 +18,10 @@ if str(ROOT / "src") not in sys.path:
 from f1_predictor.models.dynamic_pl import DynamicReversePLModel
 from scripts.benchmark_preseason_testing import (
     _fit_laplace_with_r1_testing_prior,
+    _resolve_r1_driver_testing_observations,
     build_constructor_testing_matrix,
+    build_driver_testing_matrix,
+    fit_causal_driver_testing_map,
     fit_causal_testing_prior_map,
     simulate_championship_r0_post_testing,
 )
@@ -238,3 +241,114 @@ def test_r0_post_testing_and_laplace_match_base_model_when_empty() -> None:
     h_pts_0 = float(fc_zero.wcc_table.set_index("constructor_lineage_id").loc["haas", "expected_final_points"])
     h_pts_b = float(fc_boost.wcc_table.set_index("constructor_lineage_id").loc["haas", "expected_final_points"])
     assert h_pts_b > h_pts_0 + 25.0
+
+
+def test_driver_within_team_testing_update_causal_and_car_invariant() -> None:
+    ds = _make_synthetic_season_dataset()
+    drv_test = pd.DataFrame(
+        {
+            "year": [2022] * 10 + [2023] * 10,
+            "level": ["driver"] * 20,
+            "constructor_lineage_id": [
+                "red_bull", "red_bull",
+                "ferrari", "ferrari",
+                "mclaren", "mclaren",
+                "mercedes", "mercedes",
+                "haas", "haas",
+            ] * 2,
+            "Driver": [
+                "VER", "PER", "LEC", "SAI", "NOR", "PIA", "HAM", "RUS", "MAG", "HUL",
+            ] * 2,
+            "test_long_run_pace_pct_delta": [
+                -1.2, -0.6, -0.5, -0.1, 0.0, 0.4, 0.3, 0.9, 1.0, 1.5,
+                -1.0, -0.4, -0.5, -0.2, 0.1, 0.5, 0.2, 0.8, 1.1, 1.7,
+            ],
+            "test_best_lap_pct_delta": [
+                -1.0, -0.5, -0.4, -0.1, 0.0, 0.3, 0.2, 0.7, 0.9, 1.4,
+                -0.9, -0.3, -0.4, -0.1, 0.0, 0.4, 0.2, 0.6, 1.0, 1.5,
+            ],
+        }
+    )
+
+    # 1. Car speed cancels out identically between same-team teammates
+    dm_a = build_driver_testing_matrix(drv_test, 2023)
+    drv_shifted = drv_test.copy()
+    mask_merc = (drv_shifted["year"] == 2023) & (drv_shifted["constructor_lineage_id"] == "mercedes")
+    drv_shifted.loc[mask_merc, "test_long_run_pace_pct_delta"] += 5.0
+    dm_b = build_driver_testing_matrix(drv_shifted, 2023)
+    assert np.allclose(dm_a["drv_within_team_lr"], dm_b["drv_within_team_lr"], atol=1e-12)
+    assert np.isclose(
+        dm_a.loc[dm_a["constructor_lineage_id"] == "mercedes", "drv_within_team_lr"].sum(),
+        0.0,
+        atol=1e-12,
+    )
+
+    # 2. Strictly zero leakage from test_year (2023) into fit_causal_driver_testing_map
+    pm_a = fit_causal_driver_testing_map(ds, drv_test, 2023, seed=42)
+    ds_corrupt = ds.copy()
+    ds_corrupt.loc[ds_corrupt["year"] == 2023, "race_position"] = (
+        11.0 - ds_corrupt.loc[ds_corrupt["year"] == 2023, "race_position"]
+    )
+    dt_corrupt = drv_test.copy()
+    dt_corrupt.loc[dt_corrupt["year"] == 2023, "test_long_run_pace_pct_delta"] *= -20.0
+    pm_b = fit_causal_driver_testing_map(ds_corrupt, dt_corrupt, 2023, seed=42)
+    assert pm_a["train_years"] == [2022]
+    assert pm_b["train_years"] == [2022]
+    assert np.isclose(pm_a["drv_lr_slope"], pm_b["drv_lr_slope"])
+    assert np.isclose(pm_a["drv_lr_tau"], pm_b["drv_lr_tau"])
+    assert pm_a["drv_lr_tau"] >= 0.35
+
+    # 3. Faster-than-teammate driver shifts upward in Laplace theta AND R0+ expected_final_points
+    prior = ds[ds["year"] == 2022].copy()
+    s23 = ds[ds["year"] == 2023].copy()
+    tr_r2 = pd.concat([prior, s23[s23["round_num"] <= 2]], ignore_index=True)
+    m_base = DynamicReversePLModel(
+        likelihood="reverse_pl", backend="laplace", sigma_rw=0.14, eb_sigma_rw=False, random_state=42
+    ).fit(prior, target_col="race_position")
+    m_ref = DynamicReversePLModel(
+        likelihood="reverse_pl", backend="laplace", sigma_rw=0.14, eb_sigma_rw=False, random_state=42
+    ).fit(tr_r2, target_col="race_position")
+
+    _, sm_none, _ = _fit_laplace_with_r1_testing_prior(
+        tr_r2, 2023, sigma_rw=0.14, y_test={}, tau_test={}, random_state=42
+    )
+    _, sm_drv, _ = _fit_laplace_with_r1_testing_prior(
+        tr_r2,
+        2023,
+        sigma_rw=0.14,
+        y_test={},
+        tau_test={},
+        drv_diff_test={("HUL", "MAG"): 1.8},
+        drv_diff_tau={("HUL", "MAG"): 0.35},
+        random_state=42,
+    )
+    n_c = len(m_ref.c_vocab_)
+    i_hul = n_c + m_ref.d_to_idx_["HUL"]
+    i_mag = n_c + m_ref.d_to_idx_["MAG"]
+    assert (sm_drv[i_hul] - sm_drv[i_mag]) > (sm_none[i_hul] - sm_none[i_mag]) + 0.5
+    assert sm_drv[i_hul] > sm_none[i_hul]
+    assert sm_drv[i_mag] < sm_none[i_mag]
+
+    fc_zero = simulate_championship_r0_post_testing(m_base, s23, y_test={}, tau_test={}, n_sims=800, seed=11)
+    fc_drv = simulate_championship_r0_post_testing(
+        m_base,
+        s23,
+        y_test={},
+        tau_test={},
+        drv_diff_test={("HUL", "MAG"): 1.8},
+        drv_diff_tau={("HUL", "MAG"): 0.35},
+        n_sims=800,
+        seed=11,
+    )
+    t0 = fc_zero.wdc_table.set_index("Driver")
+    td = fc_drv.wdc_table.set_index("Driver")
+    assert float(td.loc["HUL", "expected_final_points"]) > float(t0.loc["HUL", "expected_final_points"]) + 5.0
+    assert float(td.loc["MAG", "expected_final_points"]) < float(t0.loc["MAG", "expected_final_points"]) - 2.0
+
+    # 4. _resolve_r1_driver_testing_observations emits canonical sorted teammate pairs
+    d_y, d_t = _resolve_r1_driver_testing_observations(
+        dm_a, {"n_train_pairs": 10, "drv_lr_slope": 0.35, "drv_lr_tau": 0.55}
+    )
+    assert ("HAM", "RUS") in d_y
+    assert d_y[("HAM", "RUS")] > 0.0  # HAM (-0.2 vs -0.8) faster than RUS
+    assert np.isclose(d_t[("HAM", "RUS")], 0.55)

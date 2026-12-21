@@ -111,7 +111,7 @@ describe('Within-Track F1 Predictor Web App', () => {
     expect(screen.getByRole('columnheader', { name: /^Actual$/i })).toBeInTheDocument();
 
     // Verify streamlined 7-column layout and 2026 R0 WDC ordering by expectedFinalRank
-    // (SAI P7 / avg 11.45 directly above PER P8 / avg 11.65 despite lower mean pts)
+    // (SAI P7 / avg 11.32 directly above HAM P8 / avg 11.51 despite lower mean pts)
     const standingsTable = screen.getAllByRole('table')[0];
     expect(within(standingsTable).getAllByRole('columnheader')).toHaveLength(7);
     const standingsRows = within(standingsTable).getAllByRole('row').slice(1);
@@ -119,16 +119,16 @@ describe('Within-Track F1 Predictor Web App', () => {
       (r) =>
         within(r).queryByText('SAI') &&
         within(r).queryByText('P7') &&
-        within(r).queryByText('avg 11.45')
+        within(r).queryByText('avg 11.32')
     );
-    const perIdx = standingsRows.findIndex(
+    const hamIdx = standingsRows.findIndex(
       (r) =>
-        within(r).queryByText('PER') &&
+        within(r).queryByText('HAM') &&
         within(r).queryByText('P8') &&
-        within(r).queryByText('avg 11.65')
+        within(r).queryByText('avg 11.51')
     );
     expect(saiIdx).toBeGreaterThanOrEqual(0);
-    expect(perIdx).toBe(saiIdx + 1);
+    expect(hamIdx).toBe(saiIdx + 1);
 
     const seasonGroup = screen.getByRole('radiogroup', { name: /Championship season/i });
     // Defaults to latest season (2026) and R0 Pre-Season prediction
@@ -438,7 +438,7 @@ describe('Within-Track F1 Predictor Web App', () => {
     const preModelPosSum = screen.getByTestId('compare-model-pos-sum-err').textContent;
     expect(preModelPosSum).toBe('30');
 
-    // Toggle to Post-Testing R0+ -> subtitle/badge appears, Cadillac -> P10, Aston Martin -> P11
+    // Toggle to Post-Testing R0+ -> subtitle/badge appears, Aston Martin -> P10, Cadillac -> P11 (both exact!)
     fireEvent.click(within(priorGroup).getByRole('radio', { name: 'Post-Testing' }));
     expect(screen.getAllByText(/Bahrain Testing Prior/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Head-to-Head vs\. Dynamic Reverse-PL R0\+$/i)).toBeInTheDocument();
@@ -449,11 +449,11 @@ describe('Within-Track F1 Predictor Web App', () => {
     const astonRow = bodyRows.find((r) => within(r).queryByText('Aston Martin'));
     expect(cadillacRow).toBeDefined();
     expect(astonRow).toBeDefined();
-    expect(within(cadillacRow!).getByText('P10')).toBeInTheDocument();
-    expect(within(astonRow!).getByText('P11')).toBeInTheDocument();
+    expect(within(astonRow!).getByTitle(/Projected P10/i)).toBeInTheDocument();
+    expect(within(cadillacRow!).getByTitle(/Projected P11/i)).toBeInTheDocument();
 
-    // Compare Your Predictions model label & score updated to Post-Testing R0+ (WCC 2026: 30 -> 18)
-    expect(screen.getByTestId('compare-model-pos-sum-err')).toHaveTextContent('18');
+    // Compare Your Predictions model label & score updated to Post-Testing R0+ (WCC 2026: 30 -> 16)
+    expect(screen.getByTestId('compare-model-pos-sum-err')).toHaveTextContent('16');
     expect(screen.getByText(/Scorecard · You vs\. Dynamic Reverse-PL R0\+/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Copy Model R0\+ Order/i })).toBeInTheDocument();
   });

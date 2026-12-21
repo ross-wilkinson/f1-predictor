@@ -31,8 +31,11 @@ from ab_test_corner_regimes import (
 )
 from benchmark_preseason_testing import (
     _fit_laplace_with_r1_testing_prior,
+    _resolve_r1_driver_testing_observations,
     _resolve_r1_testing_observations,
     build_constructor_testing_matrix,
+    build_driver_testing_matrix,
+    fit_causal_driver_testing_map,
     fit_causal_testing_prior_map,
     simulate_championship_r0_post_testing,
 )
@@ -1459,9 +1462,11 @@ def _build_championship_payload(
 
     testing_path = PATHS.processed_dir / "preseason_testing_features.parquet"
     con_test = pd.DataFrame()
+    drv_test = pd.DataFrame()
     if testing_path.exists():
         testing_df = pd.read_parquet(testing_path)
         con_test = testing_df[testing_df["level"] == "constructor"].copy()
+        drv_test = testing_df[testing_df["level"] == "driver"].copy()
 
     dyn_rows: list[dict[str, Any]] = []
     seasons: dict[str, dict[str, Any]] = {}
@@ -1528,6 +1533,8 @@ def _build_championship_payload(
 
         y_test: dict[str, float] = {}
         tau_test: dict[str, float] = {}
+        drv_diff_test: dict[tuple[str, str], float] = {}
+        drv_diff_tau: dict[tuple[str, str], float] = {}
         has_post_testing = len(con_test) > 0 and len(con_test[con_test["year"].astype(int) == yr]) > 0
         if has_post_testing:
             prior_map = fit_causal_testing_prior_map(work, con_test, yr, seed=seed)
@@ -1535,6 +1542,13 @@ def _build_championship_payload(
             y_test, tau_test = _resolve_r1_testing_observations(
                 m_seed, true_c_names, yr, tmat_yr, prior_map, "lr_only_causal"
             )
+            if len(drv_test) > 0 and len(drv_test[drv_test["year"].astype(int) == yr]) > 0:
+                r0_ledger = build_ytd_ledger(sdf, upto_round=0)
+                drv_prior_map = fit_causal_driver_testing_map(work, drv_test, yr, seed=seed)
+                dmat_yr = build_driver_testing_matrix(drv_test, yr)
+                drv_diff_test, drv_diff_tau = _resolve_r1_driver_testing_observations(
+                    dmat_yr, drv_prior_map, active_lineups=r0_ledger.active_lineup
+                )
             c_yr = (
                 con_test[con_test["year"].astype(int) == yr]
                 .sort_values("test_long_run_pace_pct_delta", ascending=True, na_position="last")
@@ -1637,6 +1651,8 @@ def _build_championship_payload(
                         sdf,
                         y_test=y_test,
                         tau_test=tau_test,
+                        drv_diff_test=drv_diff_test,
+                        drv_diff_tau=drv_diff_tau,
                         n_sims=n_sims,
                         seed=mc_seed,
                     )
@@ -1647,6 +1663,8 @@ def _build_championship_payload(
                         sigma_rw=sigma_rw_yr,
                         y_test=y_test,
                         tau_test=tau_test,
+                        drv_diff_test=drv_diff_test,
+                        drv_diff_tau=drv_diff_tau,
                         random_state=seed + yr * 100 + cp_r,
                     )
                     fc_pt = mod_pt.simulate_championship_dynamic(
@@ -2715,7 +2733,7 @@ def export_all() -> Path:
         n_sims=1500,
         seed=42,
     )
-    championship_payload = _build_championship_payload(df, champ_bt, circuits, n_sims=1500)
+    championship_payload = _build_championship_payload(df, champ_bt, circuits, n_sims=5000)
 
     oe_q = compute_order_effect(df, target_kind="quali")
     oe_r = compute_order_effect(df, target_kind="race")

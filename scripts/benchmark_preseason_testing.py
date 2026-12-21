@@ -184,6 +184,71 @@ def build_constructor_testing_matrix(test_con_df: pd.DataFrame, year: int) -> pd
     return out
 
 
+def build_driver_testing_matrix(test_drv_df: pd.DataFrame, year: int) -> pd.DataFrame:
+    """Build within-team centered driver testing pace deltas for ONE season (car speed cancels out).
+
+    Sign convention: HIGHER = FASTER than same-year, same-``constructor_lineage_id`` teammate(s).
+    """
+    sub = test_drv_df.copy()
+    if "level" in sub.columns:
+        sub = sub[sub["level"] == "driver"].copy()
+    sub = sub[sub["year"].astype(int) == int(year)].copy().reset_index(drop=True)
+    if len(sub) == 0:
+        return pd.DataFrame(
+            columns=[
+                "year",
+                "constructor_lineage_id",
+                "Driver",
+                "drv_within_team_lr",
+                "drv_within_team_bl",
+                "has_team_lr",
+                "has_team_bl",
+            ]
+        )
+
+    sub["constructor_lineage_id"] = sub["constructor_lineage_id"].astype(str)
+    sub["Driver"] = sub["Driver"].astype(str)
+    sub["_lr"] = pd.to_numeric(sub["test_long_run_pace_pct_delta"], errors="coerce")
+    sub["_bl"] = (
+        pd.to_numeric(sub["test_best_lap_pct_delta"], errors="coerce")
+        if "test_best_lap_pct_delta" in sub.columns
+        else np.nan
+    )
+
+    wt_lr = np.zeros(len(sub), dtype=np.float64)
+    has_lr = np.zeros(len(sub), dtype=bool)
+    wt_bl = np.zeros(len(sub), dtype=np.float64)
+    has_bl = np.zeros(len(sub), dtype=bool)
+
+    for _, idx in sub.groupby("constructor_lineage_id").groups.items():
+        idx_arr = np.asarray(list(idx), dtype=np.int64)
+        lr_vals = sub["_lr"].to_numpy(dtype=np.float64)[idx_arr]
+        lr_fin = np.isfinite(lr_vals)
+        if int(lr_fin.sum()) >= 2:
+            mu_lr = float(np.mean(lr_vals[lr_fin]))
+            wt_lr[idx_arr[lr_fin]] = -(lr_vals[lr_fin] - mu_lr)
+            has_lr[idx_arr[lr_fin]] = True
+
+        bl_vals = sub["_bl"].to_numpy(dtype=np.float64)[idx_arr]
+        bl_fin = np.isfinite(bl_vals)
+        if int(bl_fin.sum()) >= 2:
+            mu_bl = float(np.mean(bl_vals[bl_fin]))
+            wt_bl[idx_arr[bl_fin]] = -(bl_vals[bl_fin] - mu_bl)
+            has_bl[idx_arr[bl_fin]] = True
+
+    return pd.DataFrame(
+        {
+            "year": int(year),
+            "constructor_lineage_id": sub["constructor_lineage_id"],
+            "Driver": sub["Driver"],
+            "drv_within_team_lr": wt_lr,
+            "drv_within_team_bl": wt_bl,
+            "has_team_lr": has_lr,
+            "has_team_bl": has_bl,
+        }
+    )
+
+
 def compute_raw_testing_correlations(
     dataset: pd.DataFrame,
     testing_df: pd.DataFrame,
@@ -407,6 +472,137 @@ def fit_causal_testing_prior_map(
     }
 
 
+def fit_causal_driver_testing_map(
+    work_df: pd.DataFrame,
+    drv_test_df: pd.DataFrame,
+    test_year: int,
+    *,
+    ridge_penalty: float = 5.0,
+    tau_floor: float = 0.35,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Fit causal within-team driver testing pace -> delta_d difference map strictly on ``year < test_year``.
+
+    Regresses realized within-team latent skill difference ``(delta_i - delta_j)`` from each
+    prior season ``yr < test_year`` on ``(drv_within_team_lr[i] - drv_within_team_lr[j])``
+    (which equals ``-(lr_i - lr_j)``, canceling car speed identically).
+    """
+    sub_drv = drv_test_df
+    if "level" in sub_drv.columns:
+        sub_drv = sub_drv[sub_drv["level"] == "driver"]
+
+    prior_years = sorted(int(y) for y in work_df["year"].unique() if int(y) < int(test_year))
+    test_years_avail = sorted(int(y) for y in sub_drv["year"].unique() if int(y) < int(test_year))
+    shared_years = sorted(set(prior_years) & set(test_years_avail))
+
+    x_lr_pairs: list[float] = []
+    x_bl_pairs: list[float] = []
+    y_diff_pairs: list[float] = []
+
+    for yr in shared_years:
+        sdf_y = work_df[work_df["year"] == yr].copy()
+        m_y = DynamicReversePLModel(
+            likelihood="reverse_pl",
+            backend="laplace",
+            eb_sigma_rw=False,
+            sigma_rw=0.14,
+            random_state=seed + yr,
+        ).fit(sdf_y, target_col="race_position")
+
+        dmat = build_driver_testing_matrix(sub_drv, yr)
+        dmat = dmat[dmat["has_team_lr"]].copy()
+        for _, grp in dmat.groupby("constructor_lineage_id"):
+            grp_in = grp[grp["Driver"].isin(m_y.delta_hat_)].sort_values("Driver")
+            if len(grp_in) < 2:
+                continue
+            drivers_t = grp_in["Driver"].tolist()
+            wt_lr_t = grp_in["drv_within_team_lr"].to_numpy(dtype=np.float64)
+            wt_bl_t = grp_in["drv_within_team_bl"].to_numpy(dtype=np.float64)
+            has_bl_t = grp_in["has_team_bl"].to_numpy(dtype=bool)
+            for a in range(len(drivers_t)):
+                for b in range(a + 1, len(drivers_t)):
+                    d1, d2 = drivers_t[a], drivers_t[b]
+                    x_lr_pairs.append(float(wt_lr_t[a] - wt_lr_t[b]))
+                    y_diff_pairs.append(float(m_y.delta_hat_[d1] - m_y.delta_hat_[d2]))
+                    if has_bl_t[a] and has_bl_t[b]:
+                        x_bl_pairs.append(float(wt_bl_t[a] - wt_bl_t[b]))
+                    else:
+                        x_bl_pairs.append(np.nan)
+
+    if len(y_diff_pairs) < 5:
+        return {
+            "n_train_pairs": int(len(y_diff_pairs)),
+            "train_years": shared_years,
+            "drv_lr_slope": 0.0,
+            "drv_lr_tau": 1.0,
+            "drv_lr_tau_raw": None,
+            "drv_lr_pearson_r": None,
+        }
+
+    x = np.asarray(x_lr_pairs, dtype=np.float64)
+    y = np.asarray(y_diff_pairs, dtype=np.float64)
+    denom = float(np.dot(x, x) + float(ridge_penalty))
+    slope = float(np.clip(np.dot(x, y) / denom, 0.0, 2.0))
+    resid = y - slope * x
+    tau_raw = float(np.std(resid, ddof=1))
+    tau = float(np.clip(tau_raw, float(tau_floor), 2.00))
+    pearson_r = (
+        float(np.corrcoef(x, y)[0, 1]) if (np.std(x) > 1e-12 and np.std(y) > 1e-12) else None
+    )
+
+    return {
+        "n_train_pairs": int(len(y)),
+        "train_years": shared_years,
+        "ridge_penalty": float(ridge_penalty),
+        "tau_floor": float(tau_floor),
+        "drv_lr_slope": slope,
+        "drv_lr_tau": tau,
+        "drv_lr_tau_raw": tau_raw,
+        "drv_lr_pearson_r": pearson_r,
+    }
+
+
+def _resolve_r1_driver_testing_observations(
+    dmat_yr: pd.DataFrame,
+    drv_prior_map: dict[str, Any],
+    *,
+    active_lineups: dict[str, list[str]] | None = None,
+) -> tuple[dict[tuple[str, str], float], dict[tuple[str, str], float]]:
+    """Return ``(drv_diff_test, drv_diff_tau)`` for within-team ``(delta_i - delta_j)`` observations."""
+    slope = float(drv_prior_map.get("drv_lr_slope", 0.0))
+    tau = float(drv_prior_map.get("drv_lr_tau", 0.0))
+    n_pairs = int(drv_prior_map.get("n_train_pairs", 0))
+    if n_pairs < 5 or slope <= 0.0 or tau <= 0.0 or len(dmat_yr) == 0:
+        return {}, {}
+
+    sub = dmat_yr[dmat_yr["has_team_lr"]].copy()
+    drv_diff_test: dict[tuple[str, str], float] = {}
+    drv_diff_tau: dict[tuple[str, str], float] = {}
+
+    for lin, grp in sub.groupby("constructor_lineage_id"):
+        grp_in = grp.copy()
+        if active_lineups is not None:
+            allowed = set(active_lineups.get(str(lin), []))
+            if not allowed:
+                continue
+            grp_in = grp_in[grp_in["Driver"].isin(allowed)]
+        grp_in = grp_in.sort_values("Driver")
+        m_lin = len(grp_in)
+        if m_lin < 2:
+            continue
+        tau_pair = float(tau * math.sqrt(m_lin / 2.0))
+        drivers_t = grp_in["Driver"].tolist()
+        wt_lr_t = grp_in["drv_within_team_lr"].to_numpy(dtype=np.float64)
+        for a in range(m_lin):
+            for b in range(a + 1, m_lin):
+                pair = (str(drivers_t[a]), str(drivers_t[b]))
+                x_diff = float(wt_lr_t[a] - wt_lr_t[b])
+                drv_diff_test[pair] = slope * x_diff
+                drv_diff_tau[pair] = tau_pair
+
+    return drv_diff_test, drv_diff_tau
+
+
 def _resolve_r1_testing_observations(
     model_seed: DynamicReversePLModel,
     constructors: list[str],
@@ -463,7 +659,7 @@ def _resolve_r1_testing_observations(
                 tau_out[lin] = tau_r
         return y_out, tau_out
 
-    if mode == "lr_only_causal":
+    if mode in ("lr_only_causal", "lr_only_con_only"):
         slope = float(prior_map["lr_slope"])
         tau_l = float(prior_map["lr_tau"])
         for lin in constructors:
@@ -482,13 +678,17 @@ def _fit_laplace_with_r1_testing_prior(
     sigma_rw: float,
     y_test: dict[str, float],
     tau_test: dict[str, float],
+    drv_diff_test: dict[tuple[str, str], float] | None = None,
+    drv_diff_tau: dict[tuple[str, str], float] | None = None,
     random_state: int = 42,
 ) -> tuple[DynamicReversePLModel, np.ndarray, np.ndarray]:
     """Fit exact joint Laplace posterior combining history + realized rounds 1..r + R1 testing prior.
 
-    Returns ``(fitted_model, suff_mean, suff_L)`` where the testing observation
-    ``alpha_{c, debut_in_test_year} | y_test ~ Normal(y_test[c], tau_test[c]^2)`` enters
-    exactly as a Gaussian linear-quadratic term on the constructor's first node in ``test_year``.
+    Returns ``(fitted_model, suff_mean, suff_L)`` where:
+    - Constructor testing obs ``alpha_{c, debut_in_test_year} | y_test ~ Normal(y_test[c], tau_test[c]^2)``
+      enters on the constructor's first node in ``test_year``.
+    - Optional within-team driver testing diff obs ``(delta_i - delta_j) | d_test ~ Normal(y_diff, tau_diff^2)``
+      enters with exact precision ``1 / tau_diff^2`` on ``(delta_i - delta_j)`` so car speed cancels cleanly.
     """
     mod = DynamicReversePLModel(
         likelihood="reverse_pl",
@@ -505,6 +705,9 @@ def _fit_laplace_with_r1_testing_prior(
     Q_prior, _ = mod._build_prior_precision(prob, sigma_rw)
     P = prob["P"]
     b_vec = np.zeros(P, dtype=np.float64)
+    rows_e: list[int] = []
+    cols_e: list[int] = []
+    vals_e: list[float] = []
 
     # Identify each constructor's FIRST node in `test_year` (the Round-1 post-testing entry node)
     if y_test:
@@ -513,17 +716,33 @@ def _fit_laplace_with_r1_testing_prior(
             if int(yr) == int(test_year) and lin not in first_node_in_yr:
                 first_node_in_yr[lin] = int(node_id)
 
-        rows_e: list[int] = []
-        vals_e: list[float] = []
         for lin, nid in first_node_in_yr.items():
             if lin in y_test and lin in tau_test and tau_test[lin] > 0.0:
                 prec = 1.0 / (float(tau_test[lin]) ** 2)
                 rows_e.append(nid)
+                cols_e.append(nid)
                 vals_e.append(prec)
                 b_vec[nid] += prec * float(y_test[lin])
-        if rows_e:
-            Q_obs = coo_matrix((vals_e, (rows_e, rows_e)), shape=(P, P), dtype=np.float64).tocsc()
-            Q_prior = (Q_prior + Q_obs).tocsc()
+
+    # Within-team driver testing difference observations: (delta_i - delta_j) ~ N(y_diff, tau_diff^2)
+    if drv_diff_test and drv_diff_tau:
+        off_d = int(prob["n_alpha"])
+        d_to_idx = prob["d_to_idx"]
+        for (d1, d2), y_diff in drv_diff_test.items():
+            tv = float(drv_diff_tau.get((d1, d2), 0.0))
+            if tv > 0.0 and d1 in d_to_idx and d2 in d_to_idx:
+                i1 = off_d + int(d_to_idx[d1])
+                i2 = off_d + int(d_to_idx[d2])
+                prec = 1.0 / (tv * tv)
+                rows_e.extend([i1, i2, i1, i2])
+                cols_e.extend([i1, i2, i2, i1])
+                vals_e.extend([prec, prec, -prec, -prec])
+                b_vec[i1] += prec * float(y_diff)
+                b_vec[i2] -= prec * float(y_diff)
+
+    if rows_e:
+        Q_obs = coo_matrix((vals_e, (rows_e, cols_e)), shape=(P, P), dtype=np.float64).tocsc()
+        Q_prior = (Q_prior + Q_obs).tocsc()
 
     base_obj = mod._make_obj_and_grad(prob, Q_prior)
 
@@ -597,10 +816,12 @@ def simulate_championship_r0_post_testing(
     *,
     y_test: dict[str, float],
     tau_test: dict[str, float],
+    drv_diff_test: dict[tuple[str, str], float] | None = None,
+    drv_diff_tau: dict[tuple[str, str], float] | None = None,
     n_sims: int = 2000,
     seed: int = 42,
 ) -> ChampionshipForecast:
-    """Exact Bayesian R0+ simulation applying testing Gaussian likelihood at Round-1 state ``alpha_{c, 1}``."""
+    """Exact Bayesian R0+ simulation applying constructor & within-team driver testing likelihoods at Round 1."""
     gen = np.random.default_rng(seed)
     M = int(n_sims)
     ledger = build_ytd_ledger(season_df, upto_round=0)
@@ -667,16 +888,39 @@ def simulate_championship_r0_post_testing(
     Sigma_pre = A @ model_seed.suff_cov_ @ A.T
     Sigma_pre[np.diag_indices(K)] += q_diag
 
-    # 2. Exact Kalman conjugate update for constructors with Bahrain testing observations
-    obs_idx = [c_i for c_i, lin in enumerate(all_constructors) if lin in y_test and lin in tau_test and tau_test[lin] > 0.0]
-    if obs_idx:
-        idx_arr = np.asarray(obs_idx, dtype=np.int64)
-        y_vec = np.array([float(y_test[all_constructors[c_i]]) for c_i in obs_idx], dtype=np.float64)
-        r_vec = np.array([float(tau_test[all_constructors[c_i]]) ** 2 for c_i in obs_idx], dtype=np.float64)
-        S_obs = Sigma_pre[np.ix_(idx_arr, idx_arr)] + np.diag(r_vec)
-        cross = Sigma_pre[:, idx_arr]  # (K, m)
-        K_gain = np.linalg.solve(S_obs, cross.T).T  # (K, m)
-        mu_post = mu_pre + K_gain @ (y_vec - mu_pre[idx_arr])
+    # 2. Exact linear-Gaussian Kalman conjugate update for constructor & within-team driver testing obs
+    sim_d_to_idx = {d: i for i, d in enumerate(sim_drivers)}
+    H_rows: list[np.ndarray] = []
+    y_rows: list[float] = []
+    r_rows: list[float] = []
+
+    for c_i, lin in enumerate(all_constructors):
+        if lin in y_test and lin in tau_test and tau_test[lin] > 0.0:
+            h = np.zeros(K, dtype=np.float64)
+            h[c_i] = 1.0
+            H_rows.append(h)
+            y_rows.append(float(y_test[lin]))
+            r_rows.append(float(tau_test[lin]) ** 2)
+
+    if drv_diff_test and drv_diff_tau:
+        for (d1, d2), y_diff in drv_diff_test.items():
+            tv = float(drv_diff_tau.get((d1, d2), 0.0))
+            if tv > 0.0 and d1 in sim_d_to_idx and d2 in sim_d_to_idx:
+                h = np.zeros(K, dtype=np.float64)
+                h[C_all + sim_d_to_idx[d1]] = 1.0
+                h[C_all + sim_d_to_idx[d2]] = -1.0
+                H_rows.append(h)
+                y_rows.append(float(y_diff))
+                r_rows.append(tv * tv)
+
+    if H_rows:
+        H = np.vstack(H_rows)
+        y_vec = np.asarray(y_rows, dtype=np.float64)
+        r_vec = np.asarray(r_rows, dtype=np.float64)
+        cross = Sigma_pre @ H.T  # (K, m_obs)
+        S_obs = H @ cross + np.diag(r_vec)
+        K_gain = np.linalg.solve(S_obs, cross.T).T  # (K, m_obs)
+        mu_post = mu_pre + K_gain @ (y_vec - H @ mu_pre)
         Sigma_post = Sigma_pre - K_gain @ cross.T
         Sigma_post = 0.5 * (Sigma_post + Sigma_post.T)
     else:
@@ -823,12 +1067,13 @@ def run_benchmark(
     work["year"] = pd.to_numeric(work["year"], errors="coerce").astype(int)
     work["round_num"] = ensure_round_num_column(work).astype(int)
     con_test = testing_df[testing_df["level"] == "constructor"].copy()
+    drv_test = testing_df[testing_df["level"] == "driver"].copy()
 
     # 1. Raw testing correlations vs Round 1 & Final Season standings
     raw_corrs = compute_raw_testing_correlations(work, testing_df)
 
     # 2. Strictly causal R0 vs R0+ (and rolling R0..R5) comparison
-    modes = ["w_0.00", "w_0.25", "w_0.50", "w_0.75", "ridge_causal", "lr_only_causal"]
+    modes = ["w_0.00", "w_0.25", "w_0.50", "w_0.75", "ridge_causal", "lr_only_con_only", "lr_only_causal"]
     all_rows: list[dict[str, Any]] = []
     prior_map_info: dict[str, Any] = {}
     tables_2026_r0: dict[str, Any] = {}
@@ -837,6 +1082,7 @@ def run_benchmark(
         sdf = work[work["year"] == yr].copy()
         R_total = int(sdf["round_num"].max())
         fin = build_ytd_ledger(sdf, upto_round=R_total)
+        r0_ledger = build_ytd_ledger(sdf, upto_round=0)
         true_d_names = fin.drivers
         true_d_pts = np.array([fin.wdc_pts[d] for d in true_d_names], dtype=np.float64)
         true_d_ranks = rank_with_countback(true_d_pts, np.stack([fin.wdc_pos_counts[d] for d in true_d_names], axis=0))
@@ -854,7 +1100,12 @@ def run_benchmark(
         sigma_rw_yr = float(m_seed.effective_sigma_rw_)
 
         prior_map = fit_causal_testing_prior_map(work, con_test, yr, seed=seed)
+        drv_prior_map = fit_causal_driver_testing_map(work, drv_test, yr, seed=seed)
         tmat_yr = build_constructor_testing_matrix(con_test, yr)
+        dmat_yr = build_driver_testing_matrix(drv_test, yr)
+        drv_diff_test_yr, drv_diff_tau_yr = _resolve_r1_driver_testing_observations(
+            dmat_yr, drv_prior_map, active_lineups=r0_ledger.active_lineup
+        )
         prior_map_info[str(yr)] = {
             "eb_sigma_rw": sigma_rw_yr,
             "n_train_pairs": prior_map["n_train"],
@@ -864,7 +1115,21 @@ def run_benchmark(
             "ridge_tau": prior_map["ridge_tau"],
             "lr_slope": prior_map["lr_slope"],
             "lr_tau": prior_map["lr_tau"],
+            "drv_n_train_pairs": drv_prior_map["n_train_pairs"],
+            "drv_train_years": drv_prior_map.get("train_years", []),
+            "drv_lr_slope": drv_prior_map["drv_lr_slope"],
+            "drv_lr_tau": drv_prior_map["drv_lr_tau"],
+            "drv_lr_tau_raw": drv_prior_map.get("drv_lr_tau_raw"),
+            "drv_lr_pearson_r": drv_prior_map.get("drv_lr_pearson_r"),
+            "drv_n_obs_pairs_in_year": len(drv_diff_test_yr),
         }
+        print(
+            f"  [{yr}] Causal driver LR map (train<{yr}, n={drv_prior_map['n_train_pairs']}): "
+            f"slope={drv_prior_map['drv_lr_slope']:+.4f}, tau={drv_prior_map['drv_lr_tau']:.4f} "
+            f"(raw={drv_prior_map.get('drv_lr_tau_raw')}, r={drv_prior_map.get('drv_lr_pearson_r')}, "
+            f"pairs_applied={len(drv_diff_test_yr)})",
+            flush=True,
+        )
 
         regime = "stress_test_2026" if yr in STRESS_YEARS else "eval_2023_2025"
 
@@ -872,6 +1137,9 @@ def run_benchmark(
             y_test, tau_test = _resolve_r1_testing_observations(
                 m_seed, true_c_names, yr, tmat_yr, prior_map, mode
             )
+            use_drv = mode == "lr_only_causal"
+            d_y = drv_diff_test_yr if use_drv else None
+            d_t = drv_diff_tau_yr if use_drv else None
 
             for r in range(0, min(max_rolling_round, R_total - 1) + 1):
                 mc_seed = seed + yr * 1000 + r * 10
@@ -886,6 +1154,8 @@ def run_benchmark(
                             sdf,
                             y_test=y_test,
                             tau_test=tau_test,
+                            drv_diff_test=d_y,
+                            drv_diff_tau=d_t,
                             n_sims=n_sims,
                             seed=mc_seed,
                         )
@@ -907,6 +1177,8 @@ def run_benchmark(
                             sigma_rw=sigma_rw_yr,
                             y_test=y_test,
                             tau_test=tau_test,
+                            drv_diff_test=d_y,
+                            drv_diff_tau=d_t,
                             random_state=seed + yr * 100 + r,
                         )
                     fc = mod_r.simulate_championship_dynamic(
