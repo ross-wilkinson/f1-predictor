@@ -29,6 +29,13 @@ from ab_test_corner_regimes import (
     load_practice_telemetry_bundles,
     run_corner_regime_ab_test,
 )
+from benchmark_preseason_testing import (
+    _fit_laplace_with_r1_testing_prior,
+    _resolve_r1_testing_observations,
+    build_constructor_testing_matrix,
+    fit_causal_testing_prior_map,
+    simulate_championship_r0_post_testing,
+)
 from f1_predictor.config import CORNER_CONFIG, PATHS, CornerConfig
 from f1_predictor.data import FastF1Loader
 from f1_predictor.data.openf1_client import OpenF1Client, OpenF1Error
@@ -1289,6 +1296,148 @@ def _aggregate_championship_phase(
     return rows
 
 
+def _serialize_championship_checkpoint(
+    fc: Any,
+    cp_r: int,
+    after_ev: str,
+    team_label_by_lineage: dict[str, str],
+    actual_wdc: dict[str, tuple[float, int]],
+    actual_wcc: dict[str, tuple[float, int]],
+) -> dict[str, Any]:
+    """Serialize one ChampionshipForecast into compact ChampionshipCheckpoint JSON shape."""
+    wdc_rows: list[dict[str, Any]] = []
+    for _, r in fc.wdc_table.iterrows():
+        drv = str(r["Driver"])
+        act_pts, act_rk = actual_wdc.get(drv, (None, None))
+        wdc_rows.append(
+            {
+                "driver": drv,
+                "team": str(r.get("Team") or team_label_by_lineage.get(str(r["constructor_lineage_id"]), "")),
+                "lineageId": str(r["constructor_lineage_id"]),
+                "ytdPoints": _clean_val(r.get("ytd_points"), 1),
+                "expectedFinalPoints": _clean_val(r.get("expected_final_points"), 1),
+                "pointsHdiLow": _clean_val(r.get("points_hdi_low"), 1),
+                "pointsHdiHigh": _clean_val(r.get("points_hdi_high"), 1),
+                "pointsP10": _clean_val(r.get("points_p10"), 1),
+                "pointsP25": _clean_val(r.get("points_p25"), 1),
+                "pointsP50": _clean_val(r.get("points_p50"), 1),
+                "pointsP75": _clean_val(r.get("points_p75"), 1),
+                "pointsP90": _clean_val(r.get("points_p90"), 1),
+                "pChampion": _clean_val(r.get("p_champion"), 4),
+                "pTop3": _clean_val(r.get("p_top3"), 4),
+                "expectedFinalRank": _clean_val(r.get("expected_final_rank"), 2),
+                "actualFinalPoints": _clean_val(act_pts, 1),
+                "actualFinalRank": act_rk,
+            }
+        )
+
+    wcc_rows: list[dict[str, Any]] = []
+    for _, r in fc.wcc_table.iterrows():
+        lin = str(r["constructor_lineage_id"])
+        act_pts, act_rk = actual_wcc.get(lin, (None, None))
+        wcc_rows.append(
+            {
+                "lineageId": lin,
+                "team": team_label_by_lineage.get(lin, lin.replace("_", " ").title()),
+                "ytdPoints": _clean_val(r.get("ytd_points"), 1),
+                "expectedFinalPoints": _clean_val(r.get("expected_final_points"), 1),
+                "pointsHdiLow": _clean_val(r.get("points_hdi_low"), 1),
+                "pointsHdiHigh": _clean_val(r.get("points_hdi_high"), 1),
+                "pointsP10": _clean_val(r.get("points_p10"), 1),
+                "pointsP25": _clean_val(r.get("points_p25"), 1),
+                "pointsP50": _clean_val(r.get("points_p50"), 1),
+                "pointsP75": _clean_val(r.get("points_p75"), 1),
+                "pointsP90": _clean_val(r.get("points_p90"), 1),
+                "pChampion": _clean_val(r.get("p_champion"), 4),
+                "pTop3": _clean_val(r.get("p_top3"), 4),
+                "expectedFinalRank": _clean_val(r.get("expected_final_rank"), 2),
+                "actualFinalPoints": _clean_val(act_pts, 1),
+                "actualFinalRank": act_rk,
+            }
+        )
+
+    return {
+        "round": int(cp_r),
+        "afterEvent": after_ev,
+        "wdc": wdc_rows,
+        "wcc": wcc_rows,
+    }
+
+
+def _build_post_testing_payload(testing_by_year: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    """Build championship.postTesting summary, testingByYear, and rawCorrelations payload."""
+    bench_path = PATHS.root / "artifacts" / "preseason_testing_benchmark.json"
+    bench = _load_optional_json(bench_path) or {}
+
+    mode_specs = (
+        ("w_0.00", "pre_testing_r0", "Pre-Testing (R0)"),
+        ("lr_only_causal", "post_testing_lr_only_causal", "Post-Testing R0+ (Long-Run Pace)"),
+        ("ridge_causal", "post_testing_ridge_causal", "Post-Testing R0+ (Causal Ridge)"),
+    )
+
+    summary: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for out_split, src_key in (("primary_2023_2025", "r0_eval_2023_2025"), ("stress_2026", "r0_2026")):
+        src_rows = bench.get(src_key) or []
+        by_est_mode: dict[tuple[str, str], dict[str, Any]] = {
+            (str(r.get("estimand")), str(r.get("mode"))): r for r in src_rows
+        }
+        split_out: dict[str, list[dict[str, Any]]] = {"wdc": [], "wcc": []}
+        for est in ("wdc", "wcc"):
+            for raw_mode, out_mode, label in mode_specs:
+                rec = by_est_mode.get((est, raw_mode))
+                if rec is None:
+                    continue
+                split_out[est].append(
+                    {
+                        "mode": out_mode,
+                        "label": label,
+                        "posErrorSum": _clean_val(rec.get("pos_error_sum"), 2),
+                        "posMae": _clean_val(rec.get("pos_mae"), 4),
+                        "spearman": _clean_val(rec.get("spearman_rho"), 4),
+                        "brierChampion": _clean_val(rec.get("brier_champion"), 4),
+                        "loglossChampion": _clean_val(rec.get("logloss_champion"), 4),
+                        "brierTop3": _clean_val(rec.get("brier_top3"), 4),
+                        "pointsMae": _clean_val(rec.get("points_mae"), 2),
+                        "exactHits": _clean_val(rec.get("exact_hits"), 2),
+                        "top3Hits": _clean_val(rec.get("top3_hits"), 2),
+                    }
+                )
+        summary[out_split] = split_out
+
+    raw_corrs_src = bench.get("raw_testing_correlations") or {}
+    mean_2022_2025 = ((raw_corrs_src.get("mean_across_years") or {}).get("2022_2025") or {}).get("constructor") or {}
+    y2026_corr = ((raw_corrs_src.get("per_year") or {}).get("2026") or {}).get("constructor") or {}
+
+    def _corr_block(metric_key: str) -> dict[str, dict[str, float | None]]:
+        m_mean = mean_2022_2025.get(metric_key) or {}
+        m_2026 = y2026_corr.get(metric_key) or {}
+        return {
+            "mean2022_2025": {
+                "r1Quali": _clean_val((m_mean.get("r1_quali_mean") or {}).get("mean_spearman_rho"), 4),
+                "r1QualiBest": _clean_val((m_mean.get("r1_quali_best") or {}).get("mean_spearman_rho"), 4),
+                "r1Race": _clean_val((m_mean.get("r1_race_mean") or {}).get("mean_spearman_rho"), 4),
+                "finalWcc": _clean_val((m_mean.get("final_wcc") or {}).get("mean_spearman_rho"), 4),
+            },
+            "stress2026": {
+                "r1Quali": _clean_val((m_2026.get("r1_quali_mean") or {}).get("spearman_rho"), 4),
+                "r1QualiBest": _clean_val((m_2026.get("r1_quali_best") or {}).get("spearman_rho"), 4),
+                "r1Race": _clean_val((m_2026.get("r1_race_mean") or {}).get("spearman_rho"), 4),
+                "finalWcc": _clean_val((m_2026.get("final_wcc") or {}).get("spearman_rho"), 4),
+            },
+        }
+
+    return {
+        "method": "lr_only_causal",
+        "label": "Dynamic Reverse-PL + Bahrain Testing (Long-Run Pace)",
+        "summary": summary,
+        "testingByYear": testing_by_year,
+        "rawCorrelations": {
+            "longRunPace": _corr_block("test_long_run_pace_pct_delta"),
+            "bestLap": _corr_block("test_best_lap_pct_delta"),
+        },
+    }
+
+
 def _build_championship_payload(
     df: pd.DataFrame,
     champ_bt: Any,
@@ -1303,11 +1452,20 @@ def _build_championship_payload(
     stress_yrs = tuple(int(y) for y in champ_bt.stress_test_years)
 
     work = df.copy()
-    work["_year"] = pd.to_numeric(work["year"], errors="coerce").astype(int)
-    work["_round_num"] = ensure_round_num_column(work).astype(int)
+    work["year"] = pd.to_numeric(work["year"], errors="coerce").astype(int)
+    work["round_num"] = ensure_round_num_column(work).astype(int)
+    work["_year"] = work["year"]
+    work["_round_num"] = work["round_num"]
+
+    testing_path = PATHS.processed_dir / "preseason_testing_features.parquet"
+    con_test = pd.DataFrame()
+    if testing_path.exists():
+        testing_df = pd.read_parquet(testing_path)
+        con_test = testing_df[testing_df["level"] == "constructor"].copy()
 
     dyn_rows: list[dict[str, Any]] = []
     seasons: dict[str, dict[str, Any]] = {}
+    testing_by_year: dict[str, list[dict[str, Any]]] = {}
 
     for yr in target_years:
         sdf = work[work["_year"] == yr].copy()
@@ -1368,11 +1526,52 @@ def _build_championship_payload(
         ).fit(prior_years_df, target_col="race_position")
         sigma_rw_yr = float(m_seed.effective_sigma_rw_)
 
+        y_test: dict[str, float] = {}
+        tau_test: dict[str, float] = {}
+        has_post_testing = len(con_test) > 0 and len(con_test[con_test["year"].astype(int) == yr]) > 0
+        if has_post_testing:
+            prior_map = fit_causal_testing_prior_map(work, con_test, yr, seed=seed)
+            tmat_yr = build_constructor_testing_matrix(con_test, yr)
+            y_test, tau_test = _resolve_r1_testing_observations(
+                m_seed, true_c_names, yr, tmat_yr, prior_map, "lr_only_causal"
+            )
+            c_yr = (
+                con_test[con_test["year"].astype(int) == yr]
+                .sort_values("test_long_run_pace_pct_delta", ascending=True, na_position="last")
+                .reset_index(drop=True)
+            )
+            yr_table: list[dict[str, Any]] = []
+            for rank_i, (_, trow) in enumerate(c_yr.iterrows(), start=1):
+                lin = str(trow["constructor_lineage_id"])
+                act_pts, act_rk = actual_wcc.get(lin, (None, None))
+                t_name = str(trow.get("Team") or "").strip() or team_label_by_lineage.get(
+                    lin, lin.replace("_", " ").title()
+                )
+                laps_raw = trow.get("test_total_laps")
+                laps_int = int(round(float(laps_raw))) if pd.notna(laps_raw) and math.isfinite(float(laps_raw)) else None
+                yr_table.append(
+                    {
+                        "rank": int(rank_i),
+                        "lineageId": lin,
+                        "team": t_name,
+                        "longRunPctDelta": _clean_val(trow.get("test_long_run_pace_pct_delta"), 4),
+                        "bestLapPctDelta": _clean_val(trow.get("test_best_lap_pct_delta"), 4),
+                        "speedTrapDelta": _clean_val(trow.get("test_speed_trap_delta"), 2),
+                        "totalLaps": laps_int,
+                        "totalLapsZ": _clean_val(trow.get("test_laps_z"), 4),
+                        "actualWccRank": act_rk,
+                        "actualWccPoints": _clean_val(act_pts, 1),
+                    }
+                )
+            testing_by_year[str(yr)] = yr_table
+
         cp_rounds = list(range(0, total_rounds + 1))
         cp_list: list[dict[str, Any]] = []
+        post_cp_list: list[dict[str, Any]] = []
         for cp_r in cp_rounds:
             in_yr_r = sdf[sdf["_round_num"] <= cp_r]
             train_r = pd.concat([prior_years_df, in_yr_r], ignore_index=True) if cp_r > 0 else prior_years_df
+            mc_seed = seed + yr * 1000 + cp_r * 10
             if cp_r == 0:
                 mod = m_seed
             else:
@@ -1390,7 +1589,7 @@ def _build_championship_payload(
                 n_sims=n_sims,
                 sigma_team_wk=0.0,
                 sigma_drv_wk=0.0,
-                rng=seed + yr * 1000 + cp_r * 10,
+                rng=mc_seed,
             )
 
             if cp_r < total_rounds:
@@ -1425,66 +1624,44 @@ def _build_championship_payload(
                 dyn_rows.append(wcc_sc)
 
             after_ev = "Pre-Season (Round 0)" if cp_r == 0 else event_by_round.get(cp_r, f"Round {cp_r}")
-
-            wdc_rows: list[dict[str, Any]] = []
-            for _, r in fc.wdc_table.iterrows():
-                drv = str(r["Driver"])
-                act_pts, act_rk = actual_wdc.get(drv, (None, None))
-                wdc_rows.append(
-                    {
-                        "driver": drv,
-                        "team": str(r.get("Team") or team_label_by_lineage.get(str(r["constructor_lineage_id"]), "")),
-                        "lineageId": str(r["constructor_lineage_id"]),
-                        "ytdPoints": _clean_val(r.get("ytd_points"), 1),
-                        "expectedFinalPoints": _clean_val(r.get("expected_final_points"), 1),
-                        "pointsHdiLow": _clean_val(r.get("points_hdi_low"), 1),
-                        "pointsHdiHigh": _clean_val(r.get("points_hdi_high"), 1),
-                        "pointsP10": _clean_val(r.get("points_p10"), 1),
-                        "pointsP25": _clean_val(r.get("points_p25"), 1),
-                        "pointsP50": _clean_val(r.get("points_p50"), 1),
-                        "pointsP75": _clean_val(r.get("points_p75"), 1),
-                        "pointsP90": _clean_val(r.get("points_p90"), 1),
-                        "pChampion": _clean_val(r.get("p_champion"), 4),
-                        "pTop3": _clean_val(r.get("p_top3"), 4),
-                        "expectedFinalRank": _clean_val(r.get("expected_final_rank"), 2),
-                        "actualFinalPoints": _clean_val(act_pts, 1),
-                        "actualFinalRank": act_rk,
-                    }
-                )
-
-            wcc_rows: list[dict[str, Any]] = []
-            for _, r in fc.wcc_table.iterrows():
-                lin = str(r["constructor_lineage_id"])
-                act_pts, act_rk = actual_wcc.get(lin, (None, None))
-                wcc_rows.append(
-                    {
-                        "lineageId": lin,
-                        "team": team_label_by_lineage.get(lin, lin.replace("_", " ").title()),
-                        "ytdPoints": _clean_val(r.get("ytd_points"), 1),
-                        "expectedFinalPoints": _clean_val(r.get("expected_final_points"), 1),
-                        "pointsHdiLow": _clean_val(r.get("points_hdi_low"), 1),
-                        "pointsHdiHigh": _clean_val(r.get("points_hdi_high"), 1),
-                        "pointsP10": _clean_val(r.get("points_p10"), 1),
-                        "pointsP25": _clean_val(r.get("points_p25"), 1),
-                        "pointsP50": _clean_val(r.get("points_p50"), 1),
-                        "pointsP75": _clean_val(r.get("points_p75"), 1),
-                        "pointsP90": _clean_val(r.get("points_p90"), 1),
-                        "pChampion": _clean_val(r.get("p_champion"), 4),
-                        "pTop3": _clean_val(r.get("p_top3"), 4),
-                        "expectedFinalRank": _clean_val(r.get("expected_final_rank"), 2),
-                        "actualFinalPoints": _clean_val(act_pts, 1),
-                        "actualFinalRank": act_rk,
-                    }
-                )
-
             cp_list.append(
-                {
-                    "round": int(cp_r),
-                    "afterEvent": after_ev,
-                    "wdc": wdc_rows,
-                    "wcc": wcc_rows,
-                }
+                _serialize_championship_checkpoint(
+                    fc, cp_r, after_ev, team_label_by_lineage, actual_wdc, actual_wcc
+                )
             )
+
+            if has_post_testing:
+                if cp_r == 0:
+                    fc_pt = simulate_championship_r0_post_testing(
+                        m_seed,
+                        sdf,
+                        y_test=y_test,
+                        tau_test=tau_test,
+                        n_sims=n_sims,
+                        seed=mc_seed,
+                    )
+                else:
+                    mod_pt, _, _ = _fit_laplace_with_r1_testing_prior(
+                        train_r,
+                        yr,
+                        sigma_rw=sigma_rw_yr,
+                        y_test=y_test,
+                        tau_test=tau_test,
+                        random_state=seed + yr * 100 + cp_r,
+                    )
+                    fc_pt = mod_pt.simulate_championship_dynamic(
+                        sdf,
+                        upto_round=cp_r,
+                        n_sims=n_sims,
+                        sigma_team_wk=0.0,
+                        sigma_drv_wk=0.0,
+                        rng=mc_seed,
+                    )
+                post_cp_list.append(
+                    _serialize_championship_checkpoint(
+                        fc_pt, cp_r, after_ev, team_label_by_lineage, actual_wdc, actual_wcc
+                    )
+                )
 
         seasons[str(yr)] = {
             "year": yr,
@@ -1492,8 +1669,15 @@ def _build_championship_payload(
             "sprintRounds": sprint_rounds,
             "hasFastestLapPoint": bool(has_fastest_lap_point(yr)),
             "checkpoints": cp_list,
+            **({"postTestingCheckpoints": post_cp_list} if has_post_testing else {}),
         }
-        logger.info("  [Dynamic Champ %d] %d checkpoints complete (eb_sigma_rw=%.2f)", yr, total_rounds + 1, sigma_rw_yr)
+        logger.info(
+            "  [Dynamic Champ %d] %d pre-testing + %d post-testing checkpoints complete (eb_sigma_rw=%.2f)",
+            yr,
+            len(cp_list),
+            len(post_cp_list),
+            sigma_rw_yr,
+        )
 
     per_cp = pd.concat([champ_bt.per_checkpoint_metrics, pd.DataFrame(dyn_rows)], ignore_index=True)
 
@@ -1593,6 +1777,7 @@ def _build_championship_payload(
         "executiveSummary": executive_summary,
         "checkpointCurves": checkpoint_curves,
         "seasons": seasons,
+        "postTesting": _build_post_testing_payload(testing_by_year),
     }
 
 

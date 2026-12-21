@@ -515,12 +515,73 @@ export interface ChampionshipCheckpoint {
   wcc: ChampionshipStandingsForecastRow[];
 }
 
+export interface PostTestingSummaryRow {
+  mode: string;
+  label: string;
+  posErrorSum: number;
+  posMae: number;
+  spearman: number;
+  brierChampion: number;
+  loglossChampion: number;
+  brierTop3: number;
+  pointsMae: number;
+  exactHits: number;
+  top3Hits: number;
+}
+
+export interface PostTestingConstructorRow {
+  rank: number;
+  lineageId: string;
+  team: string;
+  longRunPctDelta: number;
+  bestLapPctDelta: number;
+  speedTrapDelta: number;
+  totalLaps: number;
+  totalLapsZ: number;
+  actualWccRank: number;
+  actualWccPoints: number;
+}
+
+export interface PostTestingRawCorrelationSplit {
+  r1Quali: number;
+  r1QualiBest: number;
+  r1Race: number;
+  finalWcc: number;
+}
+
+export interface PostTestingPayload {
+  method: string;
+  label: string;
+  summary: {
+    primary_2023_2025: {
+      wdc: PostTestingSummaryRow[];
+      wcc: PostTestingSummaryRow[];
+    };
+    stress_2026: {
+      wdc: PostTestingSummaryRow[];
+      wcc: PostTestingSummaryRow[];
+    };
+  };
+  testingByYear: Record<string, PostTestingConstructorRow[]>;
+  rawCorrelations: {
+    longRunPace: {
+      mean2022_2025: PostTestingRawCorrelationSplit;
+      stress2026: PostTestingRawCorrelationSplit;
+    };
+    bestLap: {
+      mean2022_2025: PostTestingRawCorrelationSplit;
+      stress2026: PostTestingRawCorrelationSplit;
+    };
+  };
+}
+
 export interface ChampionshipSeasonPayload {
   year: number;
   totalRounds: number;
   sprintRounds: number[];
   hasFastestLapPoint: boolean;
   checkpoints: ChampionshipCheckpoint[];
+  postTestingCheckpoints?: ChampionshipCheckpoint[];
 }
 
 export interface ChampionshipPhaseSummary {
@@ -564,6 +625,7 @@ export interface ChampionshipPayload {
     }
   >;
   seasons: Record<string, ChampionshipSeasonPayload>;
+  postTesting?: PostTestingPayload;
 }
 
 export interface F1DatasetMeta {

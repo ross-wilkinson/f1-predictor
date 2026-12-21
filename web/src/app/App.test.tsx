@@ -408,4 +408,53 @@ describe('Within-Track F1 Predictor Web App', () => {
     fireEvent.click(screen.getByRole('radio', { name: /System theme/i }));
     expect(document.documentElement.getAttribute('data-theme')).toBeNull();
   });
+
+  it('toggles Pre-Testing (R0) vs Post-Testing (R0+) and renders Bahrain Testing Impact card', () => {
+    window.location.hash = '#/championship';
+    render(<App />);
+
+    // Default prior is Pre-Testing
+    const priorGroup = screen.getByRole('radiogroup', { name: /Testing prior mode/i });
+    expect(within(priorGroup).getByRole('radio', { name: 'Pre-Testing' })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    expect(screen.queryByText(/^Bahrain Testing Prior$/i)).not.toBeInTheDocument();
+
+    // Bahrain Pre-Season Testing Impact card & 2026 testing table rendered
+    const impactSection = screen.getByLabelText(/Bahrain Pre-Season Testing Impact/i);
+    expect(
+      within(impactSection).getByText(/Bahrain Pre-Season Testing Impact \(R0 vs\. R0\+\)/i)
+    ).toBeInTheDocument();
+    expect(within(impactSection).getByText(/ρ = \+0\.909/i)).toBeInTheDocument();
+    expect(within(impactSection).getByText(/2026 Bahrain Testing Ranking vs\. Actual WCC/i)).toBeInTheDocument();
+    expect(within(impactSection).getAllByText(/319/).length).toBeGreaterThanOrEqual(1);
+    expect(within(impactSection).getByText('-15.4 km/h')).toBeInTheDocument();
+
+    // Switch to WCC and load Ross List B under Pre-Testing R0
+    fireEvent.click(screen.getByRole('radio', { name: /Constructors \(WCC\)/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Load Ross \(List B · mercedes P1\)/i }));
+    expect(screen.getByText(/Head-to-Head vs\. Dynamic Reverse-PL R0$/i)).toBeInTheDocument();
+    const preModelPosSum = screen.getByTestId('compare-model-pos-sum-err').textContent;
+    expect(preModelPosSum).toBe('30');
+
+    // Toggle to Post-Testing R0+ -> subtitle/badge appears, Cadillac -> P10, Aston Martin -> P11
+    fireEvent.click(within(priorGroup).getByRole('radio', { name: 'Post-Testing' }));
+    expect(screen.getAllByText(/Bahrain Testing Prior/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Head-to-Head vs\. Dynamic Reverse-PL R0\+$/i)).toBeInTheDocument();
+
+    const standingsTable = screen.getAllByRole('table')[0];
+    const bodyRows = within(standingsTable).getAllByRole('row').slice(1);
+    const cadillacRow = bodyRows.find((r) => within(r).queryByText('Cadillac'));
+    const astonRow = bodyRows.find((r) => within(r).queryByText('Aston Martin'));
+    expect(cadillacRow).toBeDefined();
+    expect(astonRow).toBeDefined();
+    expect(within(cadillacRow!).getByText('P10')).toBeInTheDocument();
+    expect(within(astonRow!).getByText('P11')).toBeInTheDocument();
+
+    // Compare Your Predictions model label & score updated to Post-Testing R0+ (WCC 2026: 30 -> 18)
+    expect(screen.getByTestId('compare-model-pos-sum-err')).toHaveTextContent('18');
+    expect(screen.getByText(/Scorecard · You vs\. Dynamic Reverse-PL R0\+/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Copy Model R0\+ Order/i })).toBeInTheDocument();
+  });
 });
