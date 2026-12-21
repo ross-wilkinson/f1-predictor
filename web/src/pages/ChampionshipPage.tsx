@@ -1275,20 +1275,22 @@ export function ChampionshipPage() {
         </div>
       </section>
 
-      {/* Projected Final Standings Table with 68% HDI (±1σ) Uncertainty Bars */}
+      {/* Projected Final Standings Table — ordered ascending by Mean Proj. Rank */}
       <section className="overflow-hidden rounded-2xl border border-hairline bg-surface">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
-          <div>
+        <div className="flex flex-col gap-2.5 border-b border-hairline px-5 py-3.5 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="min-w-0 sm:flex-1">
             <h2 className="text-[16px] font-bold tracking-tight text-ink-primary">
               Projected Final {mode === 'wdc' ? 'Drivers’ (WDC)' : 'Constructors’ (WCC)'}{' '}
               Standings
             </h2>
-            <p className="text-[12px] text-ink-secondary">
-              {selectedYear} · {activeCheckpoint.afterEvent} · Horizontal bars span 68% HDI
-              (≈ ±1σ) with P50 dot marker. Click any row to trace round-by-round progression.
+            <p className="mt-0.5 text-[12px] text-ink-secondary">
+              {selectedYear} · {activeCheckpoint.afterEvent} · Ordered ascending by{' '}
+              <span className="font-semibold text-ink-primary">Mean Proj. Rank</span> (ties:
+              mean pts, then actual rank). Projected pts &amp; 68% HDI (±1σ, P50 dot) shown as
+              secondary context. Click any row to trace progression.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-[11px] font-bold text-accent">
+          <span className="inline-flex w-fit shrink-0 items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-1 text-[11px] font-bold text-accent">
             <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
             Dynamic State-Space Reverse-PL
           </span>
@@ -1300,13 +1302,25 @@ export function ChampionshipPage() {
               <tr className="border-b border-hairline bg-surface-subtle/60 text-[10.5px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
                 <th className="px-3.5 py-2.5">Rank</th>
                 <th className="px-2.5 py-2.5">{mode === 'wdc' ? 'Driver' : 'Constructor'}</th>
-                <th className="px-2.5 py-2.5 text-right">YTD Pts</th>
                 <th
-                  className="min-w-[230px] px-3 py-2.5"
-                  title="68% Highest Density Interval (≈ ±1σ) around P50 median · Hover cells for IQR (P25–P75)"
+                  aria-sort="ascending"
+                  className="bg-accent/[0.045] px-3 py-2.5 text-right text-ink-primary"
+                  title="Primary sort key: ascending simulated mean final rank (expectedFinalRank). Lower is better; ties broken by mean points descending, then actual final rank ascending."
                 >
-                  Projected Final (68% HDI)
+                  <span className="inline-flex items-center justify-end gap-1">
+                    <span>Proj. Rank</span>
+                    <span className="text-[11px] leading-none text-accent" aria-hidden="true">
+                      ↑
+                    </span>
+                  </span>
                 </th>
+                <th
+                  className="min-w-[205px] px-3 py-2.5"
+                  title="Secondary context: simulated mean final points & 68% Highest Density Interval (≈ ±1σ) around P50 median · Hover cells for IQR (P25–P75). High-variance contenders can hold higher mean points with a worse mean rank."
+                >
+                  Projected Pts (68% HDI)
+                </th>
+                <th className="px-2.5 py-2.5 text-right">YTD Pts</th>
                 <th className="px-2.5 py-2.5 text-right">Title %</th>
                 <th className="px-2.5 py-2.5 text-right">Top-3 %</th>
                 <th className="px-3.5 py-2.5 text-right">Actual Final</th>
@@ -1339,7 +1353,17 @@ export function ChampionshipPage() {
                       isTraced ? 'bg-accent/8' : ''
                     }`}
                   >
-                    <td className="px-3.5 py-2.5 font-bold text-ink-primary">P{projRank}</td>
+                    <td className="px-3.5 py-2.5">
+                      <span
+                        className={`inline-flex min-w-[2.3rem] items-center justify-center rounded-md border px-1.5 py-0.5 text-[11px] font-bold ${
+                          projRank === 1 || isTraced
+                            ? 'border-accent/30 bg-accent/10 text-accent'
+                            : 'border-hairline/70 bg-surface-subtle text-ink-secondary'
+                        }`}
+                      >
+                        P{projRank}
+                      </span>
+                    </td>
                     <td className="px-2.5 py-2.5">
                       <div className="flex items-center gap-2">
                         <span
@@ -1362,27 +1386,35 @@ export function ChampionshipPage() {
                         )}
                       </div>
                     </td>
-                    <td className="px-2.5 py-2.5 text-right font-medium text-ink-secondary">
-                      {Math.round(row.ytdPoints)}
+                    <td
+                      className={`px-3 py-2.5 text-right ${
+                        isTraced ? '' : 'bg-accent/[0.03]'
+                      }`}
+                      title={`Mean simulated final rank: ${row.expectedFinalRank.toFixed(2)} (ordinal P${projRank}) · Primary sort key (ascending)`}
+                    >
+                      <span className="text-[13.5px] font-bold tracking-tight text-ink-primary">
+                        {row.expectedFinalRank.toFixed(2)}
+                      </span>
                     </td>
                     <td className="px-3 py-2.5">
                       <div
                         className="space-y-1"
-                        title={`P50: ${Math.round(row.pointsP50)} pts · Expected: ${row.expectedFinalPoints.toFixed(1)} · 68% HDI (±1σ): ${Math.round(row.pointsHdiLow)}–${Math.round(row.pointsHdiHigh)} · IQR (P25–P75): ${Math.round(row.pointsP25)}–${Math.round(row.pointsP75)}`}
+                        title={`Expected: ${row.expectedFinalPoints.toFixed(1)} pts · P50: ${Math.round(row.pointsP50)} pts · 68% HDI (±1σ): ${Math.round(row.pointsHdiLow)}–${Math.round(row.pointsHdiHigh)} · IQR (P25–P75): ${Math.round(row.pointsP25)}–${Math.round(row.pointsP75)}`}
                       >
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="font-bold text-ink-primary">
-                            {row.expectedFinalPoints.toFixed(1)}
+                          <span className="text-[12px] font-medium text-ink-secondary">
+                            {row.expectedFinalPoints.toFixed(1)}{' '}
+                            <span className="text-[10px] font-normal text-ink-tertiary">pts</span>
                           </span>
                           <span className="text-[10.5px] text-ink-tertiary">
                             {Math.round(row.pointsHdiLow)}–{Math.round(row.pointsHdiHigh)}
                           </span>
                         </div>
-                        <div className="relative flex h-2.5 w-full items-center overflow-hidden rounded-full bg-surface-subtle">
+                        <div className="relative flex h-2 w-full items-center overflow-hidden rounded-full bg-surface-subtle">
                           {ytdPct > 0 && (
                             <div
                               style={{ width: `${ytdPct.toFixed(1)}%` }}
-                              className="absolute inset-y-0 left-0 bg-ink-tertiary/25"
+                              className="absolute inset-y-0 left-0 bg-ink-tertiary/18"
                             />
                           )}
                           <div
@@ -1392,16 +1424,19 @@ export function ChampionshipPage() {
                             }}
                             className={`absolute inset-y-0.5 rounded-full ${
                               isTraced || projRank === 1
-                                ? 'bg-accent/45'
-                                : 'bg-ink-secondary/35'
+                                ? 'bg-accent/32'
+                                : 'bg-ink-secondary/24'
                             }`}
                           />
                           <div
                             style={{ left: `${p50Pct.toFixed(1)}%` }}
-                            className="absolute h-2.5 w-2.5 -translate-x-1/2 rounded-full border-[1.5px] border-surface bg-ink-primary shadow-xs"
+                            className="absolute h-2 w-2 -translate-x-1/2 rounded-full border border-surface bg-ink-secondary"
                           />
                         </div>
                       </div>
+                    </td>
+                    <td className="px-2.5 py-2.5 text-right font-medium text-ink-secondary">
+                      {Math.round(row.ytdPoints)}
                     </td>
                     <td className="px-2.5 py-2.5 text-right">
                       <div className="inline-flex flex-col items-end gap-1">

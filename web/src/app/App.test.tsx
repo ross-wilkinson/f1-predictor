@@ -101,7 +101,17 @@ describe('Within-Track F1 Predictor Web App', () => {
 
     expect(screen.getByText(/Championship Standings & Title Tracker/i)).toBeInTheDocument();
     expect(screen.getByText(/Sprint rounds: 6 · No FL bonus/i)).toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: /Projected Final \(68% HDI\)/i })).toBeInTheDocument();
+    const projRankHeader = screen.getByRole('columnheader', { name: /Proj\. Rank/i });
+    expect(projRankHeader).toHaveAttribute('aria-sort', 'ascending');
+    expect(screen.getByRole('columnheader', { name: /Projected Pts \(68% HDI\)/i })).toBeInTheDocument();
+
+    // Verify 2026 R0 WDC stays ordered by expectedFinalRank (SAI 11.45 above PER 11.65 despite lower mean pts)
+    const standingsTable = screen.getAllByRole('table')[0];
+    const standingsRows = within(standingsTable).getAllByRole('row').slice(1);
+    const saiIdx = standingsRows.findIndex((r) => within(r).queryByText('SAI') && within(r).queryByText('11.45'));
+    const perIdx = standingsRows.findIndex((r) => within(r).queryByText('PER') && within(r).queryByText('11.65'));
+    expect(saiIdx).toBeGreaterThanOrEqual(0);
+    expect(perIdx).toBe(saiIdx + 1);
 
     const seasonGroup = screen.getByRole('radiogroup', { name: /Championship season/i });
     // Defaults to latest season (2026) and R0 Pre-Season prediction
