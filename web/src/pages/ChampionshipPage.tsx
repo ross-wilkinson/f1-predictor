@@ -415,11 +415,9 @@ interface TrajectoryPoint {
   afterEvent: string;
   ytdPoints: number | null;
   pointsP50: number | null;
-  pointsHdiLow: number | null;
-  pointsHdiHigh: number | null;
   pointsP25: number | null;
   pointsP75: number | null;
-  hdiRange: [number, number] | [null, null];
+  iqrRange: [number, number] | [null, null];
   pChampionPct: number | null;
   pTop3Pct: number | null;
   expectedFinalRank: number | null;
@@ -452,14 +450,8 @@ function TrajectoryTooltip({
             <span className="font-bold text-accent">{Math.round(pt.pointsP50)} pts</span>
           </div>
           <div className="flex items-center justify-between gap-4">
-            <span className="text-ink-secondary">68% HDI (±1σ)</span>
+            <span className="text-ink-secondary">50% IQR (P25–P75)</span>
             <span className="font-semibold text-ink-primary">
-              {Math.round(pt.pointsHdiLow ?? 0)}–{Math.round(pt.pointsHdiHigh ?? 0)} pts
-            </span>
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-ink-secondary">IQR (P25–P75)</span>
-            <span className="text-ink-secondary">
               {Math.round(pt.pointsP25 ?? 0)}–{Math.round(pt.pointsP75 ?? 0)} pts
             </span>
           </div>
@@ -775,7 +767,7 @@ export function ChampionshipPage() {
 
   const pointsScaleMax = useMemo(() => {
     const maxVal = standingsRows.reduce(
-      (acc, r) => Math.max(acc, r.pointsHdiHigh, r.actualFinalPoints, r.expectedFinalPoints),
+      (acc, r) => Math.max(acc, r.pointsP75, r.actualFinalPoints, r.expectedFinalPoints),
       100
     );
     return Math.ceil(maxVal / 50) * 50;
@@ -1009,28 +1001,24 @@ export function ChampionshipPage() {
           afterEvent: cp.afterEvent,
           ytdPoints: null,
           pointsP50: null,
-          pointsHdiLow: null,
-          pointsHdiHigh: null,
           pointsP25: null,
           pointsP75: null,
-          hdiRange: [null, null],
+          iqrRange: [null, null],
           pChampionPct: null,
           pTop3Pct: null,
           expectedFinalRank: null,
           actualFinalPoints: activeEntityRow?.actualFinalPoints ?? null,
         };
       }
-      maxY = Math.max(maxY, match.pointsHdiHigh, match.actualFinalPoints, match.pointsP50);
+      maxY = Math.max(maxY, match.pointsP75, match.actualFinalPoints, match.pointsP50);
       return {
         round: cp.round,
         afterEvent: cp.afterEvent,
         ytdPoints: match.ytdPoints,
         pointsP50: match.pointsP50,
-        pointsHdiLow: match.pointsHdiLow,
-        pointsHdiHigh: match.pointsHdiHigh,
         pointsP25: match.pointsP25,
         pointsP75: match.pointsP75,
-        hdiRange: [match.pointsHdiLow, match.pointsHdiHigh],
+        iqrRange: [match.pointsP25, match.pointsP75],
         pChampionPct: Number((match.pChampion * 100).toFixed(1)),
         pTop3Pct: Number((match.pTop3 * 100).toFixed(1)),
         expectedFinalRank: match.expectedFinalRank,
@@ -1454,9 +1442,9 @@ export function ChampionshipPage() {
             )}
           </div>
           <p className="mt-1 text-[12px] text-ink-tertiary tabular-nums">
-            Proj {topContender?.expectedFinalPoints.toFixed(1) ?? '—'} pts · 68% HDI{' '}
+            Proj {topContender?.expectedFinalPoints.toFixed(1) ?? '—'} pts · IQR{' '}
             {topContender
-              ? `${Math.round(topContender.pointsHdiLow)}–${Math.round(topContender.pointsHdiHigh)}`
+              ? `${Math.round(topContender.pointsP25)}–${Math.round(topContender.pointsP75)}`
               : '—'}
           </p>
         </div>
@@ -1542,9 +1530,9 @@ export function ChampionshipPage() {
                 <th className="px-3 py-2.5">{mode === 'wdc' ? 'Driver' : 'Constructor'}</th>
                 <th
                   className="min-w-[200px] px-3 py-2.5 font-medium"
-                  title="Secondary context: simulated mean final points & 68% Highest Density Interval (≈ ±1σ) around P50 median · Hover cells for IQR (P25–P75). High-variance contenders can hold higher mean points with a worse mean rank."
+                  title="Secondary context: simulated mean final points & 50% interquartile range IQR (P25–P75) around P50 median. High-variance contenders can hold higher mean points with a worse mean rank."
                 >
-                  Proj. Pts · 68% HDI
+                  Proj. Pts · 50% IQR
                 </th>
                 <th className="px-3 py-2.5 text-right">YTD</th>
                 <th className="px-3 py-2.5 text-right">Title %</th>
@@ -1556,16 +1544,16 @@ export function ChampionshipPage() {
               {standingsRows.map((row, idx) => {
                 const projRank = idx + 1;
                 const ytdPct = Math.min(100, Math.max(0, (row.ytdPoints / pointsScaleMax) * 100));
-                const hdiLowPct = Math.min(
+                const p25Pct = Math.min(
                   100,
-                  Math.max(0, (row.pointsHdiLow / pointsScaleMax) * 100)
+                  Math.max(0, (row.pointsP25 / pointsScaleMax) * 100)
                 );
                 const p50Pct = Math.min(100, Math.max(0, (row.pointsP50 / pointsScaleMax) * 100));
-                const hdiHighPct = Math.min(
+                const p75Pct = Math.min(
                   100,
-                  Math.max(0, (row.pointsHdiHigh / pointsScaleMax) * 100)
+                  Math.max(0, (row.pointsP75 / pointsScaleMax) * 100)
                 );
-                const bandWidth = Math.max(1.5, hdiHighPct - hdiLowPct);
+                const bandWidth = Math.max(1.5, p75Pct - p25Pct);
                 const rankDelta = projRank - row.actualFinalRank;
                 const isTitleContender = row.pChampion >= 0.01;
                 const entityKey = getEntityKey(row, mode);
@@ -1627,7 +1615,7 @@ export function ChampionshipPage() {
                     <td className="px-3 py-2.5">
                       <div
                         className="space-y-1 transition-opacity"
-                        title={`Expected: ${row.expectedFinalPoints.toFixed(1)} pts · P50: ${Math.round(row.pointsP50)} pts · 68% HDI (±1σ): ${Math.round(row.pointsHdiLow)}–${Math.round(row.pointsHdiHigh)} · IQR (P25–P75): ${Math.round(row.pointsP25)}–${Math.round(row.pointsP75)}`}
+                        title={`Expected: ${row.expectedFinalPoints.toFixed(1)} pts · P50: ${Math.round(row.pointsP50)} pts · 50% IQR (P25–P75): ${Math.round(row.pointsP25)}–${Math.round(row.pointsP75)} pts`}
                       >
                         <div className="flex items-baseline justify-between gap-2 tabular-nums">
                           <span className="text-[12px] font-normal text-ink-secondary">
@@ -1635,7 +1623,7 @@ export function ChampionshipPage() {
                             <span className="text-[10px] text-ink-tertiary">pts</span>
                           </span>
                           <span className="text-[10.5px] text-ink-tertiary">
-                            {Math.round(row.pointsHdiLow)}–{Math.round(row.pointsHdiHigh)}
+                            {Math.round(row.pointsP25)}–{Math.round(row.pointsP75)}
                           </span>
                         </div>
                         <div className="relative flex h-1.5 w-full items-center rounded-full bg-surface-subtle opacity-70">
@@ -1647,7 +1635,7 @@ export function ChampionshipPage() {
                           )}
                           <div
                             style={{
-                              left: `${hdiLowPct.toFixed(1)}%`,
+                              left: `${p25Pct.toFixed(1)}%`,
                               width: `${bandWidth.toFixed(1)}%`,
                             }}
                             className={`absolute inset-y-0 rounded-full ${
@@ -2061,7 +2049,7 @@ export function ChampionshipPage() {
               </div>
               <p className="text-[12px] text-ink-secondary">
                 {trajMode === 'points'
-                  ? `Shaded 68% HDI (≈ ±1σ) uncertainty fan narrowing around Projected P50 as realized YTD points accumulate toward Actual Final (${Math.round(activeEntityRow.actualFinalPoints)} pts).`
+                  ? `Shaded 50% IQR (P25–P75) uncertainty fan narrowing around Projected P50 as realized YTD points accumulate toward Actual Final (${Math.round(activeEntityRow.actualFinalPoints)} pts).`
                   : `Sequential championship win (%) and top-3 (%) odds across all ${season.totalRounds} rounds (${selectedYear}).`}
               </p>
             </div>
@@ -2091,7 +2079,7 @@ export function ChampionshipPage() {
               >
                 {(
                   [
-                    ['points', 'Points & 68% HDI'],
+                    ['points', 'Points & 50% IQR'],
                     ['odds', 'Title & Top-3 %'],
                   ] as const
                 ).map(([mKey, label]) => (
@@ -2139,8 +2127,8 @@ export function ChampionshipPage() {
                   <Tooltip content={<TrajectoryTooltip trajMode="points" />} />
                   <Area
                     type="monotone"
-                    dataKey="hdiRange"
-                    name="68% HDI (≈ ±1σ)"
+                    dataKey="iqrRange"
+                    name="50% IQR (P25–P75)"
                     stroke="none"
                     fill="#0071E3"
                     fillOpacity={0.2}
@@ -2257,7 +2245,7 @@ export function ChampionshipPage() {
               <>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2.5 w-4 rounded-xs bg-[#0071E3]/25 border border-[#0071E3]/50" />
-                  68% HDI (≈ ±1σ)
+                  50% IQR (P25–P75)
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-0.5 w-4 bg-[#0071E3]" />

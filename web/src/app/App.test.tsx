@@ -139,9 +139,10 @@ describe('F1 Predictor Web App', () => {
     const projPosHeader = screen.getByRole('columnheader', { name: /Proj\. Pos/i });
     expect(projPosHeader).toHaveAttribute('aria-sort', 'ascending');
     expect(screen.queryByRole('columnheader', { name: /Proj\. Rank/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('columnheader', { name: /Proj\. Pts · 68% HDI/i })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: /Proj\. Pts · 50% IQR/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /^YTD$/i })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /^Actual$/i })).toBeInTheDocument();
+    expect(screen.getByText(/Proj .+ pts · IQR \d+–\d+/i)).toBeInTheDocument();
 
     // Verify streamlined 7-column layout and 2026 R0 WDC ordering by expectedFinalRank
     // (RUS P4 / avg 9.64 directly above PIA P5 / avg 9.85 despite lower mean pts)
@@ -203,6 +204,12 @@ describe('F1 Predictor Web App', () => {
     expect(
       screen.getByText(/Round-by-Round Forecast Progression \(R0 → Final\)/i)
     ).toBeInTheDocument();
+    expect(screen.getByText(/Shaded 50% IQR \(P25–P75\) uncertainty fan/i)).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Points & 50% IQR/i })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    );
+    expect(screen.getAllByText(/50% IQR \(P25–P75\)/i).length).toBeGreaterThanOrEqual(2);
     const traceSelect = screen.getByLabelText(/Trace driver or constructor/i) as HTMLSelectElement;
     const secondOption = traceSelect.options[1]?.value;
     if (secondOption) {
@@ -541,21 +548,24 @@ describe('F1 Predictor Web App', () => {
     expect(screen.getByText(/Scorecard · You vs\. Dynamic Reverse-PL R0\+/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Copy Model R0\+ Order/i })).toBeInTheDocument();
 
-    // Switch back to WDC under Post-Testing R0+ -> verify VER P1, LEC P2, RUS P3, HAM P6, ANT P7, ALO P19
+    // Switch back to WDC under Post-Testing R0+ -> verify VER P1, LEC P2, RUS P3, HAM P6, ANT P7 (75–223), PIA P5 (72–209), ALO P19
     fireEvent.click(screen.getByRole('radio', { name: /Drivers \(WDC\)/i }));
     const wdcTable = screen.getAllByRole('table')[0];
     const wdcRows = within(wdcTable).getAllByRole('row').slice(1);
     const verRow = wdcRows.find((r) => within(r).queryByText('VER'));
     const lecRow = wdcRows.find((r) => within(r).queryByText('LEC'));
     const rusRow = wdcRows.find((r) => within(r).queryByText('RUS'));
+    const piaRow = wdcRows.find((r) => within(r).queryByText('PIA'));
     const hamRow = wdcRows.find((r) => within(r).queryByText('HAM'));
     const antRow = wdcRows.find((r) => within(r).queryByText('ANT'));
     const aloRow = wdcRows.find((r) => within(r).queryByText('ALO'));
     expect(verRow && within(verRow).getByTitle(/Projected P1/i)).toBeTruthy();
     expect(lecRow && within(lecRow).getByTitle(/Projected P2/i)).toBeTruthy();
     expect(rusRow && within(rusRow).getByTitle(/Projected P3/i)).toBeTruthy();
+    expect(piaRow && within(piaRow).getByText('72–209')).toBeTruthy();
     expect(hamRow && within(hamRow).getByTitle(/Projected P6/i)).toBeTruthy();
     expect(antRow && within(antRow).getByTitle(/Projected P7/i)).toBeTruthy();
+    expect(antRow && within(antRow).getByText('75–223')).toBeTruthy();
     expect(aloRow && within(aloRow).getByTitle(/Projected P19/i)).toBeTruthy();
   });
 });
