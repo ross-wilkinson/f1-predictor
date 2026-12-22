@@ -285,6 +285,7 @@ def _compute_r0_prior_and_post(
     n_c_fit = len(model_seed.c_vocab_)
     k_s = len(model_seed.suff_indices_)
     A = np.zeros((K, k_s), dtype=np.float64)
+    mu_offset = np.zeros(K, dtype=np.float64)
     q_diag = np.zeros(K, dtype=np.float64)
 
     first_r = int(remaining_schedule[0][0]) if remaining_schedule else 1
@@ -300,7 +301,9 @@ def _compute_r0_prior_and_post(
             A[c_i, model_seed.c_to_idx_[lin]] = rho
             q_diag[c_i] = sig * sig
         else:
-            q_diag[c_i] = model_seed.sigma_c0 * model_seed.sigma_c0
+            mu_u, sig_u = model_seed._unseen_constructor_prior(target_year)
+            mu_offset[c_i] = mu_u
+            q_diag[c_i] = sig_u * sig_u
 
     for d_i, drv in enumerate(sim_drivers):
         row = C_all + d_i
@@ -311,7 +314,7 @@ def _compute_r0_prior_and_post(
         else:
             q_diag[row] = model_seed.effective_sigma_d_ * model_seed.effective_sigma_d_
 
-    mu_pre = A @ model_seed.suff_mean_
+    mu_pre = A @ model_seed.suff_mean_ + mu_offset
     Sigma_pre = A @ model_seed.suff_cov_ @ A.T
     Sigma_pre[np.diag_indices(K)] += q_diag
 

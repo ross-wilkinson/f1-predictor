@@ -394,11 +394,16 @@ def _fit_laplace_with_r1_testing_prior_spec(
                 b_vec[i1] += prec * float(y_diff)
                 b_vec[i2] -= prec * float(y_diff)
 
+    m_prior = mod._build_prior_mean(prob)
+    if np.any(m_prior != 0.0):
+        # Absorb non-zero prior mean into linear term before adding Q_obs so y_test stays unshifted
+        b_vec = b_vec + (Q_prior @ m_prior)
+
     if rows_e:
         Q_obs = coo_matrix((vals_e, (rows_e, cols_e)), shape=(P, P), dtype=np.float64).tocsc()
         Q_prior = (Q_prior + Q_obs).tocsc()
 
-    base_obj = mod._make_obj_and_grad(prob, Q_prior)
+    base_obj = mod._make_obj_and_grad(prob, Q_prior, use_prior_mean=False)
 
     def obj_and_grad(psi: np.ndarray) -> tuple[float, np.ndarray]:
         nll, g = base_obj(psi)
@@ -441,6 +446,7 @@ def _fit_laplace_with_r1_testing_prior_spec(
     mod.n_params_ = P
     mod.use_stage1_ = False
     mod.n_train_races_ = prob["T"]
+    mod.min_year_ = int(prob["min_year"])
     mod.reference_year_, mod.reference_round_ = mod.race_keys_[-1]
     mod.effective_sigma_rw_ = float(sigma_rw)
     mod.effective_sigma_off_ = float(mod.sigma_off)

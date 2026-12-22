@@ -12,8 +12,12 @@ Implements:
 
 2. ``DynamicReversePLModel`` (State-Space AR(1)/RW Reverse Plackett-Luce, plus ``forward_pl`` ablation):
    - Constructor latent state trajectory ``alpha_{c, t}`` per ``constructor_lineage_id``:
-       * Debut round (including unseen entrants such as ``cadillac_2026``):
-         ``alpha_{c, debut} ~ Normal(0, sigma_c0^2)``
+       * Initial-season grid anchor (unseen lineage entering at ``year == min_year``):
+         ``alpha_{c, debut} ~ Normal(0, sigma_c0^2)`` (``sigma_c0 = 1.50``)
+       * Clean-sheet expansion entrant (new unseen lineage entering at ``year > min_year``,
+         such as ``cadillac_2026``):
+         ``alpha_{c, debut} ~ Normal(mu_new_entrant, sigma_new_entrant^2)``
+         (``mu_new_entrant = -1.0``, ``sigma_new_entrant = 0.75``)
        * Within-season step:
          ``alpha_{c, t} = rho_in * alpha_{c, t-1} + sigma_rw * eta_{c, t}``
        * Standard off-season step:
@@ -700,7 +704,7 @@ class _StateEdge:
 
     u: int  # parent node index (-1 for debut node)
     v: int  # child node index
-    kind: Literal["debut", "in_season", "off_season", "reg_break"]
+    kind: Literal["debut", "expansion_debut", "in_season", "off_season", "reg_break"]
     gap: int = 1
     n_prior_starts: int = 0
     n_prior_seasons: int = 0
@@ -718,6 +722,8 @@ class DynamicReversePLModel:
         rho_off: float = 0.72,
         rho_reg: float = 0.30,
         sigma_c0: float = 1.50,
+        mu_new_entrant: float = -1.0,
+        sigma_new_entrant: float = 0.75,
         sigma_rw: float = 0.14,
         sigma_off: float = 0.60,
         sigma_reg: float = 1.15,
@@ -760,6 +766,8 @@ class DynamicReversePLModel:
         self.rho_off = float(rho_off)
         self.rho_reg = float(rho_reg)
         self.sigma_c0 = float(sigma_c0)
+        self.mu_new_entrant = float(mu_new_entrant)
+        self.sigma_new_entrant = float(sigma_new_entrant)
         self.sigma_rw = float(sigma_rw)
         self.sigma_off = float(sigma_off)
         self.sigma_reg = float(sigma_reg)
@@ -853,6 +861,7 @@ class DynamicReversePLModel:
         self.diagnostics_: dict[str, Any] = {}
         self.reference_year_: int = 2022
         self.reference_round_: int = 0
+        self.min_year_: int | None = None
 
         # Cached problem tensors for gradient checks / tests
         self._last_problem_: dict[str, Any] | None = None
@@ -861,9 +870,22 @@ class DynamicReversePLModel:
         lo, hi = (y_prev, y_curr) if y_prev <= y_curr else (y_curr, y_prev)
         return any(lo < b <= hi for b in self.regulation_break_years)
 
+    def _unseen_constructor_prior(self, target_year: int) -> tuple[float, float]:
+        """Return ``(mu, sigma)`` for an unseen constructor lineage entering ``target_year``.
+
+        Distinguishes initial-season grid anchors (``year == min_year`` -> ``N(0, sigma_c0^2)``)
+        from clean-sheet expansion entrants arriving after ``min_year``
+        (``year > min_year`` -> ``N(mu_new_entrant, sigma_new_entrant^2)``).
+        """
+        if self.min_year_ is not None and int(target_year) > int(self.min_year_):
+            return self.mu_new_entrant, self.sigma_new_entrant
+        return 0.0, self.sigma_c0
+
     def _edge_params(self, edge: _StateEdge, sigma_rw: float) -> tuple[float, float]:
         if edge.kind == "debut":
             return 0.0, self.sigma_c0
+        if edge.kind == "expansion_debut":
+            return 0.0, self.sigma_new_entrant
         if edge.kind == "reg_break":
             return self.rho_reg, self.sigma_reg
         if edge.kind == "off_season":
@@ -956,7 +978,8 @@ class DynamicReversePLModel:
     ) -> tuple[float, float, bool]:
         """Return ``(rho, sigma, is_known_constructor)`` for predicting ``(target_year, target_round)``."""
         if lineage not in self.c_last_year_:
-            return 0.0, self.sigma_c0, False
+            _mu, sig = self._unseen_constructor_prior(target_year)
+            return 0.0, sig, False
         y_prev = self.c_last_year_[lineage]
         r_prev = self.c_last_round_[lineage]
         ty = int(target_year)
@@ -1094,6 +1117,8 @@ class DynamicReversePLModel:
         race_obs_slices: list[tuple[int, int]] = []
         race_t_idx_list: list[int] = []
 
+        min_year = int(race_keys[0][0])
+
         cursor = 0
         for t_idx, ((yr, rn), idx_arr) in enumerate(zip(race_keys, race_groups)):
             race_lins = work["_lineage"].iloc[idx_arr].tolist()
@@ -1105,12 +1130,15 @@ class DynamicReversePLModel:
                 node_id = len(node_meta)
                 node_meta.append((lin, yr, rn, t_idx))
                 if lin not in c_last_node:
-                    edges.append(_StateEdge(u=-1, v=node_id, kind="debut", gap=1))
+                    deb_kind: Literal["debut", "expansion_debut"] = (
+                        "expansion_debut" if yr > min_year else "debut"
+                    )
+                    edges.append(_StateEdge(u=-1, v=node_id, kind=deb_kind, gap=1))
                 else:
                     y_prev = c_last_year[lin]
                     t_prev = c_last_time_idx[lin]
                     if yr > y_prev:
-                        kind: Literal["debut", "in_season", "off_season", "reg_break"] = (
+                        kind: Literal["debut", "expansion_debut", "in_season", "off_season", "reg_break"] = (
                             "reg_break" if self._crosses_reg_break(y_prev, yr) else "off_season"
                         )
                         edges.append(_StateEdge(u=c_last_node[lin], v=node_id, kind=kind, gap=1))
@@ -1157,6 +1185,7 @@ class DynamicReversePLModel:
 
         return {
             "empty": False,
+            "min_year": min_year,
             "race_keys": race_keys,
             "c_vocab": c_vocab,
             "d_vocab": d_vocab,
@@ -1260,10 +1289,21 @@ class DynamicReversePLModel:
         Q = coo_matrix((vals, (rows, cols)), shape=(P, P), dtype=np.float64).tocsc()
         return Q, half_logdet
 
+    def _build_prior_mean(self, prob: dict[str, Any]) -> np.ndarray:
+        """Construct prior mean vector ``m_prior`` (nonzero only at clean-sheet expansion debuts)."""
+        m_prior = np.zeros(prob["P"], dtype=np.float64)
+        if self.mu_new_entrant != 0.0:
+            for edge in prob["edges"]:
+                if edge.kind == "expansion_debut":
+                    m_prior[edge.v] = self.mu_new_entrant
+        return m_prior
+
     def _make_obj_and_grad(
         self,
         prob: dict[str, Any],
         Q_prior: csc_matrix,
+        *,
+        use_prior_mean: bool = True,
     ):
         T = prob["T"]
         N_max = prob["N_max"]
@@ -1279,6 +1319,8 @@ class DynamicReversePLModel:
         off_d = n_alpha
         off_b = n_alpha + n_d
         lik = self.likelihood
+        m_prior = self._build_prior_mean(prob) if use_prior_mean else np.zeros(P, dtype=np.float64)
+        has_nonzero_mean = bool(np.any(m_prior != 0.0))
 
         def obj_and_grad(psi: np.ndarray) -> tuple[float, np.ndarray]:
             theta_flat = psi[alpha_flat] + psi[off_d + driver_flat]
@@ -1301,8 +1343,9 @@ class DynamicReversePLModel:
             if n_beta > 0:
                 grad_psi[off_b] = float(np.dot(s1_flat, g_flat))
 
-            Qp = Q_prior @ psi
-            nll += 0.5 * float(np.dot(psi, Qp))
+            diff = (psi - m_prior) if has_nonzero_mean else psi
+            Qp = Q_prior @ diff
+            nll += 0.5 * float(np.dot(diff, Qp))
             grad_psi += Qp
             return nll, grad_psi
 
@@ -1531,6 +1574,7 @@ class DynamicReversePLModel:
         n_d = prob["n_d"]
         use_s1 = prob["use_s1"]
         race_keys = prob["race_keys"]
+        min_year = int(prob["min_year"])
         years_per_race = [yr for yr, _ in race_keys]
         uniq_years = sorted(set(years_per_race))
 
@@ -1559,11 +1603,15 @@ class DynamicReversePLModel:
             # Determine transition type into the start of season `yr` for each active constructor
             prev_gidx = np.full(n_cs, -1, dtype=np.int64)
             is_debut = np.zeros(n_cs, dtype=bool)
+            is_exp_debut = np.zeros(n_cs, dtype=bool)
             is_reg = np.zeros(n_cs, dtype=bool)
             is_off = np.zeros(n_cs, dtype=bool)
             for i_c, lin in enumerate(c_in_yr):
                 if lin not in c_last_seen_year:
-                    is_debut[i_c] = True
+                    if yr > min_year:
+                        is_exp_debut[i_c] = True
+                    else:
+                        is_debut[i_c] = True
                 elif self._crosses_reg_break(c_last_seen_year[lin], yr):
                     is_reg[i_c] = True
                     prev_gidx[i_c] = c_last_seen_global_idx[lin]
@@ -1593,6 +1641,7 @@ class DynamicReversePLModel:
                     "k_s": k_s,
                     "prev_gidx": prev_gidx,
                     "is_debut": is_debut,
+                    "is_exp_debut": is_exp_debut,
                     "is_reg": is_reg,
                     "is_off": is_off,
                     "p_vec": p_vec,
@@ -1632,6 +1681,7 @@ class DynamicReversePLModel:
                 k_s = spec["k_s"]
                 z0 = pm.Normal(f"z0_{yr}", mu=0.0, sigma=1.0, shape=(n_cs,))
                 is_deb_t = pt.as_tensor_variable(spec["is_debut"].astype(np.float64))
+                is_exp_t = pt.as_tensor_variable(spec["is_exp_debut"].astype(np.float64))
                 is_reg_t = pt.as_tensor_variable(spec["is_reg"].astype(np.float64))
                 is_off_t = pt.as_tensor_variable(spec["is_off"].astype(np.float64))
 
@@ -1640,8 +1690,16 @@ class DynamicReversePLModel:
                 else:
                     safe_prev = np.maximum(spec["prev_gidx"], 0)
                     prev_vals = alpha_all_so_far[safe_prev]
-                    mean_init = (self.rho_off * is_off_t + self.rho_reg * is_reg_t) * prev_vals
-                    sig_init = self.sigma_c0 * is_deb_t + sigma_off * is_off_t + self.sigma_reg * is_reg_t
+                    mean_init = (
+                        (self.rho_off * is_off_t + self.rho_reg * is_reg_t) * prev_vals
+                        + self.mu_new_entrant * is_exp_t
+                    )
+                    sig_init = (
+                        self.sigma_c0 * is_deb_t
+                        + self.sigma_new_entrant * is_exp_t
+                        + sigma_off * is_off_t
+                        + self.sigma_reg * is_reg_t
+                    )
                     init_state = mean_init + sig_init * z0
 
                 p_t = pt.as_tensor_variable(spec["p_vec"])
@@ -1802,6 +1860,7 @@ class DynamicReversePLModel:
         self.n_params_ = prob["P"]
         self.use_stage1_ = prob["use_s1"]
         self.n_train_races_ = prob["T"]
+        self.min_year_ = int(prob["min_year"])
         self.reference_year_, self.reference_round_ = self.race_keys_[-1]
 
         suff_idx_list = [self.c_last_node_[c] for c in self.c_vocab_]
@@ -1854,6 +1913,7 @@ class DynamicReversePLModel:
         self.n_beta_ = 0
         self.n_params_ = 0
         self.n_train_races_ = 0
+        self.min_year_ = None
         self.use_stage1_ = self.stage1_col is not None
         self.effective_sigma_rw_ = self.sigma_rw
         self.effective_sigma_off_ = self.sigma_off
@@ -1993,7 +2053,9 @@ class DynamicReversePLModel:
                 alpha_next = rho * suff_draws[:, c_idx] + sig_draw * gen.standard_normal(M)
                 theta_hat[cols] += rho * float(self.suff_mean_[c_idx])
             else:
-                alpha_next = self.sigma_c0 * gen.standard_normal(M)
+                mu_u, sig_u = self._unseen_constructor_prior(target_year)
+                alpha_next = mu_u + sig_u * gen.standard_normal(M)
+                theta_hat[cols] += mu_u
             theta_draws[:, cols] += alpha_next[:, None]
 
         # Driver skill draws (shared across identical driver entries if any; exact AR(1) step across seasons)
@@ -2172,7 +2234,8 @@ class DynamicReversePLModel:
                 # Exact state-space transition for each constructor
                 for c_i in range(C_all):
                     if not c_known[c_i]:
-                        alpha_curr[:, c_i] = self.sigma_c0 * gen.standard_normal(M)
+                        mu_u, sig_u = self._unseen_constructor_prior(target_year)
+                        alpha_curr[:, c_i] = mu_u + sig_u * gen.standard_normal(M)
                         c_known[c_i] = True
                         c_prev_year[c_i] = target_year
                         c_prev_round[c_i] = int(r_num)

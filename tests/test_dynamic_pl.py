@@ -253,7 +253,13 @@ def test_unseen_entrant_and_offseason_uncertainty() -> None:
     se_reg_cad = float(fc_reg.driver_probs.loc[fc_reg.driver_probs["Driver"] == "BOT", "theta_se"].iloc[0])
 
     assert se_reg_rb > se_in_rb + 0.5, f"Reg-break SE {se_reg_rb} should exceed in-season {se_in_rb}"
-    assert se_reg_cad > se_reg_rb, f"New entrant Cadillac SE {se_reg_cad} should exceed known team {se_reg_rb}"
+    # Under Option 1 N(-1.0, 0.75^2), clean-sheet expansion entrant Cadillac has wider SE than an
+    # in-season known step, tighter SE than a returning team's full regulation-break reset (1.15),
+    # and a negative prior mean (-1.0) vs 0.0 for initial-season anchors.
+    assert se_reg_cad > se_in_rb, f"New entrant Cadillac SE {se_reg_cad} should exceed in-season {se_in_rb}"
+    assert se_reg_cad < se_reg_rb, f"Expansion prior SD (0.75) should be tighter than reg-break SD (1.15): {se_reg_cad} vs {se_reg_rb}"
+    th_cad = float(fc_reg.driver_probs.loc[fc_reg.driver_probs["Driver"] == "BOT", "theta_hat"].iloc[0])
+    assert th_cad < -0.5, f"Expected expansion entrant BOT theta_hat anchored near -1.0, got {th_cad}"
 
     # Verify proper scoring probability conservation
     assert abs(float(fc_reg.driver_probs["p_win"].sum()) - 1.0) < 1e-6
@@ -752,3 +758,98 @@ def test_experience_decay_prior_career_starts_uncensors_veterans() -> None:
     assert model._driver_step_params("HUL", 2024) == pytest.approx((0.96, 0.10, True))
     assert model._driver_step_params("ZHO", 2024) == pytest.approx((0.70, 0.35, True))
     assert model._driver_step_params("ANT", 2024) == pytest.approx((0.0, 0.55, False))
+
+
+def test_expansion_entrant_prior_vs_grid_anchor_and_lineage_takeover() -> None:
+    """Verify Option 1 N(-1.0, 0.75^2) expansion prior vs N(0, 1.50^2) anchor & Audi lineage continuity."""
+    from f1_predictor.models.attrition import resolve_lineage_safe
+
+    # Build 2022-2025 history containing sauber_hinwil (rebranding Alfa Romeo -> Kick Sauber -> Audi)
+    df = _make_synthetic_f1_season(years=(2022, 2023, 2024, 2025), rounds_per_year=4, seed=202)
+    df.loc[df["Team"] == "haas", "constructor_lineage_id"] = "sauber_hinwil"
+    df.loc[df["year"].isin([2022, 2023]) & (df["constructor_lineage_id"] == "sauber_hinwil"), "Team"] = "Alfa Romeo"
+    df.loc[df["year"].isin([2024, 2025]) & (df["constructor_lineage_id"] == "sauber_hinwil"), "Team"] = "Kick Sauber"
+
+    # Also add cadillac_2026 in 2026 to verify _build_problem edge kinds and prior mean vector
+    df_with_26 = df.copy()
+    r1_26 = df[df["year"] == 2025].copy()
+    r1_26 = r1_26[r1_26["round_num"] == 1].copy()
+    r1_26["year"] = 2026
+    r1_26.loc[r1_26["constructor_lineage_id"] == "sauber_hinwil", "Team"] = "Audi"
+    cad_rows = r1_26.iloc[:2].copy()
+    cad_rows["Team"] = "Cadillac"
+    cad_rows["constructor_lineage_id"] = "cadillac_2026"
+    cad_rows["Driver"] = ["BOT", "PER"]
+    cad_rows["race_position"] = [13.0, 14.0]
+    df_with_26 = pd.concat([df_with_26, r1_26, cad_rows], ignore_index=True)
+
+    # Lineage resolution: Audi stays on sauber_hinwil; Cadillac maps to cadillac_2026
+    assert resolve_lineage_safe("Alfa Romeo", "BOT") == "sauber_hinwil"
+    assert resolve_lineage_safe("Kick Sauber", "HUL") == "sauber_hinwil"
+    assert resolve_lineage_safe("Audi", "HUL") == "sauber_hinwil"
+    assert resolve_lineage_safe("Cadillac", "BOT") == "cadillac_2026"
+
+    model = DynamicReversePLModel(backend="laplace", random_state=202).fit(df, target_col="race_position")
+    assert model.min_year_ == 2022
+
+    # 1. Initial-season grid anchor (year == min_year == 2022) uses N(0.0, 1.50^2)
+    assert model._unseen_constructor_prior(2022) == pytest.approx((0.0, 1.50))
+    assert model._step_params("unseen_anchor", 2022, 1, sigma_rw=0.14, sigma_off=0.60) == pytest.approx(
+        (0.0, 1.50, False)
+    )
+
+    # 2. Clean-sheet expansion entrant (cadillac_2026, unseen at year > min_year) uses N(-1.0, 0.75^2)
+    assert model._unseen_constructor_prior(2026) == pytest.approx((-1.0, 0.75))
+    assert model._step_params("cadillac_2026", 2026, 1, sigma_rw=0.14, sigma_off=0.60) == pytest.approx(
+        (0.0, 0.75, False)
+    )
+
+    # 3. Audi (sauber_hinwil) stays strictly on the returning-team reg-break path (0.30, 1.15)
+    assert model._step_params("sauber_hinwil", 2026, 1, sigma_rw=0.14, sigma_off=0.60) == pytest.approx(
+        (0.30, 1.15, True)
+    )
+
+    # Verify _build_problem assigns exact edge kinds and prior means across 2022 anchors, 2026 Audi, 2026 Cadillac
+    prob = model._build_problem(df_with_26, target_col="race_position")
+    m_prior = model._build_prior_mean(prob)
+    deb_22 = [e for e in prob["edges"] if e.kind == "debut"]
+    exp_26 = [e for e in prob["edges"] if e.kind == "expansion_debut"]
+    audi_26 = [
+        e
+        for e in prob["edges"]
+        if prob["node_meta"][e.v][0] == "sauber_hinwil" and prob["node_meta"][e.v][1] == 2026
+    ]
+    assert len(deb_22) == len({m[0] for m in prob["node_meta"] if m[1] == 2022})
+    assert all(prob["node_meta"][e.v][1] == 2022 for e in deb_22)
+    assert all(m_prior[e.v] == pytest.approx(0.0) for e in deb_22)
+    assert all(model._edge_params(e, 0.14) == pytest.approx((0.0, 1.50)) for e in deb_22)
+
+    assert len(exp_26) == 1
+    assert prob["node_meta"][exp_26[0].v][0] == "cadillac_2026"
+    assert m_prior[exp_26[0].v] == pytest.approx(-1.0)
+    assert model._edge_params(exp_26[0], 0.14) == pytest.approx((0.0, 0.75))
+
+    assert len(audi_26) == 1 and audi_26[0].kind == "reg_break"
+    assert m_prior[audi_26[0].v] == pytest.approx(0.0)
+    assert model._edge_params(audi_26[0], 0.14) == pytest.approx((0.30, 1.15))
+
+    # Verify simulate_next_race applies (-1.0, 0.75) to unseen cadillac_2026 and (0.30, 1.15) to Audi
+    entry = pd.DataFrame(
+        [
+            {"Driver": "BOT", "Team": "Cadillac", "constructor_lineage_id": "cadillac_2026"},
+            {"Driver": "HUL", "Team": "Audi", "constructor_lineage_id": "sauber_hinwil"},
+        ]
+    )
+    fc = model.simulate_next_race(entry, target_year=2026, target_round=1, n_sims=40000, rng=7)
+    bot_hat = float(fc.driver_probs.loc[fc.driver_probs["Driver"] == "BOT", "theta_hat"].iloc[0])
+    hul_hat = float(fc.driver_probs.loc[fc.driver_probs["Driver"] == "HUL", "theta_hat"].iloc[0])
+    expected_hul = 0.30 * model.alpha_last_hat_["sauber_hinwil"] + model.delta_hat_["HUL"]
+    assert bot_hat == pytest.approx(-1.0, abs=1e-12)
+    assert hul_hat == pytest.approx(expected_hul, abs=1e-12)
+
+    # Verify simulate_championship_dynamic initializes unseen cadillac_2026 near -1.0 (not 0.0)
+    fc_champ = model.simulate_championship_dynamic(
+        df_with_26[df_with_26["year"] == 2026].copy(), upto_round=0, n_sims=2000, rng=7
+    )
+    cad_row = fc_champ.wcc_table.loc[fc_champ.wcc_table["constructor_lineage_id"] == "cadillac_2026"].iloc[0]
+    assert float(cad_row["p_champion"]) < 0.05
