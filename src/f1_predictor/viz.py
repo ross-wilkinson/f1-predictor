@@ -64,7 +64,7 @@ def plot_circuit_fingerprints(dataset: pd.DataFrame, output_path: Path | str) ->
 def plot_within_track_weights_heatmap(
     model: WithinTrackModel,
     output_path: Path | str,
-    title: str = "Learned Within-Track Ridge Weights (Standardized)",
+    title: str = "Learned Circuit-Specific Ridge Weights (Standardized)",
 ) -> Path:
     """Plot a heatmap of learned per-circuit feature weights to verify track-specific sensitivity."""
     out = Path(output_path)
@@ -143,7 +143,7 @@ def plot_backtest_comparison(
                 fontsize=8.5,
             )
 
-    fig.suptitle("Leave-One-Year-Out Backtest: Baseline vs. Within-Track vs. Pooled Interaction", fontsize=12)
+    fig.suptitle("Leave-One-Year-Out Backtest: Baseline vs. Circuit-Specific vs. Pooled Interaction", fontsize=12)
     fig.tight_layout()
     fig.savefig(out, dpi=150)
     plt.close(fig)

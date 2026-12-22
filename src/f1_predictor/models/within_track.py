@@ -1,4 +1,4 @@
-"""Regularized Within-Track Models (Ridge / ElasticNet per circuit on normalized deltas)."""
+"""Regularized Circuit-Specific Models (Ridge / ElasticNet per circuit on normalized deltas)."""
 
 from __future__ import annotations
 
@@ -247,7 +247,7 @@ class WithinTrackModel:
         )
 
     def get_all_circuit_weights(self) -> pd.DataFrame:
-        """Return a DataFrame (features x circuits) comparing learned within-track weights."""
+        """Return a DataFrame (features x circuits) comparing learned circuit-specific weights."""
         cols = {}
         for ckey in sorted(self.circuit_models_.keys()):
             cols[ckey] = self.get_circuit_weights(ckey)

@@ -129,14 +129,14 @@ MODEL_METADATA: dict[str, dict[str, object]] = {
     "within_track_ridge": {
         "tier": 2,
         "tier_label": "Tier 2 · Track-Specific",
-        "label": "Within-Track Ridge (Per Circuit)",
+        "label": "Circuit-Specific Ridge (Per Circuit)",
         "hypothesis": "Fits a completely separate Ridge model per circuit; maximum track specificity, highest small-n variance risk.",
         "is_primary_baseline": False,
     },
     "within_track_elasticnet": {
         "tier": 2,
         "tier_label": "Tier 2 · Track-Specific",
-        "label": "Within-Track ElasticNet",
+        "label": "Circuit-Specific ElasticNet",
         "hypothesis": "Fits a separate sparse ElasticNet per circuit.",
         "is_primary_baseline": False,
     },
@@ -1226,7 +1226,7 @@ def evaluate_models_loyo(
     target_kind: TargetKind = "quali",
     min_circuit_samples: int = 25,
 ) -> BacktestSummary:
-    """Run Leave-One-Year-Out cross-validation comparing Baseline, Within-Track, and Pooled Interaction."""
+    """Run Leave-One-Year-Out cross-validation comparing Baseline, Circuit-Specific, and Pooled Interaction."""
     target_col = "quali_time_delta" if target_kind == "quali" else "race_position"
     pos_col = "quali_position" if target_kind == "quali" else "race_position"
 

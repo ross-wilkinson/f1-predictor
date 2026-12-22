@@ -1,4 +1,4 @@
-# AGENTS.md — `f1-track-predictor` Governance
+# AGENTS.md — `f1-predictor` Governance
 
 Read DOMAIN_PRIORS.md before modeling decisions. When data contradict a prior, record it there and flag it; do not silently override.
 

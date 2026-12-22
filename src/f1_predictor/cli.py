@@ -85,12 +85,12 @@ def _cmd_train(args: argparse.Namespace) -> None:
     plot_within_track_weights_heatmap(
         wt_q,
         plots_dir / "within_track_quali_weights.png",
-        title="Within-Track Qualifying Ridge Weights (Negative = Faster Q Delta)",
+        title="Circuit-Specific Qualifying Ridge Weights (Negative = Faster Q Delta)",
     )
     plot_within_track_weights_heatmap(
         wt_r,
         plots_dir / "within_track_race_weights.png",
-        title="Within-Track Race Ridge Weights (Negative = Better Finish Position)",
+        title="Circuit-Specific Race Ridge Weights (Negative = Better Finish Position)",
     )
     plot_backtest_comparison(
         q_bt.summary_table,
@@ -153,7 +153,7 @@ def _cmd_inspect_track(args: argparse.Namespace) -> None:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="f1-predict",
-        description="Within-Track Formula 1 Qualifying & Grand Prix Race Predictor",
+        description="Formula 1 Qualifying & Grand Prix Race Predictor",
     )
     p.add_argument("--cache-dir", default=str(PATHS.cache_dir), help="FastF1 cache directory")
     p.add_argument("--verbose", action="store_true", help="Enable INFO logging")

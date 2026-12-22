@@ -44,12 +44,12 @@ def run_all() -> None:
     print("\n=== RUNNING CLI TRAIN (LOYO CV + FINAL MODELS + PLOTS) ===")
     cli_main(["train", "--dataset", str(merged_path), "--min-circuit-samples", "25"])
 
-    # Inspect learned within-track weights across circuits
+    # Inspect learned circuit-specific weights across circuits
     wt_q = WithinTrackModel.load(PATHS.models_dir / "within_track_quali.pkl")
     pi_q = PooledInteractionModel.load(PATHS.models_dir / "pooled_interaction_quali.pkl")
     pi_r = PooledInteractionModel.load(PATHS.models_dir / "pooled_interaction_race.pkl")
 
-    print("\n=== WITHIN-TRACK QUALIFYING RIDGE WEIGHTS (STANDARDIZED) ===")
+    print("\n=== CIRCUIT-SPECIFIC QUALIFYING RIDGE WEIGHTS (STANDARDIZED) ===")
     w_all = wt_q.get_all_circuit_weights()
     print(w_all.to_string(float_format=lambda x: f"{x:+.3f}"))
 

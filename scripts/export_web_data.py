@@ -2813,7 +2813,7 @@ def export_all() -> Path:
     r_dyn_oof = _compute_dynamic_rpl_oof(df, "race", n_sims=1500, seed=42)
     rpq_dyn_oof = _compute_dynamic_rpl_oof(df, "race_post_quali", n_sims=1500, seed=42)
 
-    print("\n4/5 Fitting final Within-Track & Pooled Interaction models for weight inspection...")
+    print("\n4/5 Fitting final Circuit-Specific & Pooled Interaction models for weight inspection...")
     wt_q_en = WithinTrackModel(target_kind="quali", regularizer="elasticnet", min_circuit_samples=25).fit(df)
     wt_q_ri = WithinTrackModel(target_kind="quali", regularizer="ridge", min_circuit_samples=25).fit(df)
     wt_r_ri = WithinTrackModel(target_kind="race", regularizer="ridge", min_circuit_samples=25).fit(df)

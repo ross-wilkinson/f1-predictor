@@ -1,4 +1,4 @@
-# Within-Track Formula 1 Qualifying & Grand Prix Race Predictor
+# Formula 1 Qualifying & Grand Prix Race Predictor
 
 Predicts Formula 1 **Qualifying** and **Grand Prix Race** outcomes from earlier Free Practice telemetry in the same race weekend by modeling circuit-specific aerodynamic and mechanical car demands (slow, medium, and fast corner apex speeds, straight-line top speed, sector times, and long-run tire degradation).
 

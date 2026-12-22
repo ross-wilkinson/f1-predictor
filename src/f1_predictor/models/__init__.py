@@ -1,4 +1,4 @@
-"""Modeling strategy: Regularized within-track, pooled track-interaction, hierarchical attrition, and championship models."""
+"""Modeling strategy: Regularized circuit-specific, pooled track-interaction, hierarchical attrition, and championship models."""
 
 from __future__ import annotations
 

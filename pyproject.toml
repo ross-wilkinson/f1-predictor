@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "f1-track-predictor"
 version = "0.1.0"
-description = "Within-track Formula 1 Qualifying & Grand Prix Race predictor using Free Practice telemetry"
+description = "Formula 1 Qualifying & Grand Prix Race predictor using Free Practice telemetry"
 requires-python = ">=3.10"
 dependencies = [
     "fastf1>=3.3.0",

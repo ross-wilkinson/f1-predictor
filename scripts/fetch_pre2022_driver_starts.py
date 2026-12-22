@@ -85,7 +85,7 @@ def _fetch_json_cached(url: str, cache_path: Path, *, min_delay: float = 1.3) ->
     for attempt in range(6):
         time.sleep(min_delay)
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "f1-track-predictor/1.0"})
+            req = urllib.request.Request(url, headers={"User-Agent": "f1-predictor/1.0"})
             with urllib.request.urlopen(req, timeout=25) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             cache_path.write_text(json.dumps(data), encoding="utf-8")
