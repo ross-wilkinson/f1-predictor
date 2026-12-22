@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Footer } from '../components/layout/Footer';
 import { NavBar } from '../components/layout/NavBar';
+import { BeatTheModelPage } from '../pages/BeatTheModelPage';
 import { ChampionshipPage } from '../pages/ChampionshipPage';
 import { CircuitLabPage } from '../pages/CircuitLabPage';
 import { RacePredictorPage } from '../pages/RacePredictorPage';
@@ -32,6 +33,7 @@ function AppShell() {
           <Route path="/" element={<RacePredictorPage />} />
           <Route path="/championship" element={<ChampionshipPage />} />
           <Route path="/telemetry" element={<TelemetryPage />} />
+          <Route path="/beat-the-model" element={<BeatTheModelPage />} />
           <Route path="/circuits" element={<CircuitLabPage />} />
           <Route path="/validation" element={<ValidationPage />} />
           <Route path="/backtest" element={<Navigate to="/validation" replace />} />

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   Activity,
+  ArrowRight,
   ArrowUpRight,
   CheckCircle2,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import {
   Bar,
   BarChart,
@@ -492,19 +494,27 @@ export function ValidationPage() {
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
       {/* Header */}
       <section className="space-y-4">
-        <div className="space-y-1.5">
-          <p className="text-[11px] font-bold tracking-[0.14em] text-accent uppercase">
-            Strict Causal Forward-Chaining (train_year &lt; test_year) ·{' '}
-            {f1Data.meta.totalWeekends} GPs ({f1Data.meta.years[0]}–
-            {f1Data.meta.years[f1Data.meta.years.length - 1]})
-          </p>
-          <h1 className="text-[28px] leading-[1.12] font-bold tracking-[-0.025em] text-ink-primary sm:text-[36px]">
-            Model Validation &amp; Complexity Ladder
-          </h1>
-          <p className="editorial-measure text-[15px] leading-relaxed text-ink-secondary">
-            Strictly out-of-sample forward-chaining across 2023–2025 and the 2026 active-aero
-            22-car regulation reset — zero future leakage.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-bold tracking-[0.14em] text-accent uppercase">
+              Strict Causal Forward-Chaining (train_year &lt; test_year) ·{' '}
+              {f1Data.meta.totalWeekends} GPs ({f1Data.meta.years[0]}–
+              {f1Data.meta.years[f1Data.meta.years.length - 1]})
+            </p>
+            <h1 className="text-[28px] leading-[1.12] font-bold tracking-[-0.025em] text-ink-primary sm:text-[36px]">
+              Model Validation &amp; Complexity Ladder
+            </h1>
+            <p className="editorial-measure text-[15px] leading-relaxed text-ink-secondary">
+              Strictly out-of-sample forward-chaining across 2023–2025 and the 2026 active-aero
+              22-car regulation reset — zero future leakage.
+            </p>
+          </div>
+          <Link
+            to="/circuits"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-hairline bg-surface-subtle px-3.5 py-1.5 text-[12.5px] font-semibold whitespace-nowrap text-accent transition-colors hover:border-accent"
+          >
+            Circuit Lab <ArrowRight size={13} aria-hidden="true" />
+          </Link>
         </div>
 
         {/* Clean Top Control Strip: Target, Split, Race Scope */}

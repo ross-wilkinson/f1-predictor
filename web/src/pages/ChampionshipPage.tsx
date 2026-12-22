@@ -5,14 +5,11 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  ChevronUp,
-  ClipboardList,
   Gauge,
   Layers,
-  RotateCcw,
+  Swords,
   TrendingUp,
   Trophy,
-  Users,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import {
@@ -29,13 +26,7 @@ import {
   YAxis,
 } from 'recharts';
 import { f1Data } from '../data/loadData';
-import {
-  ROSS_2026_PRESETS,
-  buildRosterFromR0,
-  formatModelOrderText,
-  parsePredictionLines,
-  scoreHeadToHead,
-} from '../lib/comparePredictions';
+import { getShortConstructorLabel } from '../lib/comparePredictions';
 import {
   getTeamColor,
   type ChampionshipMetricRow,
@@ -113,7 +104,7 @@ const CURVE_METRIC_META: Record<
   },
   posErrorSum: {
     label: 'Pos Sum Err',
-    yLabel: "Friends' League Σ|Δrank| (0 = perfect)",
+    yLabel: 'Position Sum Error Σ|Δrank| (0 = perfect)',
     decimals: 1,
     yAxisDecimals: 0,
   },
@@ -199,7 +190,7 @@ function PostTestingImpactTable({
               <th className="px-3 py-2">Mode</th>
               <th
                 className="px-2 py-2 text-right"
-                title="Friends' League position sum error Σ|Δrank| (0 = perfect)"
+                title="Position sum error Σ|Δrank| (0 = perfect)"
               >
                 Pos Sum Err
               </th>
@@ -292,13 +283,6 @@ function PostTestingImpactTable({
 
 function getEntityKey(row: ChampionshipStandingsForecastRow, mode: ChampionshipMode): string {
   return mode === 'wdc' ? (row.driver ?? row.lineageId) : row.lineageId;
-}
-
-function getShortConstructorLabel(team: string): string {
-  return team
-    .replace(/\s+F1 Team$/i, '')
-    .replace(/\s+Racing$/i, '')
-    .replace(/^Kick\s+/i, '');
 }
 
 interface EvolutionEntityMeta {
@@ -582,7 +566,7 @@ function SummaryMetricTable({
               <th className="px-1.5 py-2 text-right normal-case">ρ</th>
               <th
                 className="px-1.5 py-2 text-right"
-                title="Friends' League position sum error Σ|Δrank| (0 = perfect)"
+                title="Position sum error Σ|Δrank| (0 = perfect)"
               >
                 Pos Sum Err
               </th>
@@ -717,10 +701,7 @@ export function ChampionshipPage() {
   const [execSplit, setExecSplit] = useState<ExecutiveSplitKey>(() =>
     latestYear === 2026 ? 'stress_2026' : 'primary_2023_2025'
   );
-  const [compareExpanded, setCompareExpanded] = useState<boolean>(false);
   const [underHoodOpen, setUnderHoodOpen] = useState<boolean>(false);
-  const [breakdownExpanded, setBreakdownExpanded] = useState<boolean>(true);
-  const [compareDraftByKey, setCompareDraftByKey] = useState<Record<string, string>>({});
 
   const season = seasonsMap[String(selectedYear)] ?? seasonsMap[String(availableYears[0])];
   const hasPostTestingCheckpoints = Boolean(season.postTestingCheckpoints?.length);
@@ -729,10 +710,6 @@ export function ChampionshipPage() {
     ? season.postTestingCheckpoints!
     : season.checkpoints;
   const r0Badge = isPostTestingActive ? 'R0+' : 'R0';
-  const r0Checkpoint = useMemo(
-    () => activeCheckpoints.find((c) => c.round === 0) ?? activeCheckpoints[0],
-    [activeCheckpoints]
-  );
   const midRound = Math.floor(season.totalRounds / 2);
 
   const activeCheckpointIndex = useMemo(() => {
@@ -1148,52 +1125,6 @@ export function ChampionshipPage() {
   const contenderName = (r: ChampionshipStandingsForecastRow | undefined) => {
     if (!r) return '—';
     return mode === 'wdc' ? (r.driver ?? r.team) : r.team;
-  };
-
-  // Interactive Friends' League R0 comparison state
-  const compareKey = `${selectedYear}:${mode}`;
-  const compareDraft = compareDraftByKey[compareKey] ?? '';
-  const setCompareDraft = (next: string) => {
-    setCompareDraftByKey((prev) => ({ ...prev, [compareKey]: next }));
-  };
-
-  const compareRoster = useMemo(
-    () => buildRosterFromR0(mode === 'wdc' ? r0Checkpoint.wdc : r0Checkpoint.wcc, mode),
-    [r0Checkpoint, mode]
-  );
-  const parsedCompare = useMemo(
-    () => parsePredictionLines(compareDraft, compareRoster, mode),
-    [compareDraft, compareRoster, mode]
-  );
-  const fuzzyMatches = useMemo(
-    () => parsedCompare.lines.filter((l) => l.status === 'matched' && l.matchKind === 'fuzzy'),
-    [parsedCompare.lines]
-  );
-  const compareResult = useMemo(
-    () => scoreHeadToHead(parsedCompare.matchedEntries, compareRoster.length),
-    [parsedCompare.matchedEntries, compareRoster.length]
-  );
-  const compareComplete =
-    parsedCompare.matchedEntries.length === compareRoster.length &&
-    parsedCompare.unmatchedLines.length === 0 &&
-    parsedCompare.duplicateLines.length === 0;
-  const hasCompareIssues =
-    parsedCompare.unmatchedLines.length > 0 || parsedCompare.duplicateLines.length > 0;
-  const modelR0Champion = useMemo(
-    () =>
-      compareRoster.find((e) => e.modelR0Rank === 1) ?? compareRoster[0],
-    [compareRoster]
-  );
-  const handleCopyModelR0 = () => {
-    const text = formatModelOrderText(compareRoster, mode);
-    setCompareDraft(text);
-    try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-        void navigator.clipboard.writeText(text).catch(() => {});
-      }
-    } catch {
-      // Clipboard optional in non-HTTPS / jsdom environments
-    }
   };
 
   return (
@@ -2280,581 +2211,30 @@ export function ChampionshipPage() {
         </section>
       )}
 
-      {/* Collapsed-by-default "Friends' League · Compare Your Predictions" Accordion */}
+      {/* Compact Challenge Callout → Beat the Model */}
       <section
-        aria-label="Friends' League prediction comparison"
-        className="min-w-0 scroll-mt-20 overflow-hidden rounded-2xl border border-hairline bg-surface"
+        aria-label="Beat the Model challenge"
+        className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-hairline bg-surface px-5 py-4"
       >
-        <button
-          type="button"
-          onClick={() => setCompareExpanded((v) => !v)}
-          aria-expanded={compareExpanded}
-          className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-surface-subtle/40"
+        <div className="min-w-0 space-y-0.5">
+          <p className="inline-flex items-center gap-1.5 text-[10.5px] font-bold tracking-[0.12em] text-accent uppercase">
+            <Swords size={12} className="shrink-0" aria-hidden="true" />
+            Head-to-Head Challenge
+          </p>
+          <h2 className="text-[15px] font-bold tracking-tight text-ink-primary">
+            Can You Beat the Model?
+          </h2>
+          <p className="text-[12.5px] text-ink-secondary">
+            Rank the {selectedYear} {mode.toUpperCase()} grid before lights out and score your calls
+            against Dynamic Reverse-PL {r0Badge} and actual results.
+          </p>
+        </div>
+        <Link
+          to="/beat-the-model"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent-fill px-4 py-2 text-[12.5px] font-semibold whitespace-nowrap text-white transition-colors hover:bg-accent-fill-hover"
         >
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="inline-flex items-center gap-1.5 text-[10.5px] font-bold tracking-[0.12em] text-accent uppercase">
-                <Users size={12} className="shrink-0" aria-hidden="true" />
-                Friends&apos; League · Compare Your Predictions
-              </p>
-              <span className="rounded-full border border-hairline bg-surface-subtle px-2 py-0.5 text-[10.5px] font-semibold text-ink-secondary tabular-nums">
-                {selectedYear} · {mode.toUpperCase()} · {r0Badge}
-              </span>
-            </div>
-            <h2 className="text-[15px] font-bold tracking-tight text-ink-primary">
-              Head-to-Head vs. Dynamic Reverse-PL {r0Badge}
-            </h2>
-            <p className="text-[12px] text-ink-secondary">
-              Paste or load a pre-season order to score head-to-head against the model and actual
-              results
-            </p>
-          </div>
-
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-surface-subtle px-3 py-1 text-[12px] font-semibold whitespace-nowrap text-ink-secondary">
-            {compareExpanded ? (
-              <>
-                Hide <ChevronDown size={14} aria-hidden="true" />
-              </>
-            ) : (
-              <>
-                Expand <ChevronRight size={14} aria-hidden="true" />
-              </>
-            )}
-          </span>
-        </button>
-
-        {compareExpanded && (
-          <div className="grid grid-cols-1 gap-5 border-t border-hairline px-5 py-4 lg:grid-cols-12">
-            {/* Left Column: Comparison Target + Presets + Paste Box + Live Matcher Status */}
-            <div className="min-w-0 space-y-3 lg:col-span-5">
-              {hasPostTestingCheckpoints && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-hairline bg-surface-subtle/50 px-3 py-2">
-                  <span className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                    Compare vs.
-                  </span>
-                  <div
-                    role="radiogroup"
-                    aria-label="Friends' League comparison target"
-                    className="inline-flex items-center gap-0.5 rounded-full border border-hairline bg-surface p-0.5"
-                  >
-                    {(
-                      [
-                        ['pre', 'Pre-Testing (R0)'],
-                        ['post', 'Post-Testing (R0+)'],
-                      ] as const
-                    ).map(([tKey, label]) => {
-                      const active = testingMode === tKey;
-                      return (
-                        <button
-                          key={tKey}
-                          type="button"
-                          role="radio"
-                          aria-checked={active}
-                          onClick={() => setTestingMode(tKey)}
-                          className={`rounded-full px-2.5 py-1 text-[11.5px] font-semibold whitespace-nowrap transition-colors ${
-                            active
-                              ? 'bg-accent-fill text-white shadow-xs'
-                              : 'text-ink-secondary hover:text-ink-primary'
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {selectedYear === 2026 &&
-                  ROSS_2026_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      title={preset.shortNote}
-                      onClick={() => {
-                        setTestingMode(preset.testingMode);
-                        setCompareDraft((mode === 'wdc' ? preset.wdc : preset.wcc).join('\n'));
-                      }}
-                      className={`rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition-colors ${
-                        preset.id === 'list_b'
-                          ? 'border-accent/40 bg-accent/10 text-accent hover:bg-accent/15'
-                          : 'border-hairline bg-surface-subtle text-ink-primary hover:border-accent'
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                <button
-                  type="button"
-                  onClick={handleCopyModelR0}
-                  className="inline-flex items-center gap-1 rounded-full border border-hairline bg-surface-subtle px-2.5 py-1 text-[11.5px] font-semibold text-ink-secondary transition-colors hover:border-accent hover:text-ink-primary"
-                >
-                  <ClipboardList size={12} aria-hidden="true" />
-                  Copy Model {r0Badge} Order
-                </button>
-                {compareDraft.trim().length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setCompareDraft('')}
-                    className="inline-flex items-center gap-1 rounded-full border border-hairline bg-surface px-2.5 py-1 text-[11.5px] font-semibold text-ink-tertiary transition-colors hover:border-ink-tertiary hover:text-ink-primary"
-                  >
-                    <RotateCcw size={11} aria-hidden="true" />
-                    Clear
-                  </button>
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label
-                    htmlFor="compare-predictions-input"
-                    className="text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase"
-                  >
-                    Your {selectedYear} {mode.toUpperCase()} Order (1 per line)
-                  </label>
-                  <span
-                    aria-live="polite"
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
-                      compareComplete
-                        ? 'bg-regime-fast-bg text-regime-fast'
-                        : parsedCompare.matchedEntries.length > 0 && !hasCompareIssues
-                          ? 'bg-accent/12 text-accent'
-                          : hasCompareIssues
-                            ? 'bg-regime-medium-bg text-regime-medium'
-                            : 'bg-surface-subtle text-ink-tertiary'
-                    }`}
-                  >
-                    {parsedCompare.matchedEntries.length}/{parsedCompare.totalRoster} matched
-                  </span>
-                </div>
-
-                <textarea
-                  id="compare-predictions-input"
-                  aria-label="Your prediction order, one name per line"
-                  rows={mode === 'wcc' ? 12 : 22}
-                  spellCheck={false}
-                  value={compareDraft}
-                  onChange={(e) => setCompareDraft(e.target.value)}
-                  placeholder={
-                    mode === 'wdc'
-                      ? compareRoster
-                          .slice(0, 5)
-                          .map((r) => r.key)
-                          .concat(['... (codes or last names, e.g. verstappen, VER)'])
-                          .join('\n')
-                      : compareRoster
-                          .slice(0, 5)
-                          .map((r) => r.team)
-                          .concat(['... (e.g. red bull, rb, audi, aston, cadillac)'])
-                          .join('\n')
-                  }
-                  className="max-h-[540px] w-full resize-y rounded-xl border border-hairline bg-surface-subtle/60 px-3.5 py-2.5 font-mono text-[12.5px] leading-[1.55] text-ink-primary placeholder:text-ink-tertiary/75 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
-                />
-
-                <p className="text-[11px] text-ink-tertiary">
-                  Accepts codes (<span className="font-mono">VER</span>), last names (
-                  <span className="font-mono">verstappen</span>), numbered lists (
-                  <span className="font-mono">1.</span>), and aliases (
-                  <span className="font-mono">rb</span>, <span className="font-mono">audi</span>,{' '}
-                  <span className="font-mono">aston</span>,{' '}
-                  <span className="font-mono">cadillac</span>) — case-insensitive.
-                </p>
-              </div>
-
-              {/* Live Match Feedback: Unrecognized, Duplicates, Fuzzy, Missing */}
-              {parsedCompare.unmatchedLines.length > 0 && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-regime-slow/30 bg-regime-slow-bg px-3 py-2 text-[11.5px] text-regime-slow"
-                >
-                  <span className="font-bold">Unrecognized:</span>{' '}
-                  {parsedCompare.unmatchedLines
-                    .map((l) => `L${l.lineNumber} "${l.raw}"`)
-                    .join(', ')}
-                </div>
-              )}
-
-              {parsedCompare.duplicateLines.length > 0 && (
-                <div className="rounded-xl border border-regime-medium/30 bg-regime-medium-bg px-3 py-2 text-[11.5px] text-regime-medium">
-                  <span className="font-bold">Duplicate ignored:</span>{' '}
-                  {parsedCompare.duplicateLines
-                    .map(
-                      (l) =>
-                        `L${l.lineNumber} "${l.raw}" (${l.entry?.label} already on L${l.duplicateOfLine})`
-                    )
-                    .join(', ')}
-                </div>
-              )}
-
-              {fuzzyMatches.length > 0 && (
-                <div className="rounded-xl border border-hairline bg-surface-subtle/60 px-3 py-1.5 text-[11px] text-ink-secondary">
-                  <span className="font-semibold text-ink-primary">Auto-matched:</span>{' '}
-                  {fuzzyMatches
-                    .map((l) => `"${l.cleaned}" → ${l.entry?.label}`)
-                    .join(', ')}
-                </div>
-              )}
-
-              {parsedCompare.matchedEntries.length > 0 &&
-                parsedCompare.missingEntries.length > 0 && (
-                  <p className="text-[11px] text-ink-tertiary">
-                    Missing {parsedCompare.missingEntries.length}:{' '}
-                    {parsedCompare.missingEntries
-                      .slice(0, 6)
-                      .map((e) => (mode === 'wdc' ? e.key : getShortConstructorLabel(e.team)))
-                      .join(', ')}
-                    {parsedCompare.missingEntries.length > 6
-                      ? ` +${parsedCompare.missingEntries.length - 6} more`
-                      : ''}
-                  </p>
-                )}
-            </div>
-
-            {/* Right Column: Instant Head-to-Head Scorecard + Breakdown Table */}
-            <div className="min-w-0 space-y-4 lg:col-span-7">
-              {!compareResult ? (
-                <div className="flex h-full min-h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-hairline bg-surface-subtle/35 px-5 py-8 text-center">
-                  <Users size={24} className="text-ink-tertiary" aria-hidden="true" />
-                  <p className="mt-2.5 text-[14px] font-bold text-ink-primary">
-                    Ready to score your {selectedYear} {mode.toUpperCase()} bracket
-                  </p>
-                  <p className="mt-1 max-w-md text-[12px] text-ink-secondary">
-                    {selectedYear === 2026
-                      ? `Pick one of Ross’s 2026 presets, seed the model’s ${r0Badge} order to tweak, or paste your own picks on the left.`
-                      : `Paste your ${selectedYear} pre-season order or click "Copy Model ${r0Badge} Order" to tweak and compare against ${modelR0Champion?.label ?? `Dynamic Reverse-PL ${r0Badge}`}.`}
-                  </p>
-                </div>
-              ) : (
-                <>
-                  {/* Verdict Banner + Hero Pos Sum Err Comparison */}
-                  <div className="overflow-hidden rounded-xl border border-hairline bg-surface-subtle/40">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-surface-subtle px-4 py-2.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[12.5px] font-bold text-ink-primary">
-                          Scorecard · You vs. Dynamic Reverse-PL {r0Badge}
-                        </span>
-                        {!compareResult.isCompleteGrid && (
-                          <span className="rounded-full bg-regime-medium-bg px-2 py-0.5 text-[10.5px] font-semibold text-regime-medium tabular-nums">
-                            Partial {compareResult.n}/{compareRoster.length}
-                          </span>
-                        )}
-                      </div>
-                      <span
-                        data-testid="compare-verdict-badge"
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums ${
-                          compareResult.sumErrMargin > 0
-                            ? 'bg-regime-fast-bg text-regime-fast'
-                            : compareResult.sumErrMargin < 0
-                              ? 'bg-surface text-ink-secondary border border-hairline'
-                              : 'bg-accent/12 text-accent'
-                        }`}
-                      >
-                        {compareResult.sumErrMargin > 0
-                          ? `You beat the model by ${compareResult.sumErrMargin} pts`
-                          : compareResult.sumErrMargin < 0
-                            ? `Model leads by ${Math.abs(compareResult.sumErrMargin)} pts`
-                            : 'Dead heat · Tied on Pos Sum Err'}
-                      </span>
-                    </div>
-
-                    {/* Hero Pos Sum Err Strip */}
-                    <div className="grid grid-cols-2 divide-x divide-hairline border-b border-hairline bg-surface tabular-nums">
-                      <div className="flex min-w-0 flex-col px-4 py-3">
-                        <div className="flex items-center justify-between gap-1 text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                          <span>You</span>
-                          <span className="font-mono text-[10px] normal-case">Σ|Δ|</span>
-                        </div>
-                        <div
-                          data-testid="compare-you-pos-sum-err"
-                          className={`mt-1 text-[28px] leading-none font-bold tracking-tight ${
-                            compareResult.you.posErrorSum <= compareResult.model.posErrorSum
-                              ? 'text-regime-fast'
-                              : 'text-ink-primary'
-                          }`}
-                        >
-                          {compareResult.you.posErrorSum}
-                        </div>
-                        <p className="mt-1.5 text-[11px] text-ink-tertiary">
-                          Pos Sum Err · 0 = perfect
-                        </p>
-                      </div>
-                      <div className="flex min-w-0 flex-col px-4 py-3">
-                        <div className="flex items-center justify-between gap-1 text-[11px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                          <span>Model {r0Badge}</span>
-                          <span className="font-mono text-[10px] normal-case">Σ|Δ|</span>
-                        </div>
-                        <div
-                          data-testid="compare-model-pos-sum-err"
-                          className={`mt-1 text-[28px] leading-none font-bold tracking-tight ${
-                            compareResult.model.posErrorSum < compareResult.you.posErrorSum
-                              ? 'text-accent'
-                              : 'text-ink-secondary'
-                          }`}
-                        >
-                          {compareResult.model.posErrorSum}
-                        </div>
-                        <p className="mt-1.5 text-[11px] text-ink-tertiary">
-                          Pos Sum Err · Reverse-PL
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Detailed Head-to-Head Metric Grid */}
-                    <div className="grid grid-cols-2 gap-px bg-hairline sm:grid-cols-3 lg:grid-cols-5 tabular-nums">
-                      <div className="min-w-0 bg-surface px-3 py-2.5">
-                        <div className="text-[10.5px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                          Pos MAE
-                        </div>
-                        <div className="mt-1 flex items-baseline gap-1.5">
-                          <span
-                            data-testid="compare-you-pos-mae"
-                            className={`text-[15px] font-bold ${
-                              compareResult.you.posMae <= compareResult.model.posMae
-                                ? 'text-regime-fast'
-                                : 'text-ink-primary'
-                            }`}
-                          >
-                            {compareResult.you.posMae.toFixed(2)}
-                          </span>
-                          <span className="text-[11px] text-ink-tertiary">
-                            vs {compareResult.model.posMae.toFixed(2)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="min-w-0 bg-surface px-3 py-2.5">
-                        <div className="text-[10.5px] font-semibold tracking-wider text-ink-tertiary">
-                          <span className="uppercase">Spearman </span>ρ
-                        </div>
-                        <div className="mt-1 flex items-baseline gap-1.5">
-                          <span
-                            data-testid="compare-you-spearman"
-                            className={`text-[15px] font-bold ${
-                              compareResult.you.spearman !== null &&
-                              compareResult.model.spearman !== null &&
-                              compareResult.you.spearman >= compareResult.model.spearman
-                                ? 'text-regime-fast'
-                                : 'text-ink-primary'
-                            }`}
-                          >
-                            {compareResult.you.spearman !== null
-                              ? compareResult.you.spearman.toFixed(3)
-                              : '—'}
-                          </span>
-                          <span className="text-[11px] text-ink-tertiary">
-                            vs{' '}
-                            {compareResult.model.spearman !== null
-                              ? compareResult.model.spearman.toFixed(3)
-                              : '—'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="min-w-0 bg-surface px-3 py-2.5">
-                        <div className="text-[10.5px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                          Exact Hits
-                        </div>
-                        <div className="mt-1 flex items-baseline gap-1.5">
-                          <span
-                            data-testid="compare-you-exact-hits"
-                            className={`text-[15px] font-bold ${
-                              compareResult.you.exactHits >= compareResult.model.exactHits
-                                ? 'text-regime-fast'
-                                : 'text-ink-primary'
-                            }`}
-                          >
-                            {compareResult.you.exactHits}/{compareResult.n}
-                          </span>
-                          <span className="text-[11px] text-ink-tertiary">
-                            vs {compareResult.model.exactHits}/{compareResult.n}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="min-w-0 bg-surface px-3 py-2.5">
-                        <div className="text-[10.5px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                          Top-3 Hits
-                        </div>
-                        <div className="mt-1 flex items-baseline gap-1.5">
-                          <span
-                            data-testid="compare-you-top3-hits"
-                            className={`text-[15px] font-bold ${
-                              compareResult.you.top3Hits >= compareResult.model.top3Hits
-                                ? 'text-regime-fast'
-                                : 'text-ink-primary'
-                            }`}
-                          >
-                            {compareResult.you.top3Hits}/{compareResult.you.top3Total}
-                          </span>
-                          <span className="text-[11px] text-ink-tertiary">
-                            vs {compareResult.model.top3Hits}/{compareResult.model.top3Total}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="col-span-2 min-w-0 bg-surface px-3 py-2.5 sm:col-span-2 lg:col-span-1">
-                        <div className="text-[10.5px] font-semibold tracking-wider text-ink-tertiary uppercase">
-                          Champion Pick
-                        </div>
-                        <div
-                          data-testid="compare-you-champ-pick"
-                          className="mt-1 truncate text-[12.5px] font-bold text-ink-primary"
-                          title={`Your pick: ${compareResult.you.championPick.label} (Actual P${compareResult.you.championPick.actualRank}) · Model R0: ${compareResult.model.championPick.label} (Actual P${compareResult.model.championPick.actualRank})`}
-                        >
-                          <span
-                            className={
-                              compareResult.you.championPick.isExact ? 'text-regime-fast' : ''
-                            }
-                          >
-                            {mode === 'wdc'
-                              ? compareResult.you.championPick.label
-                              : getShortConstructorLabel(compareResult.you.championPick.label)}
-                          </span>{' '}
-                          <span className="font-normal text-ink-tertiary">
-                            (P{compareResult.you.championPick.actualRank})
-                          </span>
-                        </div>
-                        <div className="truncate text-[10.5px] text-ink-tertiary">
-                          Model:{' '}
-                          {mode === 'wdc'
-                            ? compareResult.model.championPick.label
-                            : getShortConstructorLabel(compareResult.model.championPick.label)}{' '}
-                          (P{compareResult.model.championPick.actualRank})
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Row-by-Row Breakdown Table */}
-                  <div className="min-w-0 overflow-hidden rounded-xl border border-hairline bg-surface">
-                    <div className="flex items-center justify-between gap-2 border-b border-hairline bg-surface-subtle px-3.5 py-2">
-                      <span className="min-w-0 truncate text-[12px] font-bold text-ink-primary">
-                        <span className="sm:hidden">Breakdown · P1–P{compareResult.n}</span>
-                        <span className="hidden sm:inline">
-                          Row-by-Row Breakdown · Actual P1–P{compareResult.n}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setBreakdownExpanded((v) => !v)}
-                        aria-expanded={breakdownExpanded}
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-hairline bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-ink-secondary whitespace-nowrap hover:border-accent hover:text-ink-primary"
-                      >
-                        {breakdownExpanded ? (
-                          <>
-                            <ChevronUp size={12} aria-hidden="true" />
-                            Hide
-                          </>
-                        ) : (
-                          <>
-                            <ChevronDown size={12} aria-hidden="true" />
-                            Show
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {breakdownExpanded && (
-                      <div className="max-h-[420px] overflow-auto">
-                        <table className="w-full border-collapse text-left text-[12px] tabular-nums">
-                          <thead className="sticky top-0 z-10 bg-surface-subtle">
-                            <tr className="border-b border-hairline text-[10px] font-semibold tracking-wider whitespace-nowrap text-ink-tertiary uppercase">
-                              <th className="px-3 py-2">Actual</th>
-                              <th className="px-2.5 py-2">
-                                {mode === 'wdc' ? 'Driver' : 'Constructor'}
-                              </th>
-                              <th className="px-2 py-2 text-right">Your Pred</th>
-                              <th className="px-2 py-2 text-right">Model {r0Badge}</th>
-                              <th className="px-2 py-2 text-right">Your Err</th>
-                              <th className="px-2 py-2 text-right">Model Err</th>
-                              <th className="px-3 py-2 text-right">Edge</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-hairline/60 whitespace-nowrap">
-                            {compareResult.rows.map((row) => (
-                              <tr key={row.key} className="hover:bg-surface-subtle/60">
-                                <td
-                                  className="px-3 py-1.5 font-bold text-ink-primary"
-                                  title={
-                                    row.rawActualRank !== row.actualRank
-                                      ? `Re-ranked P${row.actualRank} among R0 entrants (raw final rank P${row.rawActualRank} incl. mid-season subs)`
-                                      : `Actual final rank P${row.actualRank} (${Math.round(row.actualPoints)} pts)`
-                                  }
-                                >
-                                  <span>P{row.actualRank}</span>
-                                  {row.rawActualRank !== row.actualRank && (
-                                    <span className="ml-1 text-[10px] font-normal text-ink-tertiary">
-                                      (r{row.rawActualRank})
-                                    </span>
-                                  )}
-                                </td>
-                                <td className="px-2.5 py-1.5">
-                                  <span className="inline-flex items-center gap-1.5">
-                                    <span
-                                      className="h-3.5 w-1 shrink-0 rounded-full"
-                                      style={{ backgroundColor: getTeamColor(row.team) }}
-                                      aria-hidden="true"
-                                    />
-                                    <span className="font-bold text-ink-primary">{row.label}</span>
-                                    {row.sublabel && (
-                                      <span className="hidden text-[11px] text-ink-tertiary sm:inline">
-                                        {getShortConstructorLabel(row.sublabel)}
-                                      </span>
-                                    )}
-                                  </span>
-                                </td>
-                                <td className="px-2 py-1.5 text-right font-medium text-ink-primary">
-                                  P{row.yourRank}
-                                </td>
-                                <td className="px-2 py-1.5 text-right text-ink-secondary">
-                                  P{row.modelRank}
-                                </td>
-                                <td
-                                  className={`px-2 py-1.5 text-right ${
-                                    row.yourErr === 0
-                                      ? 'font-bold text-regime-fast'
-                                      : 'text-ink-primary'
-                                  }`}
-                                >
-                                  {row.yourErr === 0 ? '0 ✓' : row.yourErr}
-                                </td>
-                                <td
-                                  className={`px-2 py-1.5 text-right ${
-                                    row.modelErr === 0
-                                      ? 'font-semibold text-accent'
-                                      : 'text-ink-secondary'
-                                  }`}
-                                >
-                                  {row.modelErr === 0 ? '0 ✓' : row.modelErr}
-                                </td>
-                                <td className="px-3 py-1.5 text-right">
-                                  {row.edge > 0 ? (
-                                    <span className="rounded-full bg-regime-fast-bg px-2 py-0.5 text-[10.5px] font-bold text-regime-fast">
-                                      You +{row.edge}
-                                    </span>
-                                  ) : row.edge < 0 ? (
-                                    <span className="rounded-full bg-surface-subtle px-2 py-0.5 text-[10.5px] font-semibold text-ink-tertiary">
-                                      Model +{Math.abs(row.edge)}
-                                    </span>
-                                  ) : (
-                                    <span className="text-[10.5px] font-medium text-ink-tertiary">
-                                      Tie
-                                    </span>
-                                  )}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        )}
+          Beat the Model <ArrowRight size={14} aria-hidden="true" />
+        </Link>
       </section>
 
       {/* Collapsed-by-default "Under the Hood" Accordion */}
@@ -3281,12 +2661,12 @@ export function ChampionshipPage() {
           </div>
         </div>
 
-        {/* Explicit Pre-Season Friends' League (R0) Callout */}
+        {/* Explicit Pre-Season R0 Benchmark Callout */}
         <div className="rounded-xl border border-hairline bg-surface-subtle/50 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[11px] font-bold tracking-wider text-accent uppercase">
-                Pre-Season Friends&apos; League (R0) Callout ·{' '}
+                Pre-Season R0 Benchmark ·{' '}
                 {execSplit === 'primary_2023_2025' ? '2023–2025 Mean' : '2026 Reg-Break'}
               </p>
               <p className="mt-0.5 text-[12px] text-ink-secondary">
@@ -3294,6 +2674,12 @@ export function ChampionshipPage() {
                 = 0 is a perfect pre-season bracket; lower Pos Sum Err &amp; Pos MAE win).
               </p>
             </div>
+            <Link
+              to="/beat-the-model"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface px-3 py-1 text-[11.5px] font-semibold whitespace-nowrap text-accent border border-hairline transition-colors hover:border-accent"
+            >
+              Beat the Model <ArrowRight size={12} aria-hidden="true" />
+            </Link>
           </div>
 
           <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 tabular-nums">

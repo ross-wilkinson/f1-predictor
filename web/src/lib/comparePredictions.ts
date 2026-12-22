@@ -661,3 +661,10 @@ export const ROSS_2026_PRESETS: SeasonPreset[] = [
 export function formatModelOrderText(roster: RosterEntry[], mode: CompareMode): string {
   return roster.map((entry) => (mode === 'wdc' ? entry.key : entry.team)).join('\n');
 }
+
+export function getShortConstructorLabel(team: string): string {
+  return team
+    .replace(/\s+F1 Team$/i, '')
+    .replace(/\s+Racing$/i, '')
+    .replace(/^Kick\s+/i, '');
+}

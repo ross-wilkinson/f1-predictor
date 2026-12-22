@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Flag, Map as MapIcon, Trophy } from 'lucide-react';
+import { Activity, BarChart3, Flag, Swords, Trophy } from 'lucide-react';
 import { Link, NavLink } from 'react-router-dom';
 import { ThemeToggle } from './ThemeToggle';
 
@@ -40,9 +40,9 @@ export function NavBar() {
             <Activity size={14} className="shrink-0" aria-hidden="true" />
             Telemetry
           </NavLink>
-          <NavLink to="/circuits" className={navLinkClass}>
-            <MapIcon size={14} className="shrink-0" aria-hidden="true" />
-            Circuit Lab
+          <NavLink to="/beat-the-model" className={navLinkClass}>
+            <Swords size={14} className="shrink-0" aria-hidden="true" />
+            Beat the Model
           </NavLink>
           <NavLink to="/validation" className={navLinkClass}>
             <BarChart3 size={14} className="shrink-0" aria-hidden="true" />

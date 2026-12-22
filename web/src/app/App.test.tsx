@@ -124,14 +124,16 @@ describe('F1 Predictor Web App', () => {
     expect(screen.getByText(/Ranking Error/i)).toBeInTheDocument();
     expect(screen.queryByText(/Dynamic RPL Title Brier/i)).not.toBeInTheDocument();
 
-    // Both Friends' League and Under the Hood start collapsed
-    const friendsToggle = screen.getByRole('button', {
-      name: /Friends' League · Compare Your Predictions/i,
-    });
+    // Under the Hood starts collapsed; Friends' League accordion is replaced by compact Beat the Model card
+    expect(screen.queryByText(/Friends' League/i)).not.toBeInTheDocument();
+    const challengeSection = screen.getByLabelText(/Beat the Model challenge/i);
+    expect(within(challengeSection).getByText(/Can You Beat the Model\?/i)).toBeInTheDocument();
+    expect(
+      within(challengeSection).getByRole('link', { name: /Beat the Model/i })
+    ).toHaveAttribute('href', '#/beat-the-model');
     const underHoodToggle = screen.getByRole('button', {
       name: /Under the Hood · Calibration, Testing Impact & Summary/i,
     });
-    expect(friendsToggle).toHaveAttribute('aria-expanded', 'false');
     expect(underHoodToggle).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByText(/Primary Evaluation \(2023–2025\)/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Bahrain Pre-Season Testing Impact/i)).not.toBeInTheDocument();
@@ -249,7 +251,7 @@ describe('F1 Predictor Web App', () => {
 
     // Calibration curve toggle includes Pos Sum Err
     fireEvent.click(screen.getByRole('radio', { name: /Pos Sum Err/i }));
-    expect(screen.getByText(/Friends' League Σ\|Δrank\| \(0 = perfect\)/i)).toBeInTheDocument();
+    expect(screen.getByText(/Position Sum Error Σ\|Δrank\| \(0 = perfect\)/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: /Title Log Loss/i }));
     expect(screen.getByText(/Binary Log Loss \(lower is better\)/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: /Final Points MAE/i }));
@@ -268,13 +270,28 @@ describe('F1 Predictor Web App', () => {
       screen.getByText(/Does Dynamic State-Space Reverse-PL Outperform Static Attrition & Naive YTD\?/i)
     ).toBeInTheDocument();
     expect(screen.getByText(/Phase-by-Phase Breakdown/i)).toBeInTheDocument();
-    expect(screen.getByText(/Pre-Season Friends' League \(R0\) Callout/i)).toBeInTheDocument();
+    expect(screen.getByText(/Pre-Season R0 Benchmark/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Friends' League/i)).not.toBeInTheDocument();
   });
 
-  it('supports Circuit Lab single selector, Practice-only provenance pill, pinned columns, and sortable headers', () => {
+  it('keeps 5 top-level nav tabs with Beat the Model replacing Circuit Lab, while /circuits stays routed via Inspect link', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByRole('link', { name: /Circuit Lab/i }));
+    const nav = screen.getByRole('navigation', { name: /Primary navigation/i });
+    const navLinks = within(nav)
+      .getAllByRole('link')
+      .filter((el) => el.getAttribute('href') !== '#/' || !el.textContent?.includes('F1 Predictor'));
+    expect(navLinks.map((el) => el.textContent?.trim())).toEqual([
+      'Race Predictor',
+      'Championship',
+      'Telemetry',
+      'Beat the Model',
+      'Validation',
+    ]);
+    expect(within(nav).queryByRole('link', { name: /Circuit Lab/i })).not.toBeInTheDocument();
+
+    // /circuits still works cleanly via Race Predictor's "Inspect" link on the track map
+    fireEvent.click(screen.getByRole('link', { name: /Inspect/i }));
     expect(screen.getByText(/Circuit Lab & Corner Regime Explorer/i)).toBeInTheDocument();
     expect(screen.getByText(/Learned Feature Weights Across Circuits/i)).toBeInTheDocument();
     expect(screen.getByText(/Practice-only/i)).toBeInTheDocument();
@@ -394,7 +411,7 @@ describe('F1 Predictor Web App', () => {
     expect(screen.getByText(/Open Telemetry Pipeline/i)).toBeInTheDocument();
   });
 
-  it('parses driver/constructor aliases and scores Friends’ League 2026 presets accurately', () => {
+  it('parses driver/constructor aliases and scores Beat the Model 2026 presets accurately', () => {
     const r0 = f1Data.championship.seasons['2026'].checkpoints[0];
     const wccRoster = buildRosterFromR0(r0.wcc, 'wcc');
     const wdcRoster = buildRosterFromR0(r0.wdc, 'wdc');
@@ -414,19 +431,17 @@ describe('F1 Predictor Web App', () => {
     expect(parsedWdc.duplicateLines).toHaveLength(1);
     expect(parsedWdc.unmatchedLines).toHaveLength(0);
 
-    // Interactive UI verification on #/championship (defaults to 2026 WDC with Friends' League collapsed)
-    window.location.hash = '#/championship';
+    // Navigate to Beat the Model via top NavBar (defaults to 2026 WDC & Pre-Testing R0)
     render(<App />);
+    const nav = screen.getByRole('navigation', { name: /Primary navigation/i });
+    fireEvent.click(within(nav).getByRole('link', { name: /Beat the Model/i }));
 
-    // Expand Friends' League accordion
-    const friendsToggle = screen.getByRole('button', {
-      name: /Friends' League · Compare Your Predictions/i,
-    });
-    expect(friendsToggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(friendsToggle);
+    expect(screen.getByText(/HEAD-TO-HEAD CHALLENGE/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Can You Beat the Model\?/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Friends' League/i)).not.toBeInTheDocument();
 
     const compareTargetGroup = screen.getByRole('radiogroup', {
-      name: /Friends' League comparison target/i,
+      name: /Compare vs\. model snapshot/i,
     });
     expect(
       within(compareTargetGroup).getByRole('radio', { name: 'Pre-Testing (R0)' })
@@ -438,19 +453,24 @@ describe('F1 Predictor Web App', () => {
     expect(
       within(compareTargetGroup).getByRole('radio', { name: 'Post-Testing (R0+)' })
     ).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByText(/Head-to-Head vs\. Dynamic Reverse-PL R0\+$/i)).toBeInTheDocument();
+    expect(screen.getByText(/Head-to-Head vs\./i)).toBeInTheDocument();
     expect(screen.getByText('11/11 matched')).toBeInTheDocument();
-    expect(screen.getByTestId('compare-you-pos-sum-err')).toHaveTextContent('10');
-    expect(screen.getByTestId('compare-model-pos-sum-err')).toHaveTextContent('10');
-    expect(screen.getByTestId('compare-you-exact-hits')).toHaveTextContent('7/11');
-    expect(screen.getByTestId('compare-you-top3-hits')).toHaveTextContent('3/3');
-    expect(screen.getByTestId('compare-verdict-badge')).toHaveTextContent(/Dead heat/i);
+    expect(screen.getByTestId('beat-you-pos-sum-err')).toHaveTextContent('10');
+    expect(screen.getByTestId('beat-model-pos-sum-err')).toHaveTextContent('10');
+    expect(screen.getByTestId('beat-you-exact-hits')).toHaveTextContent('7/11');
+    expect(screen.getByTestId('beat-you-top3-hits')).toHaveTextContent('3/3');
+    expect(screen.getByTestId('beat-verdict-badge')).toHaveTextContent(/Dead heat/i);
 
-    // Friends' League segmented selector switches back to Pre-Testing (R0) cleanly
+    // Side-by-side table columns
+    const compareTable = screen.getByRole('table', {
+      name: /Side-by-side prediction comparison table/i,
+    });
+    expect(within(compareTable).getAllByRole('columnheader')).toHaveLength(7);
+
+    // Switch back to Pre-Testing (R0) cleanly
     fireEvent.click(within(compareTargetGroup).getByRole('radio', { name: 'Pre-Testing (R0)' }));
-    expect(screen.getByText(/Head-to-Head vs\. Dynamic Reverse-PL R0$/i)).toBeInTheDocument();
-    expect(screen.getByTestId('compare-model-pos-sum-err')).toHaveTextContent('30');
-    expect(screen.getByTestId('compare-verdict-badge')).toHaveTextContent(/You beat the model by 20/i);
+    expect(screen.getByTestId('beat-model-pos-sum-err')).toHaveTextContent('30');
+    expect(screen.getByTestId('beat-verdict-badge')).toHaveTextContent(/You beat the model by 20/i);
 
     // Clicking Ross (Pre-Testing) stays on R0 and loads Pre-Testing preset; clicking Ross (Post-Testing) switches to R0+
     fireEvent.click(screen.getByRole('button', { name: /^Ross \(Pre-Testing\)$/i }));
@@ -466,12 +486,12 @@ describe('F1 Predictor Web App', () => {
       within(compareTargetGroup).getByRole('radio', { name: 'Post-Testing (R0+)' })
     ).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByText('22/22 matched')).toBeInTheDocument();
-    expect(screen.getByTestId('compare-you-pos-sum-err')).toHaveTextContent('54');
-    expect(screen.getByTestId('compare-you-exact-hits')).toHaveTextContent('7/22');
+    expect(screen.getByTestId('beat-you-pos-sum-err')).toHaveTextContent('54');
+    expect(screen.getByTestId('beat-you-exact-hits')).toHaveTextContent('7/22');
 
     // Copy Model R0+ Order seeds a dead-heat tie against the model
     fireEvent.click(screen.getByRole('button', { name: /Copy Model R0\+ Order/i }));
-    expect(screen.getByTestId('compare-verdict-badge')).toHaveTextContent(/Dead heat/i);
+    expect(screen.getByTestId('beat-verdict-badge')).toHaveTextContent(/Dead heat/i);
   });
 
   it('persists Light / Dark / System theme choices on documentElement', () => {
@@ -498,10 +518,7 @@ describe('F1 Predictor Web App', () => {
     );
     expect(screen.getByText(/2026 · Pre-Testing \(R0\)/i)).toBeInTheDocument();
 
-    // Expand Friends' League and Under the Hood accordions to verify R0 vs R0+ impact tables & head-to-head
-    fireEvent.click(
-      screen.getByRole('button', { name: /Friends' League · Compare Your Predictions/i })
-    );
+    // Expand Under the Hood accordion to verify R0 vs R0+ impact tables
     fireEvent.click(
       screen.getByRole('button', {
         name: /Under the Hood · Calibration, Testing Impact & Summary/i,
@@ -522,17 +539,12 @@ describe('F1 Predictor Web App', () => {
     expect(within(impactSection).getAllByText(/319/).length).toBeGreaterThanOrEqual(1);
     expect(within(impactSection).getByText('-15.4 km/h')).toBeInTheDocument();
 
-    // Switch to WCC and load Ross (Pre-Testing) under Pre-Testing R0
+    // Switch to WCC under Pre-Testing R0
     fireEvent.click(screen.getByRole('radio', { name: /Constructors \(WCC\)/i }));
-    fireEvent.click(screen.getByRole('button', { name: /^Ross \(Pre-Testing\)$/i }));
-    expect(screen.getByText(/Head-to-Head vs\. Dynamic Reverse-PL R0$/i)).toBeInTheDocument();
-    const preModelPosSum = screen.getByTestId('compare-model-pos-sum-err').textContent;
-    expect(preModelPosSum).toBe('30');
 
     // Toggle to Post-Testing R0+ -> subtitle updates, Aston Martin -> P10, Cadillac -> P11 (both exact!)
     fireEvent.click(within(priorGroup).getByRole('radio', { name: 'Post-Testing' }));
     expect(screen.getByText(/2026 · Post-Testing \(R0\+\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Head-to-Head vs\. Dynamic Reverse-PL R0\+$/i)).toBeInTheDocument();
 
     const standingsTable = screen.getAllByRole('table')[0];
     const bodyRows = within(standingsTable).getAllByRole('row').slice(1);
@@ -542,11 +554,6 @@ describe('F1 Predictor Web App', () => {
     expect(astonRow).toBeDefined();
     expect(within(astonRow!).getByTitle(/Projected P10/i)).toBeInTheDocument();
     expect(within(cadillacRow!).getByTitle(/Projected P11/i)).toBeInTheDocument();
-
-    // Compare Your Predictions model label & score updated to Post-Testing R0+ (WCC 2026: 30 -> 10)
-    expect(screen.getByTestId('compare-model-pos-sum-err')).toHaveTextContent('10');
-    expect(screen.getByText(/Scorecard · You vs\. Dynamic Reverse-PL R0\+/i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Copy Model R0\+ Order/i })).toBeInTheDocument();
 
     // Switch back to WDC under Post-Testing R0+ -> verify VER P1, LEC P2, RUS P3, HAM P6, ANT P7 (75–223), PIA P5 (72–209), ALO P19
     fireEvent.click(screen.getByRole('radio', { name: /Drivers \(WDC\)/i }));
